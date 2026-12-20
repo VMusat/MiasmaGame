@@ -68,13 +68,18 @@ public sealed class CameraTuning
     public float BehindHoldTime { get; init; } = 1f;
 
     /// <summary>
-    /// When the camera point falls inside a standing trunk, take it out continuously by going around the trunk (see
-    /// ThirdPersonCamera.GoAround) instead of jumping along the arm.
+    /// Move the camera from where it was towards the wanted point, sliding along what it touches (see
+    /// ThirdPersonCamera.SlideFollow), instead of placing it anew each frame and jumping out of geometry.
     /// </summary>
-    public bool GoAround { get; init; }
+    public bool SlideFollow { get; init; }
 
-    /// <summary>How far before touching a trunk the camera starts going around it (m), so it does not knock into it.</summary>
-    public float AroundMargin { get; init; } = 0.5f;
+    /// <summary>Extra speed (m/s) with which a held-back camera catches up with the wanted point.</summary>
+    public float CatchUpSpeed { get; init; } = 3f;
+
+    /// <summary>Held back farther than this (m) for <see cref="StuckTime"/> counts as stuck: the camera jumps.</summary>
+    public float StuckDistance { get; init; } = 1.5f;
+
+    public float StuckTime { get; init; } = 1f;
 
     /// <summary>
     /// Build the arm as one straight line from the pivot to the over-the-shoulder point, instead of a sideways shoulder
@@ -134,14 +139,15 @@ public sealed class CameraTuning
     /// moving out, a speed limit) so it stays at intermediate distances; while the mouse turns the camera it neither
     /// swings nor pulls in (a grey silhouette shows the hidden character), and a swing is given back to the mouse as
     /// soon as the player moves it. Round 2 (his videos): the arm is one line from the pivot (no sideways jumps beside
-    /// trunks), trunks are gone around continuously instead of jumped, hidden time does not build up while the mouse
-    /// moves, and pulling in is slower.
+    /// trunks), hidden time does not build up while the mouse moves, and pulling in is slower. Round 3 (the camera
+    /// shook beside trunks): instead of being placed anew each frame, the camera moves from where it was and slides
+    /// along what it touches.
     /// </summary>
     public static readonly CameraTuning Mix = new()
     {
         Name = "Mix", OcclusionGrace = 0.4f, PullInTime = 0.6f, PushOutTime = 1.2f, PushOutDelay = 0.5f, MaxSpeed = 2f,
         StayBehind = true, StayBehindGap = 0.8f, BehindPreference = 1.5f, BehindExtra = 1.2f, BehindHoldTime = 0.6f,
-        GoAround = true, ArmFromPivot = true,
+        SlideFollow = true, ArmFromPivot = true,
         Swing = true, SwingMaxDegrees = 35f, SwingTime = 0.7f, SwingReturnDelay = 0.6f, LookRespectTime = 1f,
         MinHeadDistance = 1.1f,
     };

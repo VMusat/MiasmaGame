@@ -79,6 +79,7 @@ public class CameraTests
         // One reusable query (creating one per frame leaks thousands of references and fails the test run at exit).
         var sightRay = new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees, Exclude = exclude };
         int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, pops = 0, nearHead = 0, jerks = 0;
+        var jerkCauses = new System.Collections.Generic.Dictionary<string, int>();
         Vector3? lastStep = null;
         float distanceSum = 0f, minHead = float.MaxValue, swingSum = 0f, distanceTravel = 0f, lastDistance = -1f;
         Vector3? lastOffset = null;
@@ -125,7 +126,11 @@ public class CameraTests
                 // A jerk: the camera's movement relative to the character changes abruptly from one frame to the next
                 // (what Valentin sees as a "tirón"; turning and smooth moves change by well under 10 cm per frame).
                 Vector3 step = offset - last;
-                if (lastStep is { } previousStep && (step - previousStep).Length() > 0.1f) jerks++;
+                if (lastStep is { } previousStep && (step - previousStep).Length() > 0.1f)
+                {
+                    jerks++;
+                    string cause = $"{camera.Placement}/{rig.Character.State}"; jerkCauses[cause] = jerkCauses.GetValueOrDefault(cause) + 1;
+                }
                 lastStep = step;
             }
             lastOffset = offset;
@@ -135,7 +140,7 @@ public class CameraTests
         float progress = (float)index / (route.Length - 1);
         GD.Print($"    CAMERA {tuning.Name,-6} side={side,2} pitch={pitchDegrees,3}: visible {visibleShare:P1}, longest hidden {longestHidden / 60f:0.00} s, " +
                  $"avg distance {distanceSum / frames:0.00} m, min to head {minHead:0.00} m, frames < 0.8 m from head {nearHead}, " +
-                 $"pops {pops}, jerks {jerks}, distance change {distanceTravel / (frames / 60f):0.00} m/s, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
+                 $"pops {pops}, jerks {jerks} ({string.Join(" ", System.Linq.Enumerable.Select(jerkCauses, k => $"{k.Key} {k.Value}"))}), distance change {distanceTravel / (frames / 60f):0.00} m/s, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
 
         // Hard rules for every preset.
         Check.Equal(0, inside, "frames with the camera (near plane) inside a trunk or obstacle");
@@ -162,6 +167,8 @@ public class CameraTests
     [TestCase, RequireGodotRuntime] public async Task Mix_OrbitNearTrunk() => await Orbit(CameraTuning.Mix, 1f, true);
     [TestCase, RequireGodotRuntime] public async Task Mix_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix, 3f, true);
     [TestCase, RequireGodotRuntime] public async Task Mix_OrbitAmongTrunks() => await Orbit(CameraTuning.Mix, -1f, true);
+    [TestCase, RequireGodotRuntime] public async Task Mix_TinyMouseMovesAmongTrunks() => await Orbit(CameraTuning.Mix, -1f, true, tremble: true);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_TinyMouseMovesAmongTrunks() => await Orbit(CameraTuning.Mix1, -1f, false, tremble: true);
     [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitNearTrunk() => await Orbit(CameraTuning.Mix1, 1f, false);
     [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix1, 3f, false);
     [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitAmongTrunks() => await Orbit(CameraTuning.Mix1, -1f, false);
@@ -170,7 +177,9 @@ public class CameraTests
     /// 3 m (the camera itself must get past it); negative: among trunks (the walkable spot with most trunks within the
     /// camera's reach, like Valentin's third video).</param>
     /// <param name="strict">Assert (the tuned Mix); otherwise only print, to compare.</param>
-    private static async Task Orbit(CameraTuning tuning, float gap, bool strict)
+    /// <param name="tremble">Instead of a steady turn, small irregular mouse moves back and forth that drift slowly
+    /// round (Valentin's video, 2026-12-20: standing still, the camera shook beside a trunk).</param>
+    private static async Task Orbit(CameraTuning tuning, float gap, bool strict, bool tremble = false)
     {
         // A thick trunk with free, flat ground on its south side.
         var data = WorldRig.Data;
@@ -198,14 +207,15 @@ public class CameraTests
             Exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() },
         };
         int inside = 0, pops = 0, hidden = 0, frames = 0, jerks = 0;
-        float maxKink = 0f;
+        float maxKink = 0f, maxSlideStep = 0f, lastSlide = 0f;
         Vector3? lastStep = null;
         float maxSwing = 0f, minHead = float.MaxValue;
         Vector3? lastOffset = null;
         float rate = Mathf.Tau / (12f * Second); // a full turn in 12 s
-        await rig.Ticks(12 * Second, _ => default, _ =>
+        await rig.Ticks(12 * Second, _ => default, i =>
         {
-            camera.Look(rate, 0f);
+            float yawDelta = tremble ? rate * 0.5f + 0.006f * Mathf.Sin(i * 0.9f) + 0.004f * Mathf.Sin(i * 2.3f + 1f) : rate;
+            camera.Look(yawDelta, tremble ? 0.002f * Mathf.Sin(i * 1.7f) : 0f);
             frames++;
             Vector3 cam = camera.Camera.GlobalPosition;
             nearPlane.Transform = new Transform3D(Basis.Identity, cam);
@@ -213,6 +223,10 @@ public class CameraTests
             maxSwing = Mathf.Max(maxSwing, Mathf.Abs(camera.SwingDegrees));
             minHead = Mathf.Min(minHead, camera.HeadDistance);
             if (camera.HeadOccluded) hidden++;
+            // How much the distance the camera is held back changes in one frame (printed only: it changes naturally
+            // while sliding; the kinks measure shaking).
+            if (frames > 5) maxSlideStep = Mathf.Max(maxSlideStep, Mathf.Abs(camera.Slide - lastSlide));
+            lastSlide = camera.Slide;
             Vector3 offset = cam - camera.HeadPosition;
             if (lastOffset is { } last)
             {
@@ -228,8 +242,8 @@ public class CameraTests
             }
             lastOffset = offset;
         });
-        GD.Print($"    ORBIT {tuning.Name,-4} {(gap >= 0f ? $"gap {gap} m" : "among trunks")}: max swing against the mouse {maxSwing:0.0} deg, " +
-                 $"min to head {minHead:0.00} m, pops {pops}, jerks {jerks}, largest kink {maxKink * 100f:0} cm, hidden {(float)hidden / frames:P0}, inside {inside}");
+        GD.Print($"    ORBIT {tuning.Name,-4} {(gap >= 0f ? $"gap {gap} m" : "among trunks")}{(tremble ? " tiny moves" : "")}: max swing against the mouse {maxSwing:0.0} deg, " +
+                 $"min to head {minHead:0.00} m, pops {pops}, jerks {jerks}, largest kink {maxKink * 100f:0} cm, largest hold step {maxSlideStep * 100f:0} cm, hidden {(float)hidden / frames:P0}, inside {inside}");
         Check.Equal(0, inside, "frames with the camera inside the trunk");
         if (!strict) return;
         Below(0.5f, maxSwing, "largest swing added to the mouse's yaw (deg)");

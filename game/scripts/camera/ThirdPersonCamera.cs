@@ -64,11 +64,10 @@ public partial class ThirdPersonCamera : Node3D
     private float _clearTime;          // how long the original (unswung) view has been clear
     private float _lookIdle = 1000f;   // seconds since the player last turned the camera
     private float _outTime;            // how long the wanted length has been longer than the current one
-    private bool _around;              // going around a trunk (see GoAround)
-    private Vector3 _aroundCenter;     // that trunk's axis (a point on it)
-    private Vector3 _aroundAxis;       // horizontal direction the camera is pushed along while going around it
-    private float _aroundSign;         // which way along that direction
-    private Vector3 _lastNominal;      // last frame's camera point before going around anything
+    private Vector3 _lastNominal;      // last frame's wanted camera point
+    private Vector3 _camera;           // last frame's camera position
+    private bool _hasCamera;
+    private float _stuckTime;          // how long the camera has been held far from the wanted point
     private float _pivotY;
     private bool _initialized;
     private Godot.Collections.Array<Rid> _exclude = new();
@@ -76,8 +75,7 @@ public partial class ThirdPersonCamera : Node3D
     private readonly PhysicsShapeQueryParameters3D _cast = new();
     private readonly PhysicsRayQueryParameters3D _groundRay = new() { CollisionMask = PhysicsLayers.World };
     private readonly SphereShape3D _sightSphere = new();
-    private readonly SphereShape3D _softSphere = new();
-    private readonly PhysicsShapeQueryParameters3D _softCast = new();
+
     private readonly PhysicsShapeQueryParameters3D _sightCast = new();
 
     public Camera3D Camera { get; private set; } = null!;
@@ -110,10 +108,11 @@ public partial class ThirdPersonCamera : Node3D
     /// <summary>Current swing in degrees (0 when the camera is where the player put it).</summary>
     public float SwingDegrees => Mathf.RadToDeg(_swing);
 
-    /// <summary>How the camera was placed last frame: free, around (a trunk), jump (out of geometry along the arm).</summary>
+    /// <summary>How the camera was placed last frame: free, slide (held by something it slides along), jump (out of
+    /// geometry along the arm).</summary>
     public string Placement { get; private set; } = "free";
 
-    /// <summary>Current sideways slide around a trunk (m).</summary>
+    /// <summary>How far the camera is from where it wants to be (m): held back by something it slides along.</summary>
     public float Slide { get; private set; }
 
     /// <summary>True while the player is turning the camera (or did so less than the tuning's LookRespectTime ago).</summary>
@@ -143,9 +142,7 @@ public partial class ThirdPersonCamera : Node3D
         if (TargetBody is not null) _exclude = new Godot.Collections.Array<Rid> { TargetBody.GetRid() };
         _cast.Exclude = _exclude;
         _sightCast.Exclude = _exclude;
-        _softCast.Shape = _softSphere;
-        _softCast.CollisionMask = PhysicsLayers.Trees;
-        _softCast.Exclude = _exclude;
+
         Camera = new Camera3D { Name = "Camera", Current = true };
         AddChild(Camera);
         Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -267,31 +264,28 @@ public partial class ThirdPersonCamera : Node3D
         if (t.MaxSpeed > 0f) smoothed = Mathf.Clamp(smoothed, _length - t.MaxSpeed * dt, _length + t.MaxSpeed * dt);
         _length = smoothed;
 
-        // Hard rule: never inside geometry. Trunks are gone around continuously; anything else (or a trunk that cannot be
-        // gone around) makes the camera jump along the arm, behind or in front of it.
+        // Hard rule: never inside geometry.
         Vector3 nominal = arm.Shoulder + arm.Back * _length;
-        Vector3 cameraPosition = nominal;
-        float slide = 0f;
-        if (t.GoAround && GoAround(space, nominal, arm, head, t, out cameraPosition))
+        Vector3 cameraPosition;
+        if (t.SlideFollow)
         {
-            slide = cameraPosition.DistanceTo(nominal);
-            Placement = slide > 0.001f ? "around" : "free";
+            cameraPosition = SlideFollow(space, nominal, arm, head, t, dt, looking);
         }
         else if (IsFree(space, nominal))
         {
-            _around = false;
             cameraPosition = nominal;
             Placement = "free";
         }
         else
         {
-            _around = false;
             _length = OutOfGeometry(space, arm, t);
             nominal = cameraPosition = arm.Shoulder + arm.Back * _length;
             Placement = "jump";
         }
+        Slide = cameraPosition.DistanceTo(nominal);
         _lastNominal = nominal;
-        Slide = slide;
+        _camera = cameraPosition;
+        _hasCamera = true;
 
         // Rig at the pivot with the view rotation, then the camera (its child) at the arm's end.
         GlobalPosition = pivot;
@@ -401,96 +395,72 @@ public partial class ThirdPersonCamera : Node3D
     private bool HiddenTooLong(CameraTuning t) => _hiddenTime > t.OcclusionGrace + t.BehindHoldTime && !PlayerLooking;
 
     /// <summary>
-    /// Takes a camera point that fell inside a standing trunk out of it <b>continuously</b>: the camera is pushed out
-    /// along a fixed horizontal direction, perpendicular to the way the point was moving when it entered the trunk, on
-    /// the side it entered from. So while the wanted point crosses the trunk the camera slides around its surface and
-    /// comes back to the wanted point when it leaves: walking past a trunk the camera steps aside, turning the camera
-    /// it passes in front of or behind it, pulling in it goes round it, with no jumps. Fails (the caller then jumps)
-    /// if the point touches something that is not a trunk, or going around would put it inside something else or too
-    /// close to the head.
-    /// The push starts <see cref="CameraTuning.AroundMargin"/> before touching the trunk and grows gently from zero
-    /// (a smooth ramp, always at least the push that touching needs), so there is no knock when the camera meets it
-    /// or leaves it. Returns false when no trunk is that close.
+    /// Moves the camera from where it was towards the wanted point, sliding along whatever it touches (trunks, logs,
+    /// rocks, the ground), like a character controller. It never teleports, so it cannot jerk: in one frame it moves
+    /// at most as far as the wanted point moved plus <see cref="CameraTuning.CatchUpSpeed"/>. Going round a trunk is
+    /// the slide along its surface. Only if it stays stuck far from the wanted point for
+    /// <see cref="CameraTuning.StuckTime"/> (or starts inside something) does it jump, along the arm as before.
     /// </summary>
-    private bool GoAround(PhysicsDirectSpaceState3D space, Vector3 nominal, Arm arm, Vector3 head, CameraTuning t, out Vector3 position)
+    private Vector3 SlideFollow(PhysicsDirectSpaceState3D space, Vector3 nominal, Arm arm, Vector3 head, CameraTuning t, float dt, bool looking)
     {
-        position = nominal;
-        float margin = t.AroundMargin;
-        _softSphere.Radius = CameraRadius + margin;
-        _softCast.Transform = new Transform3D(Basis.Identity, nominal);
-        var hits = space.IntersectShape(_softCast, 6);
-        Vector3 center = default;
-        float radius = 0f, best = float.MaxValue;
-        foreach (var hit in hits)
-        {
-            if (!TrunkOf(hit, out Vector3 c, out float r)) continue;
-            float d = new Vector2(nominal.X - c.X, nominal.Z - c.Z).Length() - r;
-            if (d < best) { best = d; center = c; radius = r; }
-        }
-        if (best == float.MaxValue) return false;
-        float reach = radius + CameraRadius + 0.02f;
-        float softReach = reach + margin;
+        if (!_hasCamera || !IsFree(space, _camera)) return Jump(space, arm, t, ref nominal);
 
-        // Push direction: perpendicular to the wanted point's motion, updated every frame so it follows curved paths
-        // (turning the camera moves the point on a circle: the push is then along the arm, in front of or behind the
-        // trunk); while going around, its orientation is kept so the camera stays on the same side.
-        bool entering = !_around || new Vector2(center.X - _aroundCenter.X, center.Z - _aroundCenter.Z).LengthSquared() > 1e-4f;
-        Vector3 motion = nominal - _lastNominal;
-        motion.Y = 0f;
-        if (motion.LengthSquared() < 1e-8f && entering) motion = new Vector3(arm.Back.X, 0f, arm.Back.Z);
-        if (motion.LengthSquared() >= 1e-8f)
-        {
-            motion = motion.Normalized();
-            var axis = new Vector3(-motion.Z, 0f, motion.X);
-            if (!entering && axis.Dot(_aroundAxis) < 0f) axis = -axis;
-            _aroundAxis = axis;
-        }
-        else if (entering) return false;
+        float targetMoved = _lastNominal.DistanceTo(nominal);
+        Vector3 step = nominal - _camera;
+        float maxStep = targetMoved + t.CatchUpSpeed * dt;
+        if (step.Length() > maxStep) step = step.Normalized() * maxStep;
+        Vector3 position = SlideMove(space, _camera, step);
 
-        if (entering)
+        bool stuck = position.DistanceTo(nominal) > t.StuckDistance;
+        _stuckTime = stuck && !looking ? _stuckTime + dt : 0f;
+        if (_stuckTime > t.StuckTime || (t.MinHeadDistance > 0f && position.DistanceTo(head) < 0.5f * t.MinHeadDistance))
         {
-            // Entering this trunk: towards the side it came from.
-            float plus = Exit(nominal, center, softReach, _aroundAxis, 1f), minus = Exit(nominal, center, softReach, _aroundAxis, -1f);
-            _aroundSign = Mathf.Abs(plus) <= Mathf.Abs(minus) ? 1f : -1f;
-            _aroundCenter = center;
-            _around = true;
+            _stuckTime = 0f;
+            return Jump(space, arm, t, ref nominal);
         }
-
-        // Smooth ramp of the soft push x: x²/4m up to 2m, then x - m. It is never less than x - m, and x - m is never
-        // less than the hard push (the soft circle is m wider), so the camera never touches the trunk.
-        float soft = Mathf.Abs(Exit(nominal, center, softReach, _aroundAxis, _aroundSign));
-        float hard = Mathf.Abs(Exit(nominal, center, reach, _aroundAxis, _aroundSign));
-        bool inside = new Vector2(nominal.X - center.X, nominal.Z - center.Z).Length() < reach;
-        float push = margin <= 0f ? soft : soft < 2f * margin ? soft * soft / (4f * margin) : soft - margin;
-        if (inside) push = Mathf.Max(push, hard);
-        position = nominal + _aroundAxis * (_aroundSign * push);
-        if (t.MinHeadDistance > 0f && position.DistanceTo(head) < t.MinHeadDistance - 0.05f) return false;
-        return IsFree(space, position);
+        Placement = position.DistanceSquaredTo(nominal) < 1e-4f ? "free" : "slide";
+        return position;
     }
 
-    /// <summary>Signed distance along <paramref name="axis"/> that takes <paramref name="point"/> to the circle of
-    /// radius <paramref name="reach"/> round the trunk (horizontally), on the side given by <paramref name="sign"/>.</summary>
-    private static float Exit(Vector3 point, Vector3 center, float reach, Vector3 axis, float sign)
+    private Vector3 Jump(PhysicsDirectSpaceState3D space, Arm arm, CameraTuning t, ref Vector3 nominal)
     {
-        var d = new Vector2(point.X - center.X, point.Z - center.Z);
-        var a = new Vector2(axis.X, axis.Z);
-        float along = d.Dot(a);
-        float across2 = Mathf.Max(0f, d.LengthSquared() - along * along);
-        float h = Mathf.Sqrt(Mathf.Max(0f, reach * reach - across2));
-        return sign * h - along;
+        if (IsFree(space, nominal))
+        {
+            Placement = "jump";
+            return nominal;
+        }
+        _length = OutOfGeometry(space, arm, t);
+        nominal = arm.Shoulder + arm.Back * _length;
+        Placement = "jump";
+        return nominal;
     }
 
-    /// <summary>The standing trunk (vertical cylinder on the trees layer) a shape query hit, if it was one.</summary>
-    private static bool TrunkOf(Godot.Collections.Dictionary hit, out Vector3 center, out float radius)
+    /// <summary>Moves the camera sphere by <paramref name="motion"/>, sliding along surfaces it hits (up to 4 times).</summary>
+    private Vector3 SlideMove(PhysicsDirectSpaceState3D space, Vector3 from, Vector3 motion)
     {
-        center = default;
-        radius = 0f;
-        if (hit["collider"].AsGodotObject() is not CollisionObject3D body || (body.CollisionLayer & PhysicsLayers.Trees) == 0) return false;
-        uint owner = body.ShapeFindOwner(hit["shape"].AsInt32());
-        if (body.ShapeOwnerGetOwner(owner) is not CollisionShape3D { Shape: CylinderShape3D cylinder } node) return false;
-        center = node.GlobalPosition;
-        radius = cylinder.Radius;
-        return true;
+        Vector3 position = from;
+        for (int i = 0; i < 4 && motion.LengthSquared() > 1e-8f; i++)
+        {
+            _cast.Transform = new Transform3D(Basis.Identity, position);
+            _cast.Motion = motion;
+            float[] result = space.CastMotion(_cast);
+            _cast.Motion = Vector3.Zero;
+            if (result.Length == 0 || result[0] >= 1f)
+            {
+                position += motion;
+                break;
+            }
+            position += motion * result[0];
+            // The surface touched: its normal at the first unsafe point.
+            _cast.Transform = new Transform3D(Basis.Identity, position + motion * (result[1] - result[0]));
+            var info = space.GetRestInfo(_cast);
+            if (info.Count == 0) break;
+            var normal = (Vector3)info["normal"];
+            Vector3 remaining = motion * (1f - result[0]);
+            float into = remaining.Dot(normal);
+            motion = into < 0f ? remaining - normal * into : remaining;
+        }
+        return position;
     }
 
     /// <summary>First free length beyond <paramref name="from"/> up to <paramref name="max"/>, or -1 if none.</summary>
