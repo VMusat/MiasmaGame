@@ -1,0 +1,29 @@
+# Godot
+.godot/
+.import/
+export_presets.cfg
+*.translation
+
+# .NET / C#
+.mono/
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# Visual captures (scripts/capture.ps1)
+captures/
+
+# Throwaway experiments keep their build output out of git
+experiments/**/.godot/
+experiments/**/bin/
+experiments/**/obj/
+
+# Claude Code (personal settings)
+.claude/settings.local.json
+
+# OS
+Thumbs.db
+.DS_Store
