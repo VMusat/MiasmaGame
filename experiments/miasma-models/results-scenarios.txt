@@ -1,0 +1,21 @@
+CPU: AMD Ryzen 7 5800X 8-Core Processor | logical cores: 16 | .NET 10.0.16 | no debugger
+
+== Scenarios (128 x 128, real terrain, dt = 0.05 s) ==
+[pipes] settle: mass error -7.87E-010, min 0, max 2.56 m, clearing mean 0.018 m, hollow mean 1.76 m, hill top mean 0.000 m
+[pipes] release: share of mass in the hollow t=0s:2% t=10s:5% t=30s:14% t=60s:23% t=120s:36%; mass error 7.39E-009
+[pipes] porosity (RMS radius on flat ground): t=0s: open 4.2 m / forest 4.2 m; t=5s: open 5.7 m / forest 5.1 m; t=10s: open 6.6 m / forest 5.7 m; t=20s: open 7.7 m / forest 6.5 m;
+[pipes] growth: t=0s: 1.00x (grown 0 m3, transport error 0.0E+000); t=30s: 1.20x (grown 23 m3, transport error -2.5E-008); t=60s: 1.47x (grown 54 m3, transport error 2.8E-008); t=120s: 2.23x (grown 139 m3, transport error 2.3E-007);
+[pipes] abilities (layer 1.01 m): t=0s: cut line 100 %, whirl centre 1.01 m, spin centre 0.99 m; t=1s: cut line 0 %, whirl centre 5.02 m, spin centre 0.00 m; t=2s: cut line 0 %, whirl centre 4.79 m, spin centre 0.00 m; t=4s: cut line 52 %, whirl centre 1.22 m, spin centre 0.00 m; t=8s: cut line 92 %, whirl centre 1.07 m, spin centre 0.81 m; t=15s: cut line 97 %, whirl centre 1.04 m, spin centre 0.92 m; mass error 6.97E-009, min 0
+[pipes] walk: t=0s: within 1 m of the player 0.97 m; t=10s: within 1 m of the player 0.74 m; t=20s: within 1 m of the player 0.76 m; t=30s: within 1 m of the player 0.76 m; t=45s: within 1 m of the player 0.75 m; t=60s: within 1 m of the player 0.74 m; mass error 2.12E-008
+[darcy] settle: mass error -6.14E-010, min 1.79E-20, max 4.70 m, clearing mean 0.037 m, hollow mean 2.09 m, hill top mean 0.000 m
+[darcy] release: share of mass in the hollow t=0s:2% t=10s:3% t=30s:7% t=60s:14% t=120s:25%; mass error 7.30E-008
+[darcy] porosity (RMS radius on flat ground): t=0s: open 4.2 m / forest 4.2 m; t=5s: open 5.0 m / forest 4.6 m; t=10s: open 5.5 m / forest 4.9 m; t=20s: open 6.2 m / forest 5.4 m;
+[darcy] growth: t=0s: 1.00x (grown 0 m3, transport error 0.0E+000); t=30s: 1.18x (grown 20 m3, transport error 6.8E-008); t=60s: 1.41x (grown 47 m3, transport error 1.1E-007); t=120s: 1.99x (grown 112 m3, transport error 3.4E-007);
+[darcy] abilities (layer 1.00 m): t=0s: cut line 100 %, whirl centre 1.00 m, spin centre 1.00 m; t=1s: cut line 0 %, whirl centre 9.86 m, spin centre 0.00 m; t=2s: cut line 0 %, whirl centre 0.00 m, spin centre 0.00 m; t=4s: cut line 25 %, whirl centre 2.22 m, spin centre 0.00 m; t=8s: cut line 71 %, whirl centre 1.45 m, spin centre 0.07 m; t=15s: cut line 89 %, whirl centre 1.18 m, spin centre 0.63 m; mass error -8.00E-009, min 5.89E-12
+[darcy] walk: t=0s: within 1 m of the player 0.96 m; t=10s: within 1 m of the player 0.54 m; t=20s: within 1 m of the player 0.55 m; t=30s: within 1 m of the player 0.55 m; t=45s: within 1 m of the player 0.53 m; t=60s: within 1 m of the player 0.51 m; mass error -8.18E-009
+[automaton] settle: mass error -2.08E-009, min 0, max 3.04 m, clearing mean 0.000 m, hollow mean 2.24 m, hill top mean 0.000 m
+[automaton] release: share of mass in the hollow t=0s:2% t=10s:13% t=30s:36% t=60s:56% t=120s:69%; mass error -3.47E-008
+[automaton] porosity (RMS radius on flat ground): t=0s: open 4.2 m / forest 4.2 m; t=5s: open 11.1 m / forest 7.8 m; t=10s: open 14.3 m / forest 10.2 m; t=20s: open 17.0 m / forest 13.4 m;
+[automaton] growth: t=0s: 1.00x (grown 0 m3, transport error 0.0E+000); t=30s: 1.23x (grown 26 m3, transport error -5.5E-008); t=60s: 1.50x (grown 57 m3, transport error -5.3E-008); t=120s: 2.23x (grown 139 m3, transport error 1.7E-008);
+[automaton] abilities (layer 1.01 m): t=0s: cut line 100 %, whirl centre 1.01 m, spin centre 0.99 m; t=1s: cut line 26 %, whirl centre 5.57 m, spin centre 0.06 m; t=2s: cut line 41 %, whirl centre 3.81 m, spin centre 0.13 m; t=4s: cut line 88 %, whirl centre 1.28 m, spin centre 0.71 m; t=8s: cut line 97 %, whirl centre 1.06 m, spin centre 0.92 m; t=15s: cut line 99 %, whirl centre 1.02 m, spin centre 0.96 m; mass error 1.56E-009, min 0
+[automaton] walk: t=0s: within 1 m of the player 0.97 m; t=10s: within 1 m of the player 0.72 m; t=20s: within 1 m of the player 0.73 m; t=30s: within 1 m of the player 0.74 m; t=45s: within 1 m of the player 0.73 m; t=60s: within 1 m of the player 0.73 m; mass error 7.31E-010

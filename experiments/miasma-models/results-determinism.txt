@@ -1,0 +1,12 @@
+CPU: AMD Ryzen 7 5800X 8-Core Processor | logical cores: 16 | .NET 10.0.16 | no debugger
+
+== Determinism: abilities scenario (settle 20 s + Cut/Whirl/Spin), 600 steps ==
+pipes: run1 2FCC6BCBD2E8A49B run2 2FCC6BCBD2E8A49B -> bit-identical; parallel = same bits
+  read: clone + 10 s matches the real future bit for bit
+  1 h simulated: mass 13107.200 -> 13107.264 m3, relative drift 4.86E-006, min 0, max 3.49
+darcy: run1 4B6D2313BE8CCB31 run2 4B6D2313BE8CCB31 -> bit-identical; parallel = same bits
+  read: clone + 10 s matches the real future bit for bit
+  1 h simulated: mass 13107.200 -> 13107.147 m3, relative drift -4.09E-006, min 2.8E-45, max 23.48
+automaton: run1 5253BFA8BDC44F32 run2 5253BFA8BDC44F32 -> bit-identical; parallel n/a
+  read: clone + 10 s matches the real future bit for bit
+  1 h simulated: mass 13107.200 -> 13107.206 m3, relative drift 4.28E-007, min 0, max 3.46
