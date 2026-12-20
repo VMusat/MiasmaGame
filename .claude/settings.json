@@ -16,37 +16,6 @@
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)"
-    ],
-    "ask": [
-      "PowerShell(git push *)",
-      "PowerShell(git rm *)",
-      "PowerShell(git clean *)",
-      "PowerShell(git reset --hard *)",
-      "PowerShell(Remove-Item *)",
-      "PowerShell(winget *)",
-      "PowerShell(choco *)",
-      "PowerShell(scoop *)",
-      "PowerShell(Install-Module *)",
-      "PowerShell(Install-Package *)",
-      "PowerShell(dotnet add *)",
-      "PowerShell(dotnet tool install *)",
-      "PowerShell(dotnet workload install *)",
-      "PowerShell(npm install *)",
-      "PowerShell(npm i *)",
-      "PowerShell(pip install *)",
-      "Bash(git push *)",
-      "Bash(git rm *)",
-      "Bash(git clean *)",
-      "Bash(git reset --hard *)",
-      "Bash(rm *)",
-      "Bash(rmdir *)",
-      "Bash(winget *)",
-      "Bash(dotnet add *)",
-      "Bash(dotnet tool install *)",
-      "Bash(dotnet workload install *)",
-      "Bash(npm install *)",
-      "Bash(npm i *)",
-      "Bash(pip install *)"
     ]
   }
 }

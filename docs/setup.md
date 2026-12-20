@@ -80,5 +80,6 @@ Optional, VS Code as external editor: *Editor → Editor Settings → Dotnet →
 ## Claude Code
 
 - `.claude/settings.json` adds the design vault (`C:\Users\Valentin\Documents\CamapañaDyD\Campaign`) as an additional directory, so no `--add-dir` is needed. It only takes effect once the project folder is trusted.
-- Permissions: routine commands (build, test, capture, `git status/diff/log`) are allowed; `git push`, deletions and installs always ask.
+- Permissions: routine commands (build, test, capture, `git status/diff/log`) are allowed without asking; everything else follows Claude Code's default confirmation.
+- Remote: `origin` = https://github.com/VMusat/MiasmaGame (the repository uses **SHA-256** object format, so local clones must too; `git clone` handles it).
 - Subagents live in `.claude/agents/`.
