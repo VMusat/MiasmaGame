@@ -123,6 +123,9 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - Shoulder camera: `SpringArm3D` with a small `SphereShape3D` as `shape`, `collision_mask` = world and tree layers only, the player excluded with `AddExcludedObject(player.GetRid())`, `Camera3D` as its direct child.
 - Physics tick 60 Hz by default. Enable `physics/common/physics_interpolation=true` and move bodies in `_PhysicsProcess` for smooth rendering.
 
+### Measured performance (Milestone 1)
+`.\scripts\perf.ps1` (window, vsync off, player sprinting through the densest forest, camera turning): 128 × 128 m terrain, 1172 trunks (one MultiMesh + one static body with 1172 cylinder shapes), directional shadows. RTX 4070: 1920×1080 p95 **1.70 ms**, p99 2.19 ms, ~1060 fps; 1280×720 p95 1.45 ms; 79 draw calls max. Isolated spikes of ~17 ms (one per run). Budget: p95 < 12 ms.
+
 ## 7. Terrain from a heightmap
 
 - Mesh: build `ArrayMesh` directly from arrays (`Mesh.ArrayType.Vertex/Normal/TexUV/Index`, normals by central differences). `SurfaceTool` is 10–12× slower. *(verified)*
