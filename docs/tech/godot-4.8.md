@@ -68,6 +68,7 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - Commit the `*.uid` files that Godot creates next to `.cs`, `.gd` and shaders: other scenes reference them by uid.
 - Do not hand-edit a scene that is open in the editor: the editor will offer to reload, or overwrite it on save.
 - `project.godot`: if the editor is open, it keeps its own copy and **overwrites external edits** when it saves project settings. After editing it by hand, reload the project in the editor (*Project → Reload Current Project*).
+- **Agreed workflow (2026-12-20, risk T4):** Valentin keeps the editor open. After Claude changes scenes or `project.godot`, Claude tells him to reload the project (*Proyecto → Recargar proyecto actual*), and he does not save scenes Claude is editing until then. Headless checks (`check-scenes.ps1`, tests) may run with the editor open; if `.godot/` gets into a bad state, close the editor and delete `game/.godot/` (it is a regenerable cache).
 
 ## 3. Project settings already decided
 
