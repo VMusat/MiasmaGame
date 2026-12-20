@@ -18,11 +18,13 @@ public class WorldBuildTests
         var space = rig.Root.GetWorld3D().DirectSpaceState;
         var data = WorldRig.Data;
         int checkedPoints = 0;
+        var query = new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World }; // reused: no leaked references
         for (float x = 3.5f; x < 125f; x += 11f)
         {
             for (float z = 3.5f; z < 125f; z += 11f)
             {
-                var query = PhysicsRayQueryParameters3D.Create(new Vector3(x, 40f, z), new Vector3(x, -10f, z), PhysicsLayers.World);
+                query.From = new Vector3(x, 40f, z);
+                query.To = new Vector3(x, -10f, z);
                 var hit = space.IntersectRay(query);
                 if (hit.Count == 0) continue;
                 // Skip points where the ray hit an obstacle (rocks, logs) instead of the ground.

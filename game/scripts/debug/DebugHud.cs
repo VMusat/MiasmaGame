@@ -74,11 +74,12 @@ public partial class DebugHud : CanvasLayer
         }
         if (CameraRig is not null)
         {
-            _text.Append($"Camera {CameraRig.CurrentDistance:0.0} m   {(CameraRig.Side > 0 ? "right" : "left")} shoulder");
+            _text.Append($"Camera [{CameraRig.Tuning.Name}]  {CameraRig.CurrentDistance:0.0} m (head {CameraRig.HeadDistance:0.0} m)   " +
+                         $"{(CameraRig.Side > 0 ? "right" : "left")} shoulder   swing {CameraRig.SwingDegrees:0}°");
             if (CameraRig.HeadOccluded) _text.Append("   HIDDEN");
             _text.Append('\n');
         }
-        _text.Append("F1 hide   Q shoulder   Shift run   Esc free mouse");
+        _text.Append("F1 hide   F2 camera candidate   Q shoulder   Shift run   Esc free mouse");
         _label.Text = _text.ToString();
     }
 }

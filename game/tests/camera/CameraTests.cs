@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
+using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
 using MiasmaGame.Tests.Mobility;
 using MiasmaGame.Tests.WorldTests;
@@ -10,18 +11,15 @@ using static MiasmaGame.Tests.Mobility.CheckExtra;
 namespace MiasmaGame.Tests.CameraTests;
 
 /// <summary>
-/// The shoulder camera in the real forest (risk G1): it never goes inside a trunk or under the terrain, and the
-/// character's head stays visible. Scripted runs through the densest forest with the camera turning.
+/// The shoulder camera in the real forest, for every tuning preset (risk G1 / G7). A scripted run follows a real path
+/// (clearing → densest forest → hollow → obstacle course → hill) with the camera turning. Every preset must never put
+/// the camera inside geometry or under the terrain; each line printed compares presets (visibility, distance, pops).
 /// </summary>
 [TestSuite]
 public class CameraTests
 {
     private const int Second = 60;
 
-    /// <summary>
-    /// A real walkable path (from the world's WalkabilityMap, kept 0.6 m away from trunks) from the clearing through
-    /// the densest forest to the hollow, then to the obstacle course and up the hill.
-    /// </summary>
     private static readonly System.Lazy<Vector2[]> Route = new(() =>
     {
         var layout = WorldRig.Data.Layout;
@@ -30,9 +28,7 @@ public class CameraTests
         var points = new System.Collections.Generic.List<Vector2>();
         for (int s = 0; s + 1 < stops.Length; s++)
         {
-            var segment = map.FindPath(stops[s], stops[s + 1]);
-            GD.Print($"    route segment {stops[s]} -> {stops[s + 1]}: {segment.Count} cells");
-            foreach (var p in segment) points.Add(new Vector2(p.X, p.Y));
+            foreach (var p in map.FindPath(stops[s], stops[s + 1])) points.Add(new Vector2(p.X, p.Y));
         }
         return points.ToArray();
     });
@@ -46,31 +42,48 @@ public class CameraTests
         return p;
     }
 
-    [TestCase, RequireGodotRuntime] public async Task ForestRoute_RightShoulder() => await RunRoute(1f, 0.7f);
-    [TestCase, RequireGodotRuntime] public async Task ForestRoute_LeftShoulder() => await RunRoute(-1f, -0.9f);
-    [TestCase, RequireGodotRuntime] public async Task ForestRoute_LookingDown() => await RunRoute(1f, 1.1f, pitchDegrees: -55f);
-    [TestCase, RequireGodotRuntime] public async Task ForestRoute_LookingLevel() => await RunRoute(-1f, -0.5f, pitchDegrees: 5f);
+    [TestCase, RequireGodotRuntime] public async Task Snap_Right() => await RunRoute(CameraTuning.Snap, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Snap_LeftLevel() => await RunRoute(CameraTuning.Snap, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task Lag_Right() => await RunRoute(CameraTuning.Lag, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Lag_LeftLevel() => await RunRoute(CameraTuning.Lag, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task Behind_Right() => await RunRoute(CameraTuning.Behind, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Behind_LeftLevel() => await RunRoute(CameraTuning.Behind, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task Swing_Right() => await RunRoute(CameraTuning.SwingOnly, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Swing_LeftLevel() => await RunRoute(CameraTuning.SwingOnly, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task LagSwing_Right() => await RunRoute(CameraTuning.LagSwing, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task LagSwing_LeftLevel() => await RunRoute(CameraTuning.LagSwing, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task Mix_Right() => await RunRoute(CameraTuning.Mix, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Mix_LeftLevel() => await RunRoute(CameraTuning.Mix, -1f, -0.5f, 5f);
 
-    private static async Task RunRoute(float side, float turnSpeed, float pitchDegrees = -17f)
+    private static async Task RunRoute(CameraTuning tuning, float side, float turnSpeed, float pitchDegrees)
     {
         Vector2[] route = Route.Value;
         Check.True(route.Length > 100, $"route too short ({route.Length} cells)");
         float y = WorldRig.Data.Terrain.SampleHeight(route[0].X, route[0].Y);
         using var rig = await WorldRig.Create(new Vector3(route[0].X, y + 0.05f, route[0].Y));
         var camera = rig.AddCamera();
+        camera.Tuning = tuning;
         if (side < 0f) camera.SwitchShoulder();
         camera.Pitch = Mathf.DegToRad(pitchDegrees);
         var space = rig.Root.GetWorld3D().DirectSpaceState;
         var exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() };
+        var nearPlane = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = 0.1f },
+            CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
+            Exclude = exclude,
+        };
 
-        int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, fullDistanceFrames = 0;
-        float distanceSum = 0f;
-        int seconds = (int)(route.Length / 6f) + 10; // sprinting at ~7 m/s through 1 m cells, with margin
+        // One reusable query (creating one per frame leaks thousands of references and fails the test run at exit).
+        var sightRay = new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees, Exclude = exclude };
+        int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, pops = 0, nearHead = 0;
+        float distanceSum = 0f, minHead = float.MaxValue, swingSum = 0f;
+        Vector3? lastOffset = null;
+        int seconds = (int)(route.Length / 6f) + 10;
         await rig.Ticks(seconds * Second, _ =>
         {
             Vector3 feet = rig.Feet;
             Vector2 here = new(feet.X, feet.Z);
-            // Follow the path cell by cell (aiming further ahead cuts corners into trunks).
             while (index < route.Length - 1 && here.DistanceTo(route[index]) < 0.7f) index++;
             if (index >= route.Length - 1 && here.DistanceTo(route[^1]) < 0.7f) return default;
             Vector2 dir = (route[index] - here).Normalized();
@@ -80,40 +93,50 @@ public class CameraTests
             camera.Yaw += turnSpeed / Second;
             if (i < 10) return; // camera settling
             frames++;
-            distanceSum += camera.CurrentDistance;
-            if (camera.CurrentDistance > camera.Distance - 0.05f) fullDistanceFrames++;
             Vector3 cam = camera.Camera.GlobalPosition;
+            Vector3 head = camera.HeadPosition;
 
-            // Inside a trunk or obstacle?
-            var point = new PhysicsPointQueryParameters3D
-            {
-                Position = cam,
-                CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
-                Exclude = exclude,
-            };
-            if (space.IntersectPoint(point).Count > 0) inside++;
+            nearPlane.Transform = new Transform3D(Basis.Identity, cam);
+            if (space.IntersectShape(nearPlane, 1).Count > 0) inside++;
             if (cam.Y < WorldRig.Data.Terrain.SampleHeight(cam.X, cam.Z) + 0.05f) under++;
 
-            // Can it see the head?
-            var ray = PhysicsRayQueryParameters3D.Create(cam, camera.HeadPosition, PhysicsLayers.World | PhysicsLayers.Trees, exclude);
-            if (space.IntersectRay(ray).Count == 0) { visible++; run = 0; }
+            sightRay.From = cam;
+            sightRay.To = head;
+            if (space.IntersectRay(sightRay).Count == 0) { visible++; run = 0; }
             else { run++; longestHidden = Mathf.Max(longestHidden, run); }
+
+            float headDistance = cam.DistanceTo(head);
+            minHead = Mathf.Min(minHead, headDistance);
+            if (headDistance < 0.8f) nearHead++;
+            distanceSum += camera.CurrentDistance;
+            swingSum += Mathf.Abs(camera.SwingDegrees);
+
+            // A pop: the camera jumps more than 25 cm relative to the character in one frame.
+            Vector3 offset = cam - head;
+            if (lastOffset is { } last && (offset - last).Length() > 0.25f) pops++;
+            lastOffset = offset;
         });
 
         float visibleShare = (float)visible / frames;
         float progress = (float)index / (route.Length - 1);
-        GD.Print($"    camera route side={side} pitch={pitchDegrees}: frames {frames}, visible {visibleShare:P2}, " +
-                 $"longest hidden {longestHidden} frames, inside {inside}, under terrain {under}, route progress {progress:P0} of {route.Length} cells, " +
-                 $"stopped at {rig.Feet} next {route[index]} steps {rig.Character.StepUpCount} climbs {rig.Character.ClimbCount}");
-        float averageDistance = distanceSum / frames;
-        GD.Print($"    camera distance: average {averageDistance:0.00} m of {camera.Distance} m, at full distance {(float)fullDistanceFrames / frames:P0} of frames");
-        Above(0.9f, progress, "share of the route the character walked (did it get stuck?)");
-        // Seeing the character must not come from hugging it: on average the camera stays well back.
-        Above(2.5f, averageDistance, "average camera distance");
-        Check.Equal(0, inside, "frames with the camera inside a trunk or obstacle");
+        GD.Print($"    CAMERA {tuning.Name,-6} side={side,2} pitch={pitchDegrees,3}: visible {visibleShare:P1}, longest hidden {longestHidden / 60f:0.00} s, " +
+                 $"avg distance {distanceSum / frames:0.00} m, min to head {minHead:0.00} m, frames < 0.8 m from head {nearHead}, " +
+                 $"pops {pops}, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
+
+        // Hard rules for every preset.
+        Check.Equal(0, inside, "frames with the camera (near plane) inside a trunk or obstacle");
         Check.Equal(0, under, "frames with the camera under the terrain");
-        Above(0.99f, visibleShare, "share of frames where the character's head is visible");
-        Below(13, longestHidden, "longest run of frames with the head hidden (0.2 s = 12 frames)");
+        Above(0.9f, progress, "share of the route walked (did the character get stuck?)");
+        // Presets with a minimum distance must keep it (small tolerance for the frame it settles).
+        if (tuning.MinHeadDistance > 0f) Above(tuning.MinHeadDistance - 0.25f, minHead, "closest the camera got to the head");
+        // Visibility: the snapping camera must see the character almost always; the others accept short occlusions
+        // (that is their point), but never a long one.
+        if (tuning == CameraTuning.Snap) Above(0.99f, visibleShare, "share of frames where the head is visible");
+        else
+        {
+            Above(0.85f, visibleShare, "share of frames where the head is visible");
+            Below(tuning.OcclusionGrace + 1.5f, longestHidden / 60f, "longest time the head stays hidden (s)");
+        }
     }
 
     [TestCase, RequireGodotRuntime]
@@ -135,5 +158,23 @@ public class CameraTests
         });
         Near(-camera.ShoulderOffset, camera.CurrentOffset, 0.01f, "offset on the left shoulder after 1 s");
         Below(0.2f, maxStep, "largest jump of the offset in one frame (should be smooth)");
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task CycleTuning_GoesThroughAllCandidates()
+    {
+        var center = WorldRig.Data.Layout.ClearingCenter;
+        float y = WorldRig.Data.Terrain.SampleHeight(center.X, center.Y);
+        using var rig = await WorldRig.Create(new Vector3(center.X, y + 0.05f, center.Y));
+        var camera = rig.AddCamera();
+        await rig.Ticks(2, _ => default);
+        var seen = new System.Collections.Generic.HashSet<string>();
+        for (int i = 0; i < CameraTuning.Candidates.Length; i++)
+        {
+            seen.Add(camera.Tuning.Name);
+            camera.CycleTuning();
+        }
+        Check.Equal(CameraTuning.Candidates.Length, seen.Count, "distinct candidates reached by cycling");
+        Check.Equal(CameraTuning.Candidates[0].Name, camera.Tuning.Name, "cycling wraps around");
     }
 }

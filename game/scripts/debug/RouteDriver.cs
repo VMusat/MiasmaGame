@@ -20,6 +20,9 @@ public partial class RouteDriver : Node
     [Export] public float CameraPitchDegrees = -17f;
     /// <summary>Show the F1 debug overlay during the tour (for captures).</summary>
     [Export] public bool ShowHud;
+    /// <summary>Camera candidate to use (index in CameraTuning.Candidates), or -1 to keep the default.
+    /// Can also be given on the command line after "--": camera=N.</summary>
+    [Export] public int CameraCandidate = -1;
 
     private Forest _forest = null!;
     private readonly List<Vector2> _path = new();
@@ -44,6 +47,17 @@ public partial class RouteDriver : Node
         }
         _forest.CameraRig.Pitch = Mathf.DegToRad(CameraPitchDegrees);
         _forest.GetNode<CanvasLayer>("DebugHud").Visible = ShowHud;
+        // Also from the environment: with --write-movie, Godot did not pass the user arguments after "--" (2026-12-20).
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith("camera=", System.StringComparison.Ordinal) && int.TryParse(arg["camera=".Length..], out int c)) CameraCandidate = c;
+        }
+        if (int.TryParse(OS.GetEnvironment("MIASMA_CAMERA"), out int fromEnv)) CameraCandidate = fromEnv;
+        if (CameraCandidate >= 0 && CameraCandidate < CameraRig.CameraTuning.Candidates.Length)
+        {
+            _forest.CameraRig.Tuning = CameraRig.CameraTuning.Candidates[CameraCandidate];
+        }
+        GD.Print($"RouteDriver: camera candidate {CameraCandidate}, tuning {_forest.CameraRig.Tuning.Name}");
     }
 
     public override void _PhysicsProcess(double delta)
