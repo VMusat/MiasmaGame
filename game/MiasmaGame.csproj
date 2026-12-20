@@ -1,0 +1,15 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <!--
+    The Godot game project. It reads the simulation core's state to draw it and feeds forces into it.
+    Shared settings come from ../Directory.Build.props; warnings are NOT treated as errors here.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>MiasmaGame</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\MiasmaGame.Simulation\MiasmaGame.Simulation.csproj" />
+  </ItemGroup>
+</Project>
