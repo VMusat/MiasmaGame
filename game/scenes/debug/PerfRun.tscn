@@ -2,10 +2,15 @@
 
 [ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
 [ext_resource type="Script" path="res://scripts/debug/PerfRun.cs" id="2_perf"]
+[ext_resource type="Script" path="res://scripts/debug/RouteDriver.cs" id="3_route"]
 
 [node name="PerfRun" type="Node3D"]
 
 [node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="Route" type="Node" parent="."]
+script = ExtResource("3_route")
+CameraTurnSpeed = 0.6
 
 [node name="Perf" type="Node" parent="."]
 script = ExtResource("2_perf")

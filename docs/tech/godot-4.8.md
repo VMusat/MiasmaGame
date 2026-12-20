@@ -120,7 +120,7 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
   - a **leaning log** must have its low end half buried, or its end is a 0.6 m wall instead of a 0.3 m step;
   - SurfaceTool meshes of sharp shapes (wedges) need `SetSmoothGroup(uint.MaxValue)` for flat shading, or they look rounded.
 - Deterministic tests of character movement: run Godot with `--fixed-fps 60` so each rendered frame is exactly one physics tick, and drive the character with simulated commands, not real input.
-- Shoulder camera: `SpringArm3D` with a small `SphereShape3D` as `shape`, `collision_mask` = world and tree layers only, the player excluded with `AddExcludedObject(player.GetRid())`, `Camera3D` as its direct child.
+- Shoulder camera *(verified, `game/scripts/camera/ThirdPersonCamera.cs`)*: **do not rely on `SpringArm3D`**. It checks collision in the physics step, before the camera is turned in `_Process`, so a turning camera ends inside trunks (measured: up to 70 frames per run). Instead, in `_Process`, right after placing the pivot: sweep a sphere (`PhysicsDirectSpaceState3D.CastMotion`) from the pivot to the shoulder point and from the shoulder point back along the arm, and put the camera at the safe fraction. For occlusion, check the line of sight with a thin swept sphere (12 cm), not a ray: with a ray the camera moved back out as soon as a trunk merely grazed the line and lost the character again. Snap in at once when hidden (no delay) and ease back out slowly. Result: 0 frames inside geometry and 100 % visibility on the forest route.
 - Physics tick 60 Hz by default. Enable `physics/common/physics_interpolation=true` and move bodies in `_PhysicsProcess` for smooth rendering.
 
 ### Measured performance (Milestone 1)

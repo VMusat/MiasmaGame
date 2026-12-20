@@ -58,6 +58,19 @@ public sealed class WorldRig : IDisposable
 
     public Vector3 Feet => Character.GlobalPosition;
 
+    /// <summary>Adds the game's shoulder camera following the character.</summary>
+    public CameraRig.ThirdPersonCamera AddCamera()
+    {
+        var camera = new CameraRig.ThirdPersonCamera
+        {
+            Name = "CameraRig",
+            Target = Character.GetNode<Node3D>("Visual"),
+            TargetBody = Character,
+        };
+        Root.AddChild(camera);
+        return camera;
+    }
+
     /// <summary>World obstacle by name, with positions converted to Godot vectors.</summary>
     public static Obstacle Obstacle(string name) => Data.Obstacle(name);
 

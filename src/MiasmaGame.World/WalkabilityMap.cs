@@ -80,12 +80,31 @@ public sealed class WalkabilityMap
     public bool IsConnected(Vector2 from, Vector2 to) => PathLength(from, to) >= 0;
 
     /// <summary>Length in cells of the shortest 8-neighbour path, or -1 if there is none.</summary>
-    public int PathLength(Vector2 from, Vector2 to)
+    public int PathLength(Vector2 from, Vector2 to) => Search(from, to, out _);
+
+    /// <summary>
+    /// Shortest walkable path between two points as cell centres (from start to goal), or an empty list if there is none.
+    /// </summary>
+    public List<Vector2> FindPath(Vector2 from, Vector2 to)
     {
+        var path = new List<Vector2>();
+        if (Search(from, to, out int[] parent) < 0) return path;
+        for (int i = (int)to.Y * Cells + (int)to.X; i >= 0; i = parent[i])
+        {
+            path.Add(new Vector2(i % Cells + 0.5f, i / Cells + 0.5f));
+        }
+        path.Reverse();
+        return path;
+    }
+
+    private int Search(Vector2 from, Vector2 to, out int[] parent)
+    {
+        parent = new int[Cells * Cells];
         int sx = (int)from.X, sz = (int)from.Y, tx = (int)to.X, tz = (int)to.Y;
         if (!IsWalkable(sx, sz) || !IsWalkable(tx, tz)) return -1;
         var distance = new int[Cells * Cells];
         Array.Fill(distance, -1);
+        Array.Fill(parent, -1);
         var queue = new Queue<int>();
         distance[sz * Cells + sx] = 0;
         queue.Enqueue(sz * Cells + sx);
@@ -105,6 +124,7 @@ public sealed class WalkabilityMap
                     int n = nz * Cells + nx;
                     if (distance[n] >= 0) continue;
                     distance[n] = distance[i] + 1;
+                    parent[n] = i;
                     queue.Enqueue(n);
                 }
             }

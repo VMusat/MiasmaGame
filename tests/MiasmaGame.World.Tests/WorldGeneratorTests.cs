@@ -177,6 +177,20 @@ public class WorldGeneratorTests
     }
 
     [Fact]
+    public void FindPath_ReturnsAChainOfWalkableNeighbouringCells()
+    {
+        var map = new WalkabilityMap(World);
+        List<Vector2> path = map.FindPath(Layout.ClearingCenter, Layout.HollowCenter);
+        Assert.NotEmpty(path);
+        Assert.Equal(map.PathLength(Layout.ClearingCenter, Layout.HollowCenter) + 1, path.Count);
+        for (int i = 0; i < path.Count; i++)
+        {
+            Assert.True(map.IsWalkable((int)path[i].X, (int)path[i].Y), $"path cell {path[i]} is not walkable");
+            if (i > 0) Assert.True(Vector2.Distance(path[i], path[i - 1]) < 1.5f, "path cells are not neighbours");
+        }
+    }
+
+    [Fact]
     public void World_IsTraversable_FromTheClearingToTheHollowTheCourseAndTheHill()
     {
         var map = new WalkabilityMap(World);

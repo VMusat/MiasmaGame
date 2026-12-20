@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using Godot;
+using MiasmaGame.Characters;
+using MiasmaGame.World;
+using MiasmaGame.WorldView;
+using NVector2 = System.Numerics.Vector2;
+
+namespace MiasmaGame.DebugTools;
+
+/// <summary>
+/// Drives the Forest's player along a real walkable path (WalkabilityMap) through a list of stops, cell by cell,
+/// optionally turning the camera. For captures (Movie Maker) and performance runs; not used in play.
+/// </summary>
+public partial class RouteDriver : Node
+{
+    [Export] public Vector2[] Stops = [new(28, 96), new(100, 100), new(88, 80), new(40, 38), new(58, 104)];
+    [Export] public bool Sprint = true;
+    /// <summary>Camera turn speed in radians per second (0 = leave the camera alone).</summary>
+    [Export] public float CameraTurnSpeed;
+    [Export] public float CameraPitchDegrees = -17f;
+
+    private Forest _forest = null!;
+    private readonly List<Vector2> _path = new();
+    private int _index;
+
+    /// <summary>True once the last stop is reached.</summary>
+    public bool Finished { get; private set; }
+
+    /// <summary>Share of the path walked (0..1).</summary>
+    public float Progress => _path.Count < 2 ? 0f : (float)_index / (_path.Count - 1);
+
+    public override void _Ready()
+    {
+        _forest = GetParent().GetNode<Forest>("Forest");
+        var map = new WalkabilityMap(_forest.World, characterRadius: 0.6f);
+        for (int s = 0; s + 1 < Stops.Length; s++)
+        {
+            foreach (NVector2 p in map.FindPath(new NVector2(Stops[s].X, Stops[s].Y), new NVector2(Stops[s + 1].X, Stops[s + 1].Y)))
+            {
+                _path.Add(new Vector2(p.X, p.Y));
+            }
+        }
+        _forest.CameraRig.Pitch = Mathf.DegToRad(CameraPitchDegrees);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        MobilityCharacter player = _forest.Player;
+        player.ReadDeviceInput = false;
+        _forest.CameraRig.Yaw += CameraTurnSpeed * (float)delta;
+        if (_path.Count == 0) return;
+
+        var here = new Vector2(player.GlobalPosition.X, player.GlobalPosition.Z);
+        while (_index < _path.Count - 1 && here.DistanceTo(_path[_index]) < 0.7f) _index++;
+        if (_index >= _path.Count - 1 && here.DistanceTo(_path[^1]) < 0.7f)
+        {
+            Finished = true;
+            player.Command = default;
+            return;
+        }
+        Vector2 dir = (_path[_index] - here).Normalized();
+        player.Command = new CharacterCommand { Move = new Vector3(dir.X, 0f, dir.Y), Sprint = Sprint };
+    }
+}
