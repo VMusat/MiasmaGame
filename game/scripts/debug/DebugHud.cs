@@ -75,7 +75,8 @@ public partial class DebugHud : CanvasLayer
         if (CameraRig is not null)
         {
             _text.Append($"Camera [{CameraRig.Tuning.Name}]  {CameraRig.CurrentDistance:0.0} m (head {CameraRig.HeadDistance:0.0} m)   " +
-                         $"{(CameraRig.Side > 0 ? "right" : "left")} shoulder   swing {CameraRig.SwingDegrees:0}°");
+                         $"{(CameraRig.Side > 0 ? "right" : "left")} shoulder   swing {CameraRig.SwingDegrees:0}°   slide {CameraRig.Slide:0.0} m");
+            if (CameraRig.PlayerLooking) _text.Append("   MOUSE");
             if (CameraRig.HeadOccluded) _text.Append("   HIDDEN");
             _text.Append('\n');
         }

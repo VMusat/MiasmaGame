@@ -47,6 +47,38 @@ public sealed class CameraTuning
     /// <summary>Minimum distance between the camera and the character's head (m). 0 = none.</summary>
     public float MinHeadDistance { get; init; }
 
+    /// <summary>Seconds the wanted length must stay longer before the camera starts moving back out (keeps it at
+    /// intermediate distances when trunks pass quickly). 0 = at once.</summary>
+    public float PushOutDelay { get; init; }
+
+    /// <summary>Fastest the arm length may change by smoothing (m/s). 0 = no limit. Collisions are not limited.</summary>
+    public float MaxSpeed { get; init; }
+
+    /// <summary>
+    /// When the camera point is inside a trunk: how much farther a jump to behind the trunk may be than a jump to in
+    /// front of it and still be chosen (1.5 = behind wins unless it is 1.5 times longer). 0 = old rule (behind only when
+    /// the gap in front is too small). Behind a trunk the character may be hidden: the silhouette shows it.
+    /// </summary>
+    public float BehindPreference { get; init; }
+
+    /// <summary>How far beyond the normal distance the camera may go to stay behind a trunk (m).</summary>
+    public float BehindExtra { get; init; }
+
+    /// <summary>Seconds the character may stay hidden behind a trunk (after the grace) before the camera goes in front.</summary>
+    public float BehindHoldTime { get; init; } = 1f;
+
+    /// <summary>When the camera just grazes a trunk, slide it sideways around it (up to <see cref="MaxSlide"/>) instead
+    /// of jumping along the arm.</summary>
+    public bool SlideAround { get; init; }
+
+    public float MaxSlide { get; init; } = 0.5f;
+
+    /// <summary>
+    /// While the player turns the camera with the mouse and for this long after (s), the camera does not swing and does
+    /// not move in because of trunks: it never fights the mouse. 0 = off.
+    /// </summary>
+    public float LookRespectTime { get; init; }
+
     public override string ToString() => Name;
 
     // ---------------------------------------------------------------- Presets
@@ -79,20 +111,35 @@ public sealed class CameraTuning
         SwingMaxDegrees = 50f, SwingTime = 0.3f, MinHeadDistance = 1.1f,
     };
 
-    /// <summary>All three: lag, stay behind (only when the gap is very small), swing, minimum distance.</summary>
-    public static readonly CameraTuning Mix = new()
+    /// <summary>First Mix (chosen by Valentin, 2026-12-20): lag, stay behind (only when the gap is very small), swing,
+    /// minimum distance. Too quick between near and far, and its swing fought the mouse behind a trunk.</summary>
+    public static readonly CameraTuning Mix1 = new()
     {
-        Name = "Mix", OcclusionGrace = 0.15f, PullInTime = 0.18f, PushOutTime = 0.8f, StayBehind = true, StayBehindGap = 0.8f,
+        Name = "Mix1", OcclusionGrace = 0.15f, PullInTime = 0.18f, PushOutTime = 0.8f, StayBehind = true, StayBehindGap = 0.8f,
         Swing = true, SwingMaxDegrees = 50f, SwingTime = 0.3f, MinHeadDistance = 1.1f,
     };
 
+    /// <summary>
+    /// Mix after Valentin's feedback (2026-12-20): more lag (longer grace, slower in and out, a delay before moving out,
+    /// a speed limit) so it stays at intermediate distances; grazing trunks slides around them and deeper ones are
+    /// passed behind rather than in front; while the mouse turns the camera it neither swings nor pulls in (a grey
+    /// silhouette shows the hidden character), and a swing is given back to the mouse as soon as the player moves it.
+    /// </summary>
+    public static readonly CameraTuning Mix = new()
+    {
+        Name = "Mix", OcclusionGrace = 0.4f, PullInTime = 0.45f, PushOutTime = 1.2f, PushOutDelay = 0.5f, MaxSpeed = 3.5f,
+        StayBehind = true, StayBehindGap = 0.8f, BehindPreference = 1.5f, BehindExtra = 1.2f, BehindHoldTime = 0.6f,
+        SlideAround = true, MaxSlide = 0.5f,
+        Swing = true, SwingMaxDegrees = 35f, SwingTime = 0.7f, SwingReturnDelay = 0.6f, LookRespectTime = 1f,
+        MinHeadDistance = 1.1f,
+    };
+
     /// <summary>Every preset (tests compare them all).</summary>
-    public static readonly CameraTuning[] All = [Snap, Lag, Behind, SwingOnly, LagSwing, Mix];
+    public static readonly CameraTuning[] All = [Snap, Lag, Behind, SwingOnly, LagSwing, Mix1, Mix];
 
     /// <summary>
-    /// The candidates Valentin tries in game (F2 cycles them), chosen from the forest-route benchmark (2026-12-20):
-    /// Lag (smooth, delayed pull-in), Mix (also stays behind in very small gaps and swings a little), Swing (keeps
-    /// the character in view by turning, jumpier). Snap snapped into the head; Behind alone jumped a lot.
+    /// The candidates Valentin tries in game (F2 cycles them). From the first round (Lag, Mix, Swing; 2026-12-20) he
+    /// chose Mix; now the tuned Mix and the first one, to compare.
     /// </summary>
-    public static readonly CameraTuning[] Candidates = [Lag, Mix, SwingOnly];
+    public static readonly CameraTuning[] Candidates = [Mix, Mix1];
 }

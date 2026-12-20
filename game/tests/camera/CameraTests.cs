@@ -52,6 +52,8 @@ public class CameraTests
     [TestCase, RequireGodotRuntime] public async Task Swing_LeftLevel() => await RunRoute(CameraTuning.SwingOnly, -1f, -0.5f, 5f);
     [TestCase, RequireGodotRuntime] public async Task LagSwing_Right() => await RunRoute(CameraTuning.LagSwing, 1f, 0.7f, -17f);
     [TestCase, RequireGodotRuntime] public async Task LagSwing_LeftLevel() => await RunRoute(CameraTuning.LagSwing, -1f, -0.5f, 5f);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_Right() => await RunRoute(CameraTuning.Mix1, 1f, 0.7f, -17f);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_LeftLevel() => await RunRoute(CameraTuning.Mix1, -1f, -0.5f, 5f);
     [TestCase, RequireGodotRuntime] public async Task Mix_Right() => await RunRoute(CameraTuning.Mix, 1f, 0.7f, -17f);
     [TestCase, RequireGodotRuntime] public async Task Mix_LeftLevel() => await RunRoute(CameraTuning.Mix, -1f, -0.5f, 5f);
 
@@ -77,7 +79,7 @@ public class CameraTests
         // One reusable query (creating one per frame leaks thousands of references and fails the test run at exit).
         var sightRay = new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees, Exclude = exclude };
         int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, pops = 0, nearHead = 0;
-        float distanceSum = 0f, minHead = float.MaxValue, swingSum = 0f;
+        float distanceSum = 0f, minHead = float.MaxValue, swingSum = 0f, distanceTravel = 0f, lastDistance = -1f;
         Vector3? lastOffset = null;
         int seconds = (int)(route.Length / 6f) + 10;
         await rig.Ticks(seconds * Second, _ =>
@@ -109,6 +111,9 @@ public class CameraTests
             minHead = Mathf.Min(minHead, headDistance);
             if (headDistance < 0.8f) nearHead++;
             distanceSum += camera.CurrentDistance;
+            // How much the distance goes back and forth: total change of the camera-head distance.
+            if (lastDistance >= 0f) distanceTravel += Mathf.Abs(headDistance - lastDistance);
+            lastDistance = headDistance;
             swingSum += Mathf.Abs(camera.SwingDegrees);
 
             // A pop: the camera jumps more than 25 cm relative to the character in one frame.
@@ -121,7 +126,7 @@ public class CameraTests
         float progress = (float)index / (route.Length - 1);
         GD.Print($"    CAMERA {tuning.Name,-6} side={side,2} pitch={pitchDegrees,3}: visible {visibleShare:P1}, longest hidden {longestHidden / 60f:0.00} s, " +
                  $"avg distance {distanceSum / frames:0.00} m, min to head {minHead:0.00} m, frames < 0.8 m from head {nearHead}, " +
-                 $"pops {pops}, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
+                 $"pops {pops}, distance change {distanceTravel / (frames / 60f):0.00} m/s, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
 
         // Hard rules for every preset.
         Check.Equal(0, inside, "frames with the camera (near plane) inside a trunk or obstacle");
@@ -134,9 +139,77 @@ public class CameraTests
         if (tuning == CameraTuning.Snap) Above(0.99f, visibleShare, "share of frames where the head is visible");
         else
         {
-            Above(0.85f, visibleShare, "share of frames where the head is visible");
+            // 80 %: Valentin accepts short occlusions for a steadier camera (2026-12-20); the silhouette shows the character.
+            Above(0.8f, visibleShare, "share of frames where the head is visible");
             Below(tuning.OcclusionGrace + 1.5f, longestHidden / 60f, "longest time the head stays hidden (s)");
         }
+    }
+
+    /// <summary>
+    /// Valentin's test (2026-12-20): stand behind a trunk and turn the camera slowly around the character with the
+    /// mouse. The camera must follow the mouse exactly (no swing pulling it back), never go inside the trunk, keep its
+    /// minimum distance and not jump around.
+    /// </summary>
+    [TestCase, RequireGodotRuntime] public async Task Mix_OrbitNearTrunk() => await Orbit(CameraTuning.Mix, 1f, true);
+    [TestCase, RequireGodotRuntime] public async Task Mix_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix, 3f, true);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitNearTrunk() => await Orbit(CameraTuning.Mix1, 1f, false);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix1, 3f, false);
+
+    /// <param name="gap">Distance from the trunk's surface to the character: 1 m (the sight line crosses the trunk) or
+    /// 3 m (the camera itself must get past it).</param>
+    /// <param name="strict">Assert (the tuned Mix); otherwise only print, to compare.</param>
+    private static async Task Orbit(CameraTuning tuning, float gap, bool strict)
+    {
+        // A thick trunk with free, flat ground on its south side.
+        var data = WorldRig.Data;
+        static float Gap(MiasmaGame.World.TreeTrunk a, MiasmaGame.World.TreeTrunk b) =>
+            new Vector2(a.Base.X - b.Base.X, a.Base.Z - b.Base.Z).Length() - a.Radius - b.Radius;
+        // The thick trunk (r >= 0.35 m) with the most room around it, away from the edges of the map.
+        var trunk = System.Linq.Enumerable.MaxBy(
+            System.Linq.Enumerable.Where(data.Trees, t => t.Radius >= 0.35f && t.Base.X is > 20f and < 108f && t.Base.Z is > 20f and < 108f),
+            t => System.Linq.Enumerable.Min(System.Linq.Enumerable.Select(
+                System.Linq.Enumerable.Where(data.Trees, o => !o.Equals(t)), o => Gap(o, t))));
+        var stand = new Vector2(trunk.Base.X, trunk.Base.Z + trunk.Radius + gap);
+        float y = data.Terrain.SampleHeight(stand.X, stand.Y);
+        using var rig = await WorldRig.Create(new Vector3(stand.X, y + 0.05f, stand.Y));
+        var camera = rig.AddCamera();
+        camera.Tuning = tuning;
+        camera.Pitch = Mathf.DegToRad(-12f);
+        camera.Yaw = Mathf.Pi; // looking north, the trunk just in front of the character
+        await rig.Ticks(Second, _ => default);
+
+        var space = rig.Root.GetWorld3D().DirectSpaceState;
+        var nearPlane = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = 0.1f },
+            CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
+            Exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() },
+        };
+        int inside = 0, pops = 0, hidden = 0, frames = 0;
+        float maxSwing = 0f, minHead = float.MaxValue;
+        Vector3? lastOffset = null;
+        float rate = Mathf.Tau / (12f * Second); // a full turn in 12 s
+        await rig.Ticks(12 * Second, _ => default, _ =>
+        {
+            camera.Look(rate, 0f);
+            frames++;
+            Vector3 cam = camera.Camera.GlobalPosition;
+            nearPlane.Transform = new Transform3D(Basis.Identity, cam);
+            if (space.IntersectShape(nearPlane, 1).Count > 0) inside++;
+            maxSwing = Mathf.Max(maxSwing, Mathf.Abs(camera.SwingDegrees));
+            minHead = Mathf.Min(minHead, camera.HeadDistance);
+            if (camera.HeadOccluded) hidden++;
+            Vector3 offset = cam - camera.HeadPosition;
+            if (lastOffset is { } last && (offset - last).Length() > 0.25f) pops++;
+            lastOffset = offset;
+        });
+        GD.Print($"    ORBIT {tuning.Name,-4} gap {gap} m, trunk r={trunk.Radius:0.00}: max swing against the mouse {maxSwing:0.0} deg, " +
+                 $"min to head {minHead:0.00} m, pops {pops}, hidden {(float)hidden / frames:P0}, inside {inside}");
+        Check.Equal(0, inside, "frames with the camera inside the trunk");
+        if (!strict) return;
+        Below(0.5f, maxSwing, "largest swing added to the mouse's yaw (deg)");
+        Above(tuning.MinHeadDistance - 0.25f, minHead, "closest the camera got to the head");
+        Below(5f, pops, "camera jumps during the turn");
     }
 
     [TestCase, RequireGodotRuntime]

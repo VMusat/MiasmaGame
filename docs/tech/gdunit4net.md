@@ -35,6 +35,8 @@ Referenced only in the `Debug` configuration of `game/MiasmaGame.csproj`, so exp
 | All Godot tests "not executed"; log says *Rebuilding Godot Project ends with exit code: -1073741819* | The adapter's project rebuild crashed (seen once, right after deleting a scene and its script) | Run `& $env:GODOT --headless --path game --import` once and test again (2026-12-20) |
 | A simulated action never reaches `_UnhandledInput` | `Input.ParseInputEvent(new InputEventAction{...})` is not delivered in the test run | Use the scene runner: `runner.SimulateKeyPressed(Key.F1)` (works with physical-keycode actions) |
 | Expression-bodied test rejected: *You must return a &lt;Task&gt;…* | `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
+| The run hangs with Godot at 100 % CPU and no result | An exception thrown in a test before its first `await` (seen with LINQ `First` finding nothing, 2026-12-20) | Avoid throwing helpers in test setup (`MaxBy` on a non-empty set, explicit checks); kill only that Godot process |
+| A new test run waits forever | A Godot from an earlier run is still alive: Git Bash `timeout` kills `powershell` but not the Godot it started | Look for leftover `Godot_v4.8*` processes started by the earlier run and stop them |
 | `[RequireGodotRuntime]` tests are skipped | Godot binary without C# support | `GODOT_BIN` must point to the .NET (mono) build |
 
 ## Fallback

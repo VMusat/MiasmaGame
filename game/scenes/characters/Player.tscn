@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/MobilityCharacter.cs" id="1_character"]
+[ext_resource type="Shader" path="res://shaders/occluded_silhouette.gdshader" id="2_silhouette"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -10,7 +11,12 @@ height = 1.8
 radius = 0.35
 height = 1.8
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_silhouette"]
+render_priority = 1
+shader = ExtResource("2_silhouette")
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+next_pass = SubResource("ShaderMaterial_silhouette")
 albedo_color = Color(0.9, 0.5, 0.15, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_visor"]
