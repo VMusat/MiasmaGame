@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/Viewpoints.cs" id="2_views"]
+
+[node name="ForestViewpoints" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="Viewpoints" type="Camera3D" parent="."]
+script = ExtResource("2_views")
+Positions = [Vector3(28, 12, 34), Vector3(62, 13, 50), Vector3(104, 12, 40), Vector3(88, 16, 106), Vector3(64, 95, 170)]
+Targets = [Vector3(32, 4, 14), Vector3(60, 4, 30), Vector3(96, 5, 22), Vector3(88, 2, 80), Vector3(64, 0, 64)]
+far = 400.0

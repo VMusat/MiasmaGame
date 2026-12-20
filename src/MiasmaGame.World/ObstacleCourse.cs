@@ -27,8 +27,9 @@ public static class ObstacleCourse
         yield return Obstacle.Rock("ledge_1.2", At(32f, LedgeRowZ), new Vector3(4f, 1.2f, 3f));   // climbed after a jump
         yield return Obstacle.Rock("ledge_1.7", At(42f, LedgeRowZ), new Vector3(4f, 1.7f, 3f));   // climbed after a jump
         yield return Obstacle.Rock("ledge_2.2", At(52f, LedgeRowZ), new Vector3(4f, 2.2f, 3f));   // too high
-        // A rock whose top slopes gently (walkable, 12 deg) and one whose top is too steep to stand on (50 deg).
-        yield return Obstacle.Rock("rock_tilted_12", At(62f, LedgeRowZ), new Vector3(4f, 1.3f, 3f), pitch: 12f);
+        // A slab leaning back: its front face is climbable (top edge ~1.27 m) and its top slopes gently away (12 deg,
+        // walkable). And a rock whose top is too steep to stand on (50 deg).
+        yield return Obstacle.Rock("rock_tilted_12", At(62f, LedgeRowZ), new Vector3(4f, 1.3f, 3f), pitch: -12f);
         yield return Obstacle.Rock("rock_tilted_50", At(72f, LedgeRowZ), new Vector3(4f, 1.5f, 3f), pitch: 50f);
 
         // ---- Row B: fallen logs lying across the way (along X, 4 m long), a leaning log and ramps.
@@ -36,10 +37,11 @@ public static class ObstacleCourse
         yield return CrossLog("log_0.6", 22f, 0.30f, y);   // jumped
         yield return CrossLog("log_1.4", 32f, 0.70f, y);   // climbed after a jump
 
-        // A log leaning on a rock: a narrow, round ramp of ~11 deg up to 1.9 m.
+        // A log leaning on a rock: a narrow, round ramp of ~13 deg up to the rock top. Its low end is half buried,
+        // as a real one would be, so it starts as a 0.3 m step instead of a 0.6 m wall.
         yield return Obstacle.Rock("log_support", At(42f, LogRowZ - 4f), new Vector3(3f, 1.6f, 1.5f));
         yield return Obstacle.Log("log_leaning",
-            new Vector3(42f, y + 0.3f, LogRowZ + 4f), new Vector3(42f, y + 1.6f + 0.3f, LogRowZ - 4f), 0.3f, y);
+            new Vector3(42f, y, LogRowZ + 4f), new Vector3(42f, y + 1.6f + 0.3f, LogRowZ - 4f), 0.3f, y);
 
         // Ramps 2 m high rising towards -Z: 20, 35 and 45 deg are walkable, 55 deg is not.
         foreach (var (degrees, x) in new[] { (20f, 52f), (35f, 62f), (45f, 72f), (55f, 82f) })

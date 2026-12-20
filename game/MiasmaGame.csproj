@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\src\MiasmaGame.Simulation\MiasmaGame.Simulation.csproj" />
+    <ProjectReference Include="..\src\MiasmaGame.World\MiasmaGame.World.csproj" />
   </ItemGroup>
 
   <!-- Godot integration tests (GdUnit4Net): only in Debug, never in exported builds. -->

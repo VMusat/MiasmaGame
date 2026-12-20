@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/Forest.cs" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/world/WorldBuilder.cs" id="2_builder"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/camera/ThirdPersonCamera.cs" id="4_camera"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_forest"]
+
+[sub_resource type="Sky" id="Sky_forest"]
+sky_material = SubResource("SkyMaterial_forest")
+
+[sub_resource type="Environment" id="Environment_forest"]
+background_mode = 2
+sky = SubResource("Sky_forest")
+ambient_light_source = 3
+tonemap_mode = 2
+
+[node name="Forest" type="Node3D"]
+script = ExtResource("1_forest")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_forest")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-55, 35, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("2_builder")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("Target", "TargetBody")]
+script = ExtResource("4_camera")
+Target = NodePath("../Player/Visual")
+TargetBody = NodePath("../Player")

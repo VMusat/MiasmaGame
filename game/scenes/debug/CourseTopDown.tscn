@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/Viewpoints.cs" id="2_views"]
+
+[node name="CourseTopDown" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="TopDown" type="Camera3D" parent="."]
+position = Vector3(56, 60, 24)
+rotation_degrees = Vector3(-90, 0, 0)
+projection = 1
+size = 108.0
+far = 200.0
+script = ExtResource("2_views")

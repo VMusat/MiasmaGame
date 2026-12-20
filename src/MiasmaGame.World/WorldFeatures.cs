@@ -41,9 +41,34 @@ public readonly record struct Obstacle(
     float Radius,
     float GroundHeight)
 {
-    public static Obstacle Rock(string name, Vector3 groundCenter, Vector3 size, float yaw = 0f, float pitch = 0f) =>
-        new(name, ObstacleKind.Rock, groundCenter + new Vector3(0f, size.Y * 0.5f, 0f), size, yaw, pitch,
+    /// <summary>
+    /// A rock block standing on the ground. A tilted rock (<paramref name="pitch"/>) is seated so that its higher
+    /// bottom edge touches the ground and the other is buried: a rotated box would otherwise lift one edge and
+    /// leave an overhang underneath.
+    /// </summary>
+    public static Obstacle Rock(string name, Vector3 groundCenter, Vector3 size, float yaw = 0f, float pitch = 0f)
+    {
+        float centerAboveGround = -HighestBottomCorner(size, pitch);
+        return new(name, ObstacleKind.Rock, groundCenter + new Vector3(0f, centerAboveGround, 0f), size, yaw, pitch,
             default, default, 0f, groundCenter.Y);
+    }
+
+    /// <summary>Height, relative to the centre, of the highest bottom corner after tilting around local X
+    /// (Godot's convention: y' = y cos a − z sin a).</summary>
+    private static float HighestBottomCorner(Vector3 size, float pitchDegrees)
+    {
+        float a = pitchDegrees * (MathF.PI / 180f);
+        float y = -size.Y * 0.5f, z = size.Z * 0.5f;
+        return MathF.Max(y * MathF.Cos(a) - z * MathF.Sin(a), y * MathF.Cos(a) + z * MathF.Sin(a));
+    }
+
+    /// <summary>Height, relative to the centre, of the highest top corner after tilting.</summary>
+    private static float HighestTopCorner(Vector3 size, float pitchDegrees)
+    {
+        float a = pitchDegrees * (MathF.PI / 180f);
+        float y = size.Y * 0.5f, z = size.Z * 0.5f;
+        return MathF.Max(y * MathF.Cos(a) - z * MathF.Sin(a), y * MathF.Cos(a) + z * MathF.Sin(a));
+    }
 
     public static Obstacle Ramp(string name, Vector3 groundCenter, float width, float height, float length, float yaw = 0f) =>
         new(name, ObstacleKind.Ramp, groundCenter + new Vector3(0f, height * 0.5f, 0f), new Vector3(width, height, length),
@@ -52,10 +77,11 @@ public readonly record struct Obstacle(
     public static Obstacle Log(string name, Vector3 start, Vector3 end, float radius, float groundHeight) =>
         new(name, ObstacleKind.Log, (start + end) * 0.5f, default, 0f, 0f, start, end, radius, groundHeight);
 
-    /// <summary>Highest point above the ground it stands on (rock: untilted height; ramp: height; log: top of the log).</summary>
+    /// <summary>Highest point above the ground it stands on.</summary>
     public float HeightAboveGround => Kind switch
     {
         ObstacleKind.Log => MathF.Max(Start.Y, End.Y) + Radius - GroundHeight,
+        ObstacleKind.Rock => Center.Y + HighestTopCorner(Size, PitchDegrees) - GroundHeight,
         _ => Size.Y,
     };
 
