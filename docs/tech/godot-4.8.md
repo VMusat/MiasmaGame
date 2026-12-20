@@ -112,7 +112,9 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 ## 6. Third-person character and camera (Milestone 1)
 
 - `CharacterBody3D` defaults: `floor_max_angle` 45°, `floor_snap_length` 0.1, `floor_stop_on_slope` true, `max_slides` 6. For uneven ground raise `floor_snap_length` to 0.3–0.5. *(verified)*
-- **There is no built-in step-up** in 4.8: `move_and_slide` treats a step as a wall. On a smooth heightmap terrain the capsule plus floor snap is enough; for real steps, test the raised motion with `PhysicsServer3D.BodyTestMotion` and lift the body.
+- **There is no built-in step-up** in 4.8: `move_and_slide` treats a step as a wall. Our solution (verified, `experiments/mobility-spike/REPORT.md`, code in `Character/`): capsule sweeps with `PhysicsServer3D.BodyTestMotion` in four phases (forward, up, forward, down) plus a ray just past the edge to measure the real step height; step-down keeps the body grounded while there is floor within one step below; ledge grab with a downward ray to find the edge and three capsule sweeps to check the path, then a 0.5 s interpolation.
+- Pitfalls found there *(verified)*: Godot's own floor snap fails going down stairs (the body flies over the whole staircase in one arc); without the edge ray a 0.5 m step "passes" because the capsule rests on the corner; Jolt occasionally logs *job system exceeded the maximum number of jobs* (it waits and continues, results unchanged).
+- Deterministic tests of character movement: run Godot with `--fixed-fps 60` so each rendered frame is exactly one physics tick, and drive the character with simulated commands, not real input.
 - Shoulder camera: `SpringArm3D` with a small `SphereShape3D` as `shape`, `collision_mask` = world and tree layers only, the player excluded with `AddExcludedObject(player.GetRid())`, `Camera3D` as its direct child.
 - Physics tick 60 Hz by default. Enable `physics/common/physics_interpolation=true` and move bodies in `_PhysicsProcess` for smooth rendering.
 

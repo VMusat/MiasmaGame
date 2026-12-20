@@ -1,0 +1,384 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+using MiasmaGame.Characters;
+using MobilitySpike.Course;
+using MobilitySpike.Runner;
+using static MobilitySpike.Runner.CheckExtra;
+using static MobilitySpike.Tests.MobilityRig;
+
+namespace MobilitySpike.Tests;
+
+/// <summary>
+/// Drives the character through the obstacle course with scripted commands, headless, at a fixed 60 Hz tick.
+/// Run with: ./run-tests.ps1
+/// </summary>
+public class MobilityTests
+{
+    private const int Second = 60;
+    private static readonly Vector3 Start = Vector3.Zero;
+
+    // ---------- Slopes ----------
+
+    [GodotTest] public Task Slope20_WalksUp(SceneTree t) => WalksUpSlope(t, Lane.Slope20, 20f);
+    [GodotTest] public Task Slope35_WalksUp(SceneTree t) => WalksUpSlope(t, Lane.Slope35, 35f);
+    [GodotTest] public Task Slope45_WalksUp(SceneTree t) => WalksUpSlope(t, Lane.Slope45, 45f);
+
+    private static async Task WalksUpSlope(SceneTree tree, Lane lane, float degrees)
+    {
+        using var rig = await Create(tree, lane, Start);
+        await rig.Ticks(3 * Second, _ => Walk(Forward));
+        Near(TestCourse.SlopeRise, rig.Feet.Y, 0.03f, $"height after walking up {degrees} deg");
+        Check.True(rig.Feet.Z > TestCourse.SlopeTopZ(degrees), $"did not reach the top (z = {rig.Feet.Z:0.00})");
+        Check.Equal(0, rig.Character.ClimbCount, "climbed a ledge on a slope");
+    }
+
+    [GodotTest]
+    public async Task Slope55_IsNotClimbable(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Slope55, Start);
+        float maxY = 0f;
+        await rig.Ticks(4 * Second, _ => Walk(Forward), _ => maxY = Mathf.Max(maxY, rig.Feet.Y));
+        Below(0.35f, maxY, "highest point on a 55 deg slope");
+        Check.Equal(0, rig.Character.ClimbCount, "climbed the 55 deg slope as a ledge");
+        Check.Equal(0, rig.Character.StepUpCount, "stepped up the 55 deg slope");
+    }
+
+    [GodotTest] public Task Slope20_WalksDownWithoutLeavingGround(SceneTree t) => WalksDownSlope(t, Lane.Slope20, 20f);
+    [GodotTest] public Task Slope35_WalksDownWithoutLeavingGround(SceneTree t) => WalksDownSlope(t, Lane.Slope35, 35f);
+    [GodotTest] public Task Slope45_WalksDownWithoutLeavingGround(SceneTree t) => WalksDownSlope(t, Lane.Slope45, 45f);
+
+    private static async Task WalksDownSlope(SceneTree tree, Lane lane, float degrees)
+    {
+        var top = new Vector3(0f, TestCourse.SlopeRise, TestCourse.SlopeTopZ(degrees) + 1.5f);
+        using var rig = await Create(tree, lane, top);
+        int airborne = 0;
+        float maxUp = 0f;
+        await rig.Ticks(4 * Second, _ => Walk(Back), _ =>
+        {
+            if (rig.Character.State != MobilityState.Grounded) airborne++;
+            maxUp = Mathf.Max(maxUp, rig.Character.Velocity.Y);
+        });
+        Near(0f, rig.Feet.Y, 0.02f, "height at the bottom");
+        Check.Equal(0, airborne, $"ticks off the ground walking down {degrees} deg");
+        Below(0.05f, maxUp, "upward speed (bounce) walking down");
+    }
+
+    // ---------- Steps ----------
+
+    [GodotTest] public Task Step20_StepsUp(SceneTree t) => StepsUp(t, Lane.Step20, 0.2f);
+    [GodotTest] public Task Step30_StepsUp(SceneTree t) => StepsUp(t, Lane.Step30, 0.3f);
+    [GodotTest] public Task Step40_StepsUp(SceneTree t) => StepsUp(t, Lane.Step40, 0.4f);
+
+    private static async Task StepsUp(SceneTree tree, Lane lane, float height)
+    {
+        using var rig = await Create(tree, lane, Start);
+        await rig.Ticks(2 * Second, _ => Walk(Forward));
+        Near(height, rig.Feet.Y, 0.01f, $"height after walking into a {height} m step");
+        Check.Equal(1, rig.Character.StepUpCount, "step-up count");
+        Check.Equal(0, rig.Character.ClimbCount, "used a ledge climb for a step");
+        Check.True(rig.Feet.Z > TestCourse.FeatureZ + 0.5f, "did not keep walking on top of the step");
+    }
+
+    [GodotTest]
+    public async Task Step40_StepsUpWhenApproachingDiagonally(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Step40, new Vector3(-1f, 0f, 0.5f));
+        Vector3 dir = new Vector3(0.5f, 0f, 1f).Normalized();
+        await rig.Ticks(70, _ => Walk(dir)); // stop before walking off the side of the 3 m wide block
+        Near(0.4f, rig.Feet.Y, 0.01f, "height after a diagonal approach");
+        Check.Equal(1, rig.Character.StepUpCount, "step-up count");
+    }
+
+    [GodotTest]
+    public async Task Step30_UnderLowCeiling_IsNotStepped(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.StepUnderCeiling, Start);
+        await rig.Ticks(2 * Second, _ => Walk(Forward));
+        Near(0f, rig.Feet.Y, 0.01f, "height in front of a step without headroom");
+        Check.Equal(0, rig.Character.StepUpCount, "stepped into a space too low to stand");
+    }
+
+    [GodotTest]
+    public async Task Step50_CanBeJumpedOnto(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Step50, Start);
+        await rig.Ticks(2 * Second, i => i == 30 ? WalkJump(Forward) : Walk(Forward));
+        Near(0.5f, rig.Feet.Y, 0.01f, "height after jumping onto a 0.5 m step");
+        Check.Equal(0, rig.Character.ClimbCount, "used a ledge climb for a jumpable step");
+    }
+
+    [GodotTest]
+    public async Task Step50_BlocksAndDoesNotJitter(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Step50, Start);
+        float minY = float.MaxValue, maxY = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        await rig.Ticks(3 * Second, _ => Walk(Forward), i =>
+        {
+            if (i < 2 * Second) return;
+            minY = Mathf.Min(minY, rig.Feet.Y); maxY = Mathf.Max(maxY, rig.Feet.Y);
+            minZ = Mathf.Min(minZ, rig.Feet.Z); maxZ = Mathf.Max(maxZ, rig.Feet.Z);
+        });
+        Near(0f, rig.Feet.Y, 0.01f, "height in front of a 0.5 m step");
+        Check.Equal(0, rig.Character.StepUpCount, "stepped up 0.5 m");
+        Check.Equal(0, rig.Character.ClimbCount, "climbed 0.5 m as a ledge");
+        Below(0.002f, maxY - minY, "vertical jitter pushing into the 0.5 m step");
+        Below(0.002f, maxZ - minZ, "horizontal jitter pushing into the 0.5 m step");
+    }
+
+    [GodotTest]
+    public async Task Step40_StandingOnEdge_DoesNotJitter(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Step40, Start);
+        // Walk until the step happens, then let go of the stick right on the edge.
+        int stepTick = -1;
+        await rig.Ticks(2 * Second, i => stepTick < 0 ? Walk(Forward) : default, i =>
+        {
+            if (stepTick < 0 && rig.Character.StepUpCount > 0) stepTick = i;
+        });
+        Check.True(stepTick >= 0, "never stepped up");
+        Vector3 rest = rig.Feet;
+        float minY = float.MaxValue, maxY = float.MinValue, maxDrift = 0f;
+        await rig.Ticks(2 * Second, _ => default, _ =>
+        {
+            minY = Mathf.Min(minY, rig.Feet.Y); maxY = Mathf.Max(maxY, rig.Feet.Y);
+            maxDrift = Mathf.Max(maxDrift, (rig.Feet - rest).Length());
+        });
+        Near(0.4f, rig.Feet.Y, 0.01f, "standing height on the step");
+        Below(0.001f, maxY - minY, "vertical jitter standing on the step edge");
+        Below(0.01f, maxDrift, "drift standing on the step edge");
+        Check.True(rig.Character.IsOnFloor(), "not on floor standing on the step");
+    }
+
+    [GodotTest]
+    public async Task Stairs_WalksUpAtSteadyPace(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Stairs, Start);
+        int topTick = -1;
+        await rig.Ticks(3 * Second, _ => Walk(Forward), i =>
+        {
+            if (topTick < 0 && rig.Feet.Y > TestCourse.StairsTopY - 0.01f) topTick = i;
+        });
+        Near(TestCourse.StairsTopY, rig.Feet.Y, 0.01f, "height at the top of the stairs");
+        Check.Equal(TestCourse.StairCount, rig.Character.StepUpCount, "one step-up per stair");
+        // Flat walking would reach the top edge in (distance / speed) seconds; stairs should not be much slower.
+        float flatTicks = (TestCourse.StairsTopZ - 0.35f) / rig.Character.MoveSpeed * Second;
+        Below(flatTicks * 1.3f, topTick, "ticks to reach the top (vs flat walking)");
+        GD.Print($"    stairs: top reached at tick {topTick} (flat estimate {flatTicks:0}), " +
+                 $"tick cost avg {rig.Character.TotalTickMicroseconds / rig.Character.TickCount:0.0} us, max {rig.Character.MaxTickMicroseconds:0.0} us");
+    }
+
+    [GodotTest]
+    public async Task Stairs_WalksDownStayingGrounded(SceneTree tree)
+    {
+        var top = new Vector3(0f, TestCourse.StairsTopY, TestCourse.StairsTopZ + 1.5f);
+        using var rig = await Create(tree, Lane.Stairs, top);
+        int airborne = 0;
+        await rig.Ticks(4 * Second, _ => Walk(Back), _ => { if (rig.Character.State != MobilityState.Grounded) airborne++; });
+        Near(0f, rig.Feet.Y, 0.01f, "height at the bottom of the stairs");
+        Check.Equal(0, airborne, "ticks airborne walking down the stairs");
+    }
+
+    [GodotTest]
+    public async Task TrimeshStairs_UpAndDown(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.TrimeshStairs, Start);
+        await rig.Ticks(3 * Second, _ => Walk(Forward));
+        Near(TestCourse.StairsTopY, rig.Feet.Y, 0.01f, "height at the top of the triangle-mesh stairs");
+        Check.Equal(TestCourse.StairCount, rig.Character.StepUpCount, "one step-up per stair");
+        int airborne = 0;
+        await rig.Ticks(3 * Second, _ => Walk(Back), _ => { if (rig.Character.State != MobilityState.Grounded) airborne++; });
+        Near(0f, rig.Feet.Y, 0.01f, "height at the bottom");
+        Check.Equal(0, airborne, "ticks airborne walking down the triangle-mesh stairs");
+    }
+
+    [GodotTest]
+    public async Task HeightmapHill_UpAndDownStayingGrounded(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.HeightmapHill, Start);
+        int airborne = 0;
+        System.Action<int> watch = i => { if (i > 0 && rig.Character.State != MobilityState.Grounded) airborne++; };
+        await rig.Ticks(4 * Second, _ => Walk(Forward), watch);
+        float topZ = rig.Feet.Z;
+        Above(TestCourse.FeatureZ + 12f, topZ, "distance walked up the hill in 4 s");
+        await rig.Ticks(4 * Second, _ => Walk(Back), watch);
+        Check.Equal(0, airborne, "ticks airborne on the bumpy heightmap hill");
+        Check.Equal(0, rig.Character.ClimbCount, "ledge climbs on the hill");
+        GD.Print($"    heightmap hill: reached z = {topZ:0.0}, step-ups on bumps: {rig.Character.StepUpCount}");
+    }
+
+    [GodotTest]
+    public async Task NoStepUpWhileAirborne(SceneTree tree)
+    {
+        // Walk off a 1 m platform towards a 0.4 m step; the body hits the step face while falling.
+        var spawn = new Vector3(0f, TestCourse.DropPlatformHeight, 0f);
+        using var rig = await Create(tree, Lane.DropToStep, spawn);
+        bool wasOnFloor = true;
+        int airborneSteps = 0, steps = 0, airborneTicks = 0;
+        await rig.Ticks(3 * Second, _ => Walk(Forward), _ =>
+        {
+            if (rig.Character.StepUpCount > steps)
+            {
+                steps = rig.Character.StepUpCount;
+                if (!wasOnFloor) airborneSteps++;
+            }
+            if (!rig.Character.IsOnFloor()) airborneTicks++;
+            wasOnFloor = rig.Character.IsOnFloor();
+        });
+        Check.True(airborneTicks > 5, "the character never fell");
+        Check.Equal(0, airborneSteps, "step-ups started in the air");
+        Check.Equal(0, rig.Character.ClimbCount, "climbed while falling past a low step");
+    }
+
+    // ---------- Jump ----------
+
+    [GodotTest]
+    public async Task Jump_ReachesConfiguredHeight(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Flat, Start, c => c.JumpHeight = 1.2f);
+        float maxY = 0f;
+        await rig.Ticks(2 * Second, i => i == 0 ? WalkJump(Vector3.Zero) : default, _ => maxY = Mathf.Max(maxY, rig.Feet.Y));
+        Near(1.2f, maxY, 0.04f, "jump apex");
+        Near(0f, rig.Feet.Y, 0.001f, "back on the ground");
+    }
+
+    // ---------- Ledges ----------
+
+    [GodotTest] public Task Ledge100_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge100, 1.0f);
+    [GodotTest] public Task Ledge130_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge130, 1.3f);
+    [GodotTest] public Task Ledge150_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge150, 1.5f);
+
+    private static async Task ClimbsWalking(SceneTree tree, Lane lane, float height)
+    {
+        using var rig = await Create(tree, lane, Start);
+        await rig.Ticks(3 * Second, _ => Walk(Forward));
+        Near(height, rig.Feet.Y, 0.01f, $"height after walking into a {height} m ledge");
+        Check.Equal(1, rig.Character.ClimbCount, "climb count");
+        Check.True(rig.Character.IsOnFloor(), "not on floor after climbing");
+    }
+
+    [GodotTest] public Task Ledge130_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge130, 1.3f);
+    [GodotTest] public Task Ledge150_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge150, 1.5f);
+
+    private static async Task ClimbsJumping(SceneTree tree, Lane lane, float height)
+    {
+        using var rig = await Create(tree, lane, Start);
+        // Jump about 1 m before the wall.
+        await rig.Ticks(3 * Second, i => i == 20 ? WalkJump(Forward) : Walk(Forward));
+        Near(height, rig.Feet.Y, 0.01f, $"height after jumping at a {height} m ledge");
+        Check.Equal(1, rig.Character.ClimbCount, "climb count");
+    }
+
+    [GodotTest] public Task Ledge180_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge180, jump: false);
+    [GodotTest] public Task Ledge180_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.Ledge180, jump: true);
+    [GodotTest] public Task LowCeiling_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.LowCeiling, jump: false);
+    [GodotTest] public Task LowCeiling_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.LowCeiling, jump: true);
+    [GodotTest] public Task Wall_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Wall, jump: false);
+    [GodotTest] public Task Wall_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.Wall, jump: true);
+
+    private static async Task NotClimbed(SceneTree tree, Lane lane, bool jump)
+    {
+        using var rig = await Create(tree, lane, Start);
+        float maxY = 0f;
+        // Walk into it, then keep jumping against it.
+        await rig.Ticks(4 * Second, i => jump && i % 50 == 20 && i < 3 * Second ? WalkJump(Forward) : Walk(Forward),
+            _ => maxY = Mathf.Max(maxY, rig.Feet.Y));
+        Check.Equal(0, rig.Character.ClimbCount, "climb count");
+        Near(0f, rig.Feet.Y, 0.01f, "final height");
+        Below(rig.Character.JumpHeight + 0.05f, maxY, "highest point (no wall climbing)");
+        Check.True(rig.Feet.Z < TestCourse.FeatureZ, "ended up past the obstacle face");
+    }
+
+    // ---------- Walls and corners ----------
+
+    [GodotTest]
+    public async Task VCorner_NoJitterAndCanLeave(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.VCorner, Start);
+        float minY = float.MaxValue, maxY = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        await rig.Ticks(3 * Second, _ => Walk(Forward), i =>
+        {
+            if (i < 2 * Second) return;
+            minY = Mathf.Min(minY, rig.Feet.Y); maxY = Mathf.Max(maxY, rig.Feet.Y);
+            minZ = Mathf.Min(minZ, rig.Feet.Z); maxZ = Mathf.Max(maxZ, rig.Feet.Z);
+        });
+        Below(0.002f, maxY - minY, "vertical jitter in the V corner");
+        Below(0.005f, maxZ - minZ, "horizontal jitter in the V corner");
+        Near(0f, rig.Feet.Y, 0.01f, "height in the V corner");
+        float apexZ = rig.Feet.Z;
+        await rig.Ticks(1 * Second, _ => Walk(Back));
+        Above(3f, apexZ - rig.Feet.Z, "distance walked back out of the V corner in 1 s");
+        Check.Equal(0, rig.Character.ClimbCount + rig.Character.StepUpCount, "climbs/steps in the V corner");
+    }
+
+    [GodotTest]
+    public async Task Wall_SlidesAlongWhenWalkingDiagonally(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Wall, new Vector3(-2f, 0f, 2f));
+        Vector3 dir = new Vector3(1f, 0f, 1f).Normalized();
+        await rig.Ticks(1 * Second, _ => Walk(dir));
+        Above(2.5f, rig.Feet.X + 2f, "distance slid along the wall in 1 s");
+        Check.Equal(0, rig.Character.ClimbCount, "climbed the wall");
+    }
+
+    // ---------- Engineering properties ----------
+
+    [GodotTest]
+    public async Task Deterministic_SameInputsSameResult(SceneTree tree)
+    {
+        Vector3 a = await RunStairsAndLedge(tree);
+        Vector3 b = await RunStairsAndLedge(tree);
+        Check.True(a == b, $"two identical runs differ: {a} vs {b}");
+        GD.Print($"    deterministic end position: {a.X:R} {a.Y:R} {a.Z:R}");
+    }
+
+    private static async Task<Vector3> RunStairsAndLedge(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Stairs, Start);
+        await rig.Ticks(3 * Second, i => i == 100 ? WalkJump(Forward) : Walk(new Vector3(0.2f, 0f, 1f)));
+        return rig.Feet;
+    }
+
+    [GodotTest]
+    public async Task NoAllocationsPerTick(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Stairs, Start, c => c.MeasureAllocations = true);
+        await rig.Ticks(30, _ => Walk(Forward)); // warm-up (JIT, first-use caches)
+        rig.Character.ResetStats();
+        await rig.Ticks(3 * Second, i => i == 150 ? WalkJump(Forward) : Walk(Forward));
+        GD.Print($"    allocations over {rig.Character.TickCount} ticks: {rig.Character.AllocatedBytes} bytes; " +
+                 $"tick avg {rig.Character.TotalTickMicroseconds / rig.Character.TickCount:0.0} us, max {rig.Character.MaxTickMicroseconds:0.0} us");
+        Check.Equal(0L, rig.Character.AllocatedBytes, "bytes allocated by the character tick");
+    }
+
+    [GodotTest]
+    public async Task Cost_ComparedWithPlainMoveAndSlide(SceneTree tree)
+    {
+        // Same 3 s walk towards the stairs, with and without the step-up / ledge / step-down logic.
+        double full = await AverageTickCost(tree, c => { });
+        double plain = await AverageTickCost(tree, c => { c.StepUpEnabled = false; c.LedgeClimbEnabled = false; });
+        GD.Print($"    tick cost on stairs: full controller {full:0.0} us, plain move_and_slide {plain:0.0} us");
+    }
+
+    private static async Task<double> AverageTickCost(SceneTree tree, System.Action<MobilityCharacter> configure)
+    {
+        double best = double.MaxValue;
+        for (int run = 0; run < 3; run++)
+        {
+            using var rig = await Create(tree, Lane.Stairs, Start, configure);
+            await rig.Ticks(3 * Second, _ => Walk(Forward));
+            best = System.Math.Min(best, rig.Character.TotalTickMicroseconds / rig.Character.TickCount);
+        }
+        return best;
+    }
+
+    [GodotTest]
+    public async Task Ledge_ClimbCost(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Ledge130, Start, c => c.MeasureAllocations = true);
+        await rig.Ticks(3 * Second, _ => Walk(Forward));
+        GD.Print($"    ledge run: tick avg {rig.Character.TotalTickMicroseconds / rig.Character.TickCount:0.0} us, " +
+                 $"max {rig.Character.MaxTickMicroseconds:0.0} us, allocated {rig.Character.AllocatedBytes} bytes");
+        Check.Equal(1, rig.Character.ClimbCount, "climb count");
+    }
+}

@@ -1,0 +1,8 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <!-- Mobility spike (risk G4): step-up, slopes, jump and ledge climbing on Jolt. Throwaway project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>MobilitySpike</RootNamespace>
+  </PropertyGroup>
+</Project>
