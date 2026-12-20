@@ -16,6 +16,7 @@ public enum Lane
     Ledge130,
     Ledge150,
     Ledge180,
+    Ledge200,
     LowCeiling,
     Wall,
     VCorner,

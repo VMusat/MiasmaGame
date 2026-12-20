@@ -34,8 +34,14 @@ public partial class Showcase : Node3D
             new Vector3(7f, 1.8f, 4f), new Vector3(0f, 1.0f, 4f), 120),
         ["stairs-down"] = new([Lane.Stairs], [new(Lane.Stairs, new Vector3(0f, TestCourse.StairsTopY, TestCourse.StairsTopZ + 1.5f), _ => Walk(-F))],
             new Vector3(7f, 1.8f, 4f), new Vector3(0f, 1.0f, 4f), 120),
-        ["ledge130"] = new([Lane.Ledge130], [new(Lane.Ledge130, Vector3.Zero, _ => Walk(F))],
+        // Walks into the wall (no climb), then jumps while pushing: climbs.
+        ["ledge130"] = new([Lane.Ledge130], [new(Lane.Ledge130, Vector3.Zero, i => i == 80 ? Jump(F) : Walk(F))],
             new Vector3(6f, 1.5f, 3f), new Vector3(0f, 1.0f, 3f), 150),
+        ["ledge200"] = new([Lane.Ledge200], [new(Lane.Ledge200, Vector3.Zero, i => i % 50 == 20 ? Jump(F) : Walk(F))],
+            new Vector3(6f, 1.6f, 3f), new Vector3(0f, 1.1f, 3f), 150),
+        // Walks a square: the visor should always point where it walks.
+        ["facing"] = new([Lane.Flat], [new(Lane.Flat, Vector3.Zero, i => Walk((i / 30 % 4) switch { 0 => Vector3.Right, 1 => Vector3.Back, 2 => Vector3.Left, _ => Vector3.Forward }))],
+            new Vector3(5f, 4f, 5f), new Vector3(0f, 0.8f, 0f), 120),
         ["ledge150-jump"] = new([Lane.Ledge150], [new(Lane.Ledge150, Vector3.Zero, i => i == 20 ? Jump(F) : Walk(F))],
             new Vector3(6f, 1.5f, 3f), new Vector3(0f, 1.0f, 3f), 150),
         ["ledge180"] = new([Lane.Ledge180], [new(Lane.Ledge180, Vector3.Zero, i => i % 50 == 20 ? Jump(F) : Walk(F))],

@@ -39,8 +39,8 @@ Per physics tick:
 4. **Step-down / edge roll** ("ground stick"): if the body was grounded, is not jumping, lost the floor, and a ray
    from its centre finds walkable ground within one step height, it stays *logically grounded* and is pushed down at
    `StepDownSpeed` in the same tick (second `move_and_slide`, vertical only).
-5. **Ledge climb** (`LedgeClimber`, after moving): if the body touches a wall (`IsOnWall`) and the command points into
-   it (≤ 50°), immediately when airborne or after `WalkClimbDelay` (0.15 s) of pushing when grounded:
+5. **Ledge climb** (`LedgeClimber`, after moving): **only while airborne after a jump** (design decision 2026-12-20;
+   walking into a ledge never climbs), if the body touches a wall (`IsOnWall`) and the command points into it (≤ 50°):
    ray down just past the wall face within `[MinLedgeHeight, MaxLedgeHeight]` measured from **the floor last stood on**
    → walkable top? → three capsule sweeps check the whole path (up beside the wall, forward over the edge with the full
    1.8 m capsule, down onto the top). If all pass, the body is moved along that path by interpolation
@@ -72,23 +72,25 @@ All are `[Export]` on `MobilityCharacter` (groups Parts, Locomotion, Jump, Step 
 
 | Parameter | Value | Note |
 |---|---|---|
-| `MoveSpeed` | 4.5 m/s | Ground acceleration 30, deceleration 40, air 8 m/s² |
+| `MoveSpeed` | 4.5 m/s | Ground acceleration 30, deceleration 40, air 10 m/s² (was 8; more air control, 2026-12-20) |
 | `Gravity` | 15 m/s² | Own value, not the project default 9.8 (snappier). Feel to be tuned |
-| `JumpHeight` | 1.0 m | Apex within ±4 cm of the setting (tested at 1.2) |
+| `JumpHeight` | 1.2 m | Was 1.0; raised 2026-12-20 ("a bit more impulse"). Apex within ±4 cm of the setting |
+| `TurnRate` | 12 /s | The visual (not the body) turns towards the movement direction; faces the wall while climbing |
 | `CoyoteTime` / `JumpBufferTime` | 0.1 s / 0.1 s | |
 | `floor_max_angle` | 45° (Godot default) | 45° is walkable (Godot adds a 0.01 rad tolerance); 55° is not |
 | `MaxStepHeight` | 0.42 m | 0.40 passes, 0.50 does not |
 | `StepMinForward` | 0.15 m | Raised to `r·(1 − sin(floor_max_angle)) + 0.03` if larger, so the capsule ends on a walkable contact |
 | `StepDownSpeed` | 6 m/s | Edge roll when walking down |
 | `floor_snap_length` | `MaxStepHeight + 0.05` (set in `_Ready` when `SnapDownSteps`) | |
-| `MinLedgeHeight` / `MaxLedgeHeight` | 0.6 m / 1.55 m | Measured from the floor last stood on |
-| `WalkClimbDelay` | 0.15 s | Walking into a ledge climbs after this; jumping into it climbs at once |
+| `MinLedgeHeight` / `MaxLedgeHeight` | 0.6 m / 1.9 m | Measured from the floor the jump started on: 1.8 m is reached with a jump, 2.0 m is not (was 1.55 m, raised 2026-12-20 for more reach) |
 | `ClimbDuration` / `ClimbUpFraction` | 0.5 s / 0.6 | |
 | `safe_margin` | 0.001 (default) | Used as the sweep margin |
 
 ## Test results
 
-`.\run-tests.ps1` → `[TestRunner] 38 passed, 0 failed, 38 total (1642 ms)`, exit 0 (2026-12-20). The character is
+`.\run-tests.ps1` → `[TestRunner] 42 passed, 0 failed, 42 total (1397 ms)`, exit 0 (2026-12-20, after the design
+changes: climb only after a jump, jump 1.2 m, reach 1.9 m, facing; ledge tests now check that walking never climbs,
+that 1.3–1.8 m are climbed with a running or standing jump and that 2.0 m is not). The original run had 38 tests. The character is
 driven by `CharacterCommand` values set every tick by a `ScriptedDriver` node (no keyboard), on a course built from code
 (`Course/TestCourse.cs`), one lane per test, at a fixed 60 Hz tick.
 
@@ -148,11 +150,12 @@ step is visible as the capsule sinking slightly into the step and rising over ~0
   drops feed the visual smoothing. If the camera bobs on stairs, smooth the camera's height in general.
 - **Stairs are climbed ~10 % faster than flat walking**: `MinForward` (0.15 m) is longer than one tick of motion
   (0.075 m) and the excess is not paid back.
-- **No facing/rotation** of the visual and no animation states; the climb is a position interpolation only.
+- The visual turns to face the movement direction (`TurnRate`, test `Facing_TurnsTowardsMovement`); no animation
+  states yet; the climb is a position interpolation only.
 - **Ledges must be touched to be found** (`IsOnWall`). A grab does not reach out to a ledge the capsule is not touching,
   and thin walls (< 0.15 m deep) are not climbable (the ray misses their top).
-- **Ledge height is measured from the last floor**, so a jump does not extend reach: with a 1 m jump the head reaches
-  2.8 m, but a 1.8 m ledge is still refused. This is a design choice (see "To decide").
+- **Ledge height is measured from the floor the jump started on**, so reach is set by `MaxLedgeHeight` (1.9 m), not by
+  how high the jump actually got. Since climbing needs a jump, this is the jump's reach.
 - Not tested: moving platforms, rigid bodies to push, physics rates other than 60 Hz, several characters touching
   each other, very steep or overhanging terrain, ceilings that slope.
 - Jumping into a 0.42–0.6 m obstacle is the only way up it (no step, no walk-climb).
@@ -184,9 +187,9 @@ step is visible as the capsule sinking slightly into the step and rising over ~0
 
 ## What still has to be checked by playing (feel)
 
-- Speed, acceleration, gravity 15 and jump 1.0 m: do they feel right in third person?
-- Is auto-climbing a 0.6–1.5 m ledge after 0.15 s of walking into it welcome, or does it trigger when not wanted
-  (e.g. walking along rocks)? Would a key (jump to climb) be better?
+- Speed, acceleration, gravity 15 and jump 1.2 m: do they feel right in third person?
+- Decided by Valentin after playing (2026-12-20): 0.42–0.6 m ledges are only jumped (kept); ledges are climbed only
+  after a jump; a bit more jump impulse and reach (1.2 m jump, ledges up to 1.9 m); the character faces where it moves.
 - The 0.5 s climb: too slow or too fast? Does the up-then-over path read well with a real model?
 - Step smoothing rate (14/s) and the slight unevenness going down stairs, with the real camera.
 - Whether stairs ~10 % faster than flat is noticeable.

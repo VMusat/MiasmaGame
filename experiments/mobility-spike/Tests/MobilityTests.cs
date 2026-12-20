@@ -244,33 +244,40 @@ public class MobilityTests
 
     // ---------- Ledges ----------
 
-    [GodotTest] public Task Ledge100_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge100, 1.0f);
-    [GodotTest] public Task Ledge130_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge130, 1.3f);
-    [GodotTest] public Task Ledge150_ClimbsWhenWalking(SceneTree t) => ClimbsWalking(t, Lane.Ledge150, 1.5f);
+    // Design decision 2026-12-20: ledges are climbed only after a jump; a jump reaches ledges up to ~1.9 m.
 
-    private static async Task ClimbsWalking(SceneTree tree, Lane lane, float height)
+    [GodotTest] public Task Ledge100_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge100, jump: false);
+    [GodotTest] public Task Ledge130_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge130, jump: false);
+    [GodotTest] public Task Ledge150_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge150, jump: false);
+
+    [GodotTest] public Task Ledge100_ReachedWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge100, 1.0f, mayLandWithoutClimb: true);
+    [GodotTest] public Task Ledge130_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge130, 1.3f);
+    [GodotTest] public Task Ledge150_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge150, 1.5f);
+    [GodotTest] public Task Ledge180_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge180, 1.8f);
+
+    /// <summary>Running jump about 1 m before the wall.</summary>
+    private static async Task ClimbsJumping(SceneTree tree, Lane lane, float height, bool mayLandWithoutClimb = false)
     {
         using var rig = await Create(tree, lane, Start);
-        await rig.Ticks(3 * Second, _ => Walk(Forward));
-        Near(height, rig.Feet.Y, 0.01f, $"height after walking into a {height} m ledge");
-        Check.Equal(1, rig.Character.ClimbCount, "climb count");
+        await rig.Ticks(3 * Second, i => i == 20 ? WalkJump(Forward) : Walk(Forward));
+        Near(height, rig.Feet.Y, 0.01f, $"height after jumping at a {height} m ledge");
+        if (mayLandWithoutClimb) Check.True(rig.Character.ClimbCount <= 1, "climb count");
+        else Check.Equal(1, rig.Character.ClimbCount, "climb count");
         Check.True(rig.Character.IsOnFloor(), "not on floor after climbing");
     }
 
-    [GodotTest] public Task Ledge130_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge130, 1.3f);
-    [GodotTest] public Task Ledge150_ClimbsWhenJumping(SceneTree t) => ClimbsJumping(t, Lane.Ledge150, 1.5f);
-
-    private static async Task ClimbsJumping(SceneTree tree, Lane lane, float height)
+    [GodotTest]
+    public async Task Ledge130_ClimbsFromStandingJumpAtTheWall(SceneTree tree)
     {
-        using var rig = await Create(tree, lane, Start);
-        // Jump about 1 m before the wall.
-        await rig.Ticks(3 * Second, i => i == 20 ? WalkJump(Forward) : Walk(Forward));
-        Near(height, rig.Feet.Y, 0.01f, $"height after jumping at a {height} m ledge");
+        using var rig = await Create(tree, Lane.Ledge130, Start);
+        // Walk into the wall and stay there (no climb), then jump while still pushing.
+        await rig.Ticks(3 * Second, i => i == 2 * Second ? WalkJump(Forward) : Walk(Forward));
+        Near(1.3f, rig.Feet.Y, 0.01f, "height after a standing jump at the wall");
         Check.Equal(1, rig.Character.ClimbCount, "climb count");
     }
 
-    [GodotTest] public Task Ledge180_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge180, jump: false);
-    [GodotTest] public Task Ledge180_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.Ledge180, jump: true);
+    [GodotTest] public Task Ledge200_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Ledge200, jump: false);
+    [GodotTest] public Task Ledge200_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.Ledge200, jump: true);
     [GodotTest] public Task LowCeiling_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.LowCeiling, jump: false);
     [GodotTest] public Task LowCeiling_NotClimbedJumping(SceneTree t) => NotClimbed(t, Lane.LowCeiling, jump: true);
     [GodotTest] public Task Wall_NotClimbedWalking(SceneTree t) => NotClimbed(t, Lane.Wall, jump: false);
@@ -284,9 +291,29 @@ public class MobilityTests
         await rig.Ticks(4 * Second, i => jump && i % 50 == 20 && i < 3 * Second ? WalkJump(Forward) : Walk(Forward),
             _ => maxY = Mathf.Max(maxY, rig.Feet.Y));
         Check.Equal(0, rig.Character.ClimbCount, "climb count");
+        if (!jump) Check.True(rig.Character.IsOnFloor(), "on the floor after walking into it");
         Near(0f, rig.Feet.Y, 0.01f, "final height");
         Below(rig.Character.JumpHeight + 0.05f, maxY, "highest point (no wall climbing)");
         Check.True(rig.Feet.Z < TestCourse.FeatureZ, "ended up past the obstacle face");
+    }
+
+    // ---------- Facing ----------
+
+    [GodotTest]
+    public async Task Facing_TurnsTowardsMovement(SceneTree tree)
+    {
+        using var rig = await Create(tree, Lane.Flat, Start);
+        Vector3[] directions = [Vector3.Right, Vector3.Back, Vector3.Left, new Vector3(1f, 0f, -1f).Normalized()];
+        foreach (Vector3 dir in directions)
+        {
+            await rig.Ticks(Second, _ => Walk(dir));
+            float dot = rig.Character.FacingDirection.Dot(dir);
+            Check.True(dot > 0.995f, $"facing {rig.Character.FacingDirection} after walking towards {dir} (dot {dot})");
+        }
+        // Standing still keeps the last facing.
+        Vector3 last = rig.Character.FacingDirection;
+        await rig.Ticks(Second, _ => default);
+        Check.True(rig.Character.FacingDirection.Dot(last) > 0.999f, "facing changed while standing still");
     }
 
     // ---------- Walls and corners ----------
@@ -376,7 +403,7 @@ public class MobilityTests
     public async Task Ledge_ClimbCost(SceneTree tree)
     {
         using var rig = await Create(tree, Lane.Ledge130, Start, c => c.MeasureAllocations = true);
-        await rig.Ticks(3 * Second, _ => Walk(Forward));
+        await rig.Ticks(3 * Second, i => i == 20 ? WalkJump(Forward) : Walk(Forward));
         GD.Print($"    ledge run: tick avg {rig.Character.TotalTickMicroseconds / rig.Character.TickCount:0.0} us, " +
                  $"max {rig.Character.MaxTickMicroseconds:0.0} us, allocated {rig.Character.AllocatedBytes} bytes");
         Check.Equal(1, rig.Character.ClimbCount, "climb count");

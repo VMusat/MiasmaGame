@@ -39,13 +39,13 @@ public partial class MobilityCharacter : CharacterBody3D
     [Export] public float MoveSpeed = 4.5f;
     [Export] public float GroundAcceleration = 30f;
     [Export] public float GroundDeceleration = 40f;
-    [Export] public float AirAcceleration = 8f;
+    [Export] public float AirAcceleration = 10f;
     [Export] public float Gravity = 15f;
     [Export] public float MaxFallSpeed = 30f;
 
     /// <summary>Apex height of a jump above the take-off point, in metres.</summary>
     [ExportGroup("Jump")]
-    [Export] public float JumpHeight = 1.0f;
+    [Export] public float JumpHeight = 1.2f;
     /// <summary>Time after leaving a ledge during which a jump is still allowed.</summary>
     [Export] public float CoyoteTime = 0.1f;
     /// <summary>Time a jump press is remembered before landing.</summary>
@@ -66,16 +66,20 @@ public partial class MobilityCharacter : CharacterBody3D
     /// <summary>How fast the visual offset after a step eases back (1/s). Higher is snappier.</summary>
     [Export] public float StepSmoothingRate = 14f;
 
+    /// <summary>Ledges are only climbed after a jump (design decision 2026-12-20): walking into one never climbs.</summary>
     [ExportGroup("Ledge Climb")]
     [Export] public bool LedgeClimbEnabled = true;
     [Export] public float MinLedgeHeight = 0.6f;
-    [Export] public float MaxLedgeHeight = 1.55f;
-    /// <summary>Seconds of walking into a ledge before climbing it (jumping into it climbs at once).</summary>
-    [Export] public float WalkClimbDelay = 0.15f;
+    /// <summary>Highest ledge that can be grabbed, measured from the floor the jump started on.</summary>
+    [Export] public float MaxLedgeHeight = 1.9f;
     /// <summary>Largest angle between the move direction and the wall's inward normal that still climbs.</summary>
     [Export] public float MaxClimbApproachDegrees = 50f;
     [Export] public float ClimbDuration = 0.5f;
     [Export] public float ClimbUpFraction = 0.6f;
+
+    /// <summary>How fast the visual turns to face the movement direction (1/s). Higher is snappier.</summary>
+    [ExportGroup("Facing")]
+    [Export] public float TurnRate = 12f;
 
     [ExportGroup("Input")]
     [Export] public bool ReadDeviceInput;
@@ -95,6 +99,12 @@ public partial class MobilityCharacter : CharacterBody3D
     public float LastFloorY { get; private set; }
     public float VisualOffset => _visualOffset;
 
+    /// <summary>Yaw (radians) the visual is turning towards; 0 faces -Z (Godot's forward).</summary>
+    public float TargetYaw => _targetYaw;
+
+    /// <summary>Horizontal direction the visual currently faces.</summary>
+    public Vector3 FacingDirection => new(-Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
+
     // Cost of the tick (includes move_and_slide), for profiling.
     public long TickCount { get; private set; }
     public double LastTickMicroseconds { get; private set; }
@@ -111,8 +121,10 @@ public partial class MobilityCharacter : CharacterBody3D
     private float _radius = 0.35f;
     private float _coyote;
     private float _jumpBuffer;
-    private float _pushTime;
+    private bool _jumpedSinceGrounded;
     private float _visualOffset;
+    private float _yaw;
+    private float _targetYaw;
     private Vector3 _visualBase;
     private bool _grounded;
 
@@ -152,7 +164,7 @@ public partial class MobilityCharacter : CharacterBody3D
         Velocity = Vector3.Zero;
         LastFloorY = feetPosition.Y;
         _visualOffset = 0f;
-        _pushTime = 0f;
+        _jumpedSinceGrounded = false;
         _grounded = false;
         State = MobilityState.Airborne;
         ResetPhysicsInterpolation();
@@ -184,6 +196,18 @@ public partial class MobilityCharacter : CharacterBody3D
             if (Mathf.Abs(_visualOffset) < 0.001f) _visualOffset = 0f;
         }
         SmoothedVisual.Position = _visualBase + new Vector3(0f, _visualOffset, 0f);
+
+        // Turn the visual (not the body) towards the target yaw along the shortest arc.
+        float weight = 1f - Mathf.Exp(-TurnRate * (float)delta);
+        _yaw = Mathf.Wrap(Mathf.LerpAngle(_yaw, _targetYaw, weight), -Mathf.Pi, Mathf.Pi);
+        SmoothedVisual.Rotation = new Vector3(0f, _yaw, 0f);
+    }
+
+    /// <summary>Makes the visual turn towards a horizontal direction.</summary>
+    private void FaceTowards(Vector3 direction)
+    {
+        if (direction.X * direction.X + direction.Z * direction.Z < 1e-6f) return;
+        _targetYaw = Mathf.Atan2(-direction.X, -direction.Z);
     }
 
     /// <summary>Resets the profiling counters.</summary>
@@ -219,6 +243,7 @@ public partial class MobilityCharacter : CharacterBody3D
         float moveAmount = Mathf.Min(move.Length(), 1f);
         Vector3 moveDir = moveAmount > 1e-3f ? move.Normalized() : Vector3.Zero;
         Vector3 desired = moveDir * (MoveSpeed * moveAmount);
+        FaceTowards(moveDir);
 
         Vector3 velocity = Velocity;
         Vector3 horizontal = new(velocity.X, 0f, velocity.Z);
@@ -234,6 +259,7 @@ public partial class MobilityCharacter : CharacterBody3D
             _jumpBuffer = 0f;
             _coyote = 0f;
             jumped = true;
+            _jumpedSinceGrounded = true;
         }
         else if (!onFloor)
         {
@@ -287,8 +313,9 @@ public partial class MobilityCharacter : CharacterBody3D
         }
         State = _grounded ? MobilityState.Grounded : MobilityState.Airborne;
         if (nowOnFloor) LastFloorY = GlobalPosition.Y;
+        if (nowOnFloor && !jumped) _jumpedSinceGrounded = false;
 
-        TryLedgeClimb(moveDir, nowOnFloor, dt);
+        TryLedgeClimb(moveDir, nowOnFloor);
     }
 
     /// <summary>Walkable ground under the body's centre no deeper than a step?</summary>
@@ -299,32 +326,20 @@ public partial class MobilityCharacter : CharacterBody3D
             && normal.AngleTo(Vector3.Up) <= FloorMaxAngle;
     }
 
-    private void TryLedgeClimb(Vector3 moveDir, bool onFloor, float dt)
+    /// <summary>Grabs a ledge only while in the air after a jump, moving into the wall.</summary>
+    private void TryLedgeClimb(Vector3 moveDir, bool onFloor)
     {
-        if (!LedgeClimbEnabled || moveDir == Vector3.Zero || !IsOnWall())
-        {
-            _pushTime = 0f;
-            return;
-        }
+        if (!LedgeClimbEnabled || onFloor || !_jumpedSinceGrounded || moveDir == Vector3.Zero || !IsOnWall()) return;
+
         Vector3 wallNormal = GetWallNormal();
         Vector3 inward = new(-wallNormal.X, 0f, -wallNormal.Z);
-        if (inward.LengthSquared() < 0.25f || moveDir.Dot(inward.Normalized()) < Mathf.Cos(Mathf.DegToRad(MaxClimbApproachDegrees)))
-        {
-            _pushTime = 0f;
-            return;
-        }
-        if (onFloor)
-        {
-            _pushTime += dt;
-            if (_pushTime < WalkClimbDelay) return;
-        }
-        float reference = onFloor ? GlobalPosition.Y : LastFloorY;
-        if (!_ledge.TryFind(GlobalTransform, wallNormal, _radius, reference)) return;
+        if (inward.LengthSquared() < 0.25f || moveDir.Dot(inward.Normalized()) < Mathf.Cos(Mathf.DegToRad(MaxClimbApproachDegrees))) return;
+        if (!_ledge.TryFind(GlobalTransform, wallNormal, _radius, LastFloorY)) return;
 
         _ledge.Begin();
-        _pushTime = 0f;
         State = MobilityState.Climbing;
         Velocity = Vector3.Zero;
+        FaceTowards(inward);
         ClimbCount++;
     }
 
@@ -341,6 +356,7 @@ public partial class MobilityCharacter : CharacterBody3D
         State = _grounded ? MobilityState.Grounded : MobilityState.Airborne;
         LastFloorY = GlobalPosition.Y;
         _coyote = CoyoteTime;
+        _jumpedSinceGrounded = false;
     }
 
     private void NotifyStep(float rise)

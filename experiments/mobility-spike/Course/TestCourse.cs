@@ -73,7 +73,8 @@ public partial class TestCourse : Node3D
             case Lane.Ledge100: Block(x, 1.0f, Green); break;
             case Lane.Ledge130: Block(x, 1.3f, Green); break;
             case Lane.Ledge150: Block(x, 1.5f, Green); break;
-            case Lane.Ledge180: Block(x, 1.8f, Red); break;
+            case Lane.Ledge180: Block(x, 1.8f, Green); break;
+            case Lane.Ledge200: Block(x, 2.0f, Red); break;
             case Lane.LowCeiling:
                 Block(x, 1.3f, Green);
                 // Slab over the ledge top only, leaving 1.0 m: no room to stand up there.

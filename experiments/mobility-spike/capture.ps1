@@ -1,9 +1,9 @@
-<#
+﻿<#
  Records scripted routes of the mobility spike with Godot's Movie Maker (needs a window) and keeps a few PNGs
  per route in captures/<route>/. Usage: ./capture.ps1 [-Routes step40,ledge130] [-Fps 30] [-Keep 6]
 #>
 param(
-    [string[]]$Routes = @('step40', 'step50', 'steps', 'stairs-up', 'stairs-down', 'ledge130', 'ledge150-jump', 'ledge180', 'lowceiling', 'slopes', 'vcorner'),
+    [string[]]$Routes = @('step40', 'step50', 'steps', 'stairs-up', 'stairs-down', 'ledge130', 'ledge150-jump', 'ledge180', 'ledge200', 'lowceiling', 'slopes', 'vcorner', 'facing'),
     [int]$Fps = 30,
     [int]$Keep = 6
 )
