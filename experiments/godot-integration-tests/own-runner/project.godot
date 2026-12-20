@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+config/name="OwnRunnerProbe"
+run/main_scene="res://TestRunner.tscn"
+config/features=PackedStringArray("4.8", "C#")
+
+[dotnet]
+project/assembly_name="OwnRunnerProbe"

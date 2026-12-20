@@ -13,6 +13,9 @@ obj/
 .vs/
 TestResults/
 
+# GdUnit4Net test adapter (generated at test time)
+gdunit4_testadapter_v5/
+
 # Visual captures (scripts/capture.ps1)
 captures/
 

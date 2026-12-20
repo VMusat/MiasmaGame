@@ -7,9 +7,20 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>MiasmaGame</RootNamespace>
+
+    <!-- Godot integration tests (GdUnit4Net) live in tests/ and run headless with `dotnet test`. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <RunSettingsFilePath>$(MSBuildProjectDirectory)\tests\godot.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\src\MiasmaGame.Simulation\MiasmaGame.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- gdUnit4.api 5.1.0-rc7 was verified with Godot 4.8 and .NET 10 (experiments/godot-integration-tests). -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="gdUnit4.api" Version="5.1.0-rc7" />
+    <PackageReference Include="gdUnit4.test.adapter" Version="3.2.0" />
   </ItemGroup>
 </Project>

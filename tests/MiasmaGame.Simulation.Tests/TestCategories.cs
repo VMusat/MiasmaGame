@@ -2,7 +2,7 @@ namespace MiasmaGame.Simulation.Tests;
 
 /// <summary>
 /// Trait values used to group tests, e.g. <c>[Trait("Category", TestCategories.Performance)]</c>.
-/// Run a single group with: <c>dotnet test --solution MiasmaGame.sln --filter-trait "Category=Performance"</c>.
+/// Run a single group with: <c>dotnet test MiasmaGame.sln --filter "Category=Performance"</c>.
 /// </summary>
 public static class TestCategories
 {

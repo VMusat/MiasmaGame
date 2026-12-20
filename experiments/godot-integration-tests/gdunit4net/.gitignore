@@ -1,0 +1,5 @@
+.godot/
+*.uid
+bin/
+obj/
+gdunit4_testadapter_v5/

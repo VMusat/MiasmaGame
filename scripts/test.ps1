@@ -1,0 +1,34 @@
+<#
+.SYNOPSIS
+    Runs every automated test without a screen: the simulation core (xUnit) and the Godot
+    integration tests (GdUnit4Net, headless Godot).
+
+.DESCRIPTION
+    1. Imports the Godot project headless if it has never been imported (fresh clone).
+    2. Runs `dotnet test` on the whole solution. GdUnit4Net starts Godot with --headless
+       (see game/tests/godot.runsettings).
+    Extra arguments are passed to `dotnet test`. Exits with a non-zero code if anything fails.
+
+.EXAMPLE
+    .\scripts\test.ps1
+    .\scripts\test.ps1 --filter "Category=Performance"
+#>
+
+. "$PSScriptRoot\_common.ps1"
+
+$godot = Get-GodotPath
+# GdUnit4Net finds Godot through GODOT_BIN.
+if (-not $env:GODOT_BIN) { $env:GODOT_BIN = $godot }
+
+if (-not (Test-Path (Join-Path $GameDir '.godot\imported'))) {
+    Write-Step "Importing the Godot project (first run)"
+    & $godot --headless --path $GameDir --import 2>&1 | Out-Null
+    Assert-ExitCode 'Godot import'
+}
+
+Write-Step "Running all tests (core + Godot integration, headless)"
+dotnet test $SolutionPath --nologo @args
+Assert-ExitCode 'dotnet test'
+
+Write-Host ""
+Write-Host "All tests passed." -ForegroundColor Green
