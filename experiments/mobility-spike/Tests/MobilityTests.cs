@@ -297,6 +297,55 @@ public class MobilityTests
         Check.True(rig.Feet.Z < TestCourse.FeatureZ, "ended up past the obstacle face");
     }
 
+    // ---------- Oblique approach to steps (bug reported by Valentin 2026-12-20, video) ----------
+
+    [GodotTest] public Task Step40_Oblique10(SceneTree t) => StepsUpObliquely(t, Lane.Step40, 0.4f, 10f);
+    [GodotTest] public Task Step40_Oblique15(SceneTree t) => StepsUpObliquely(t, Lane.Step40, 0.4f, 15f);
+    [GodotTest] public Task Step40_Oblique20(SceneTree t) => StepsUpObliquely(t, Lane.Step40, 0.4f, 20f);
+    [GodotTest] public Task Step40_Oblique30(SceneTree t) => StepsUpObliquely(t, Lane.Step40, 0.4f, 30f);
+    [GodotTest] public Task Step40_Oblique45(SceneTree t) => StepsUpObliquely(t, Lane.Step40, 0.4f, 45f);
+    [GodotTest] public Task Step20_Oblique10(SceneTree t) => StepsUpObliquely(t, Lane.Step20, 0.2f, 10f);
+    [GodotTest] public Task Step20_Oblique20(SceneTree t) => StepsUpObliquely(t, Lane.Step20, 0.2f, 20f);
+
+    /// <summary>
+    /// Walks into the step face at <paramref name="degrees"/> from it (0 = parallel). The body must end on top,
+    /// never sink below the floor it walks on, and never sit on the corner (between the two heights) for long.
+    /// </summary>
+    private static async Task StepsUpObliquely(SceneTree tree, Lane lane, float height, float degrees)
+    {
+        float a = Mathf.DegToRad(degrees);
+        Vector3 dir = new(Mathf.Cos(a), 0f, Mathf.Sin(a));
+        // Start 0.1 m from the face (capsule radius 0.35), at the left end of the 3 m wide step.
+        using var rig = await Create(tree, lane, new Vector3(-1.2f, 0f, TestCourse.FeatureZ - 0.45f));
+        float minY = float.MaxValue, minVisualY = float.MaxValue;
+        float yAtEnd = float.NaN;
+        int onCorner = 0, lastOnCorner = -1;
+        var trace = new System.Text.StringBuilder();
+        // Only measure while the body is still beside / over the 3 m wide step (X < 1.0); then it walks off its end.
+        await rig.Ticks(2 * Second, _ => Walk(dir), i =>
+        {
+            Vector3 f = rig.Feet;
+            if (f.X >= 1.0f) return;
+            minY = Mathf.Min(minY, f.Y);
+            // Where the model is drawn: the step smoothing lowers it after a step up.
+            minVisualY = Mathf.Min(minVisualY, f.Y + rig.Character.VisualOffset);
+            yAtEnd = f.Y;
+            // After a step up the capsule lands a few cm low (its round bottom still rests on the edge: ~3.4 cm head-on,
+            // ~6 cm at 10 deg, where it moves onto the step slowly) and then rises smoothly as it walks on; that is
+            // normal. More than 8 cm below the top means stuck halfway on the corner.
+            if (f.Y > 0.02f && f.Y < height - 0.08f) { onCorner++; lastOnCorner = i; }
+            if (i < 60 && i % 2 == 0) trace.Append($"{i}:({f.X:0.00},{f.Y:0.000},{f.Z:0.00}) ");
+        });
+        GD.Print($"    oblique {degrees} deg on {height} m: minY {minY:0.000}, min visual Y {minVisualY:0.000}, Y at X=1 {yAtEnd:0.000}, " +
+                 $"ticks between heights {onCorner} (last {lastOnCorner}), steps {rig.Character.StepUpCount}");
+        GD.Print($"      {trace}");
+        Check.True(minY > -0.01f, $"sank below the floor (min feet Y {minY:0.000})");
+        Check.True(minVisualY > -0.05f, $"model drawn below the floor (min visual Y {minVisualY:0.000})");
+        Near(height, yAtEnd, 0.01f, "height while still over the step (on top of it)");
+        Check.True(onCorner <= 2, $"stayed on the step corner for {onCorner} ticks");
+        Check.Equal(1, rig.Character.StepUpCount, "step ups (more than one means it fell back and retried)");
+    }
+
     // ---------- Facing ----------
 
     [GodotTest]

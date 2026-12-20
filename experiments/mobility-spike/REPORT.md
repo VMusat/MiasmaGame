@@ -88,7 +88,8 @@ All are `[Export]` on `MobilityCharacter` (groups Parts, Locomotion, Jump, Step 
 
 ## Test results
 
-`.\run-tests.ps1` → `[TestRunner] 42 passed, 0 failed, 42 total (1397 ms)`, exit 0 (2026-12-20, after the design
+Latest: `[TestRunner] 49 passed, 0 failed, 49 total`, after adding the oblique step approaches (see Known pitfalls).
+Before that: `.\run-tests.ps1` → `[TestRunner] 42 passed, 0 failed, 42 total (1397 ms)`, exit 0 (2026-12-20, after the design
 changes: climb only after a jump, jump 1.2 m, reach 1.9 m, facing; ledge tests now check that walking never climbs,
 that 1.3–1.8 m are climbed with a running or standing jump and that 2.0 m is not). The original run had 38 tests. The character is
 driven by `CharacterCommand` values set every tick by a `ScriptedDriver` node (no keyboard), on a course built from code
@@ -165,6 +166,7 @@ step is visible as the capsule sinking slightly into the step and rising over ~0
 | Symptom | Cause | Fix |
 |---|---|---|
 | Character flies down a staircase in one arc instead of following the treads | Capsule on a step corner: contact normal > `floor_max_angle`, so Godot drops "on floor" and skips floor snap (only applied when the contact counts as floor) | Ground stick: ray under the centre; if ground within one step, stay grounded and push down in the same tick (`MobilityCharacter.GroundWithinStepBelow`) |
+| Walking into a step at a shallow angle (≤ 30° to its face): the character does not get up, retries every few ticks (up to 11 step-ups) and **the model is drawn up to 36 cm below the floor** (found by Valentin in play, 2026-12-20) | `MinForward` was measured along the walk direction, so at 10–30° it moved only a few cm *into* the step: the capsule rested on the corner and dropped back. Each step-up also lowers the visual for smoothing, and the drop back was not notified, so the visual offset piled up below the floor | Measure `MinForward` along the wall's inward normal (`StepUpSolver` step 3). Tests `Step40_Oblique10…45`, `Step20_Oblique10/20`: one step-up, ends on top, model never below the floor. A "land exactly on the top" check is wrong: a normal landing is 3–6 cm low (round bottom on the edge) and settles while walking |
 | Step-up "succeeds" on a 0.5 m step with `MaxStepHeight` 0.42 | The raised capsule lands on the step's *corner*; the sweep says ~0.40 m with a ~45° normal | Validate with a ray just past the edge: true top height and normal. A ray that starts inside the block does not hit it (`HitFromInside=false`, `HitBackFaces=false`), so taller blocks are rejected |
 | After stepping up, the body falls back down the next tick | Only Y was changed: the capsule's round bottom sits on the edge with a > 45° contact | Move onto the step by at least `r·(1 − sin(max angle))` + 3 cm, keep that forward offset |
 | Speed drops to zero at every stair | The previous tick's `move_and_slide` killed the velocity against the riser | Step-up runs *before* `move_and_slide` with the commanded motion, and the move after it uses only the remaining fraction |

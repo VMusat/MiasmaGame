@@ -62,9 +62,19 @@ public sealed class StepUpSolver
         if (rise < MinStepHeight) return false;
         t.Origin += _probe.Travel;
 
+        Vector3 inward = new Vector3(-wallNormal.X, 0f, -wallNormal.Z);
+        if (inward.LengthSquared() < 1e-6f) return false;
+        inward = inward.Normalized();
+
         // 3. Forward at the raised height. It must be completely free, otherwise the obstacle is taller than a step.
-        float forward = Mathf.Max(remaining, MinForward);
-        if (_probe.Sweep(t, direction * forward) && _probe.Travel.Length() < forward * 0.98f) return false;
+        // MinForward is measured *into* the step (along the wall's inward normal), not along the walk direction:
+        // walking at a shallow angle to the face, 0.15 m along the walk only moves a few cm onto the step, which
+        // leaves the capsule's round bottom on the corner and it drops back (bug seen 2026-12-20).
+        Vector3 forwardMove = direction * remaining;
+        float into = forwardMove.Dot(inward);
+        if (into < MinForward) forwardMove += inward * (MinForward - into);
+        float forwardLength = forwardMove.Length();
+        if (_probe.Sweep(t, forwardMove) && _probe.Travel.Length() < forwardLength * 0.98f) return false;
         t.Origin += _probe.Travel;
 
         // 4. Down onto the step, no further than we went up.
@@ -74,9 +84,6 @@ public sealed class StepUpSolver
         if (gained < MinStepHeight || gained > MaxStepHeight) return false;
 
         // 5. Ray just past the step edge: the true height and slope of the step top.
-        Vector3 inward = new Vector3(-wallNormal.X, 0f, -wallNormal.Z);
-        if (inward.LengthSquared() < 1e-6f) return false;
-        inward = inward.Normalized();
         Vector3 rayStart = new(wallPoint.X + inward.X * SurfaceProbeInset, from.Origin.Y + MaxStepHeight + 0.01f,
             wallPoint.Z + inward.Z * SurfaceProbeInset);
         Vector3 rayEnd = new(rayStart.X, from.Origin.Y + MinStepHeight * 0.5f, rayStart.Z);
