@@ -1,0 +1,8 @@
+<Project>
+  <!-- Settings shared by every C# project in the repository, including the Godot project in game/. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
