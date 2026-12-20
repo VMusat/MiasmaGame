@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    World data shared by the game (to build meshes and collision) and by the miasma simulation (Milestone 2):
+    terrain heights, standing trees and obstacles. Pure C#: it must never reference Godot.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MiasmaGame.World</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
