@@ -148,6 +148,9 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 | Simulation slow in export builds | `src/` libraries not optimized in `ExportRelease` | `Optimize=true` in `src/Directory.Build.props` (set) |
 | `dotnet build` fails: *SourceRoot.RevisionId … is not a valid commit hash* | SHA-256 git repository + SourceLink | SourceLink disabled in `Directory.Build.props` (see `docs/tech/git.md`) |
 | Messages in Spanish | Editor language | `--language en` |
+| `Parse Error: Expected '['` at line 1 of a `.tscn` | File saved with a UTF-8 BOM (Windows PowerShell 5.1 `Set-Content -Encoding utf8` adds one) | Write Godot files with the Write tool or `[IO.File]::WriteAllText` (UTF-8 without BOM). Caught by `check-scenes.ps1` (2026-12-20) |
+| A test reads a speed of 3.83 instead of 4.5 m/s after `rig.Ticks(...)` | When `Ticks` returns, the driver has already sent a stop command and one braking tick ran | Read values inside the run with the `observe` callback |
+| GdUnit4Net: *You must return a &lt;Task&gt; for an asynchronously specified method* | Expression-bodied test `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
 
 ### Working pitfalls (how not to waste Valentin's time)
 

@@ -9,8 +9,11 @@
     <TestSessionTimeout>180000</TestSessionTimeout>
   </RunConfiguration>
   <GdUnit4>
-    <!-- Run Godot without a window. -->
-    <Parameters>--headless</Parameters>
+    <!--
+      Run Godot without a window, at a fixed 60 frames per second: each frame is exactly one physics tick,
+      so movement tests are deterministic and independent of the machine's speed.
+    -->
+    <Parameters>--headless --fixed-fps 60</Parameters>
     <DisplayName>FullyQualifiedName</DisplayName>
     <CaptureStdOut>true</CaptureStdOut>
     <CompileProcessTimeout>60000</CompileProcessTimeout>
