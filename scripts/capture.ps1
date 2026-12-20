@@ -9,10 +9,10 @@
 
 .EXAMPLE
     .\scripts\capture.ps1
-    .\scripts\capture.ps1 -Scene res://scenes/Main.tscn -Seconds 5 -Fps 30 -Keep 30
+    .\scripts\capture.ps1 -Scene res://scenes/debug/CameraTour.tscn -Seconds 5 -Fps 30 -Keep 30
 #>
 param(
-    [string]$Scene = 'res://scenes/Main.tscn',
+    [string]$Scene = 'res://scenes/world/Forest.tscn',
     [double]$Seconds = 3,
     [int]$Fps = 30,
     [int]$Keep = 15,

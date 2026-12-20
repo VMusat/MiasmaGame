@@ -36,11 +36,16 @@ MiasmaGame.sln                     single solution (classic .sln, used by the Go
 global.json                        pins the .NET 10 SDK
 Directory.Build.props              shared settings (Nullable, latest C#), also inherited by game/
 src/MiasmaGame.Simulation/         miasma simulation core, pure C#, no Godot (warnings as errors)
-tests/MiasmaGame.Simulation.Tests/ core tests, xUnit v3 (warnings as errors)
+src/MiasmaGame.World/              world data: terrain, trunks, obstacles, walkability (pure C#, shared with the simulation)
+tests/MiasmaGame.*.Tests/          xUnit v3 tests of the pure C# libraries (warnings as errors)
 game/                              Godot 4.8 project (project.godot, MiasmaGame.csproj)
-game/tests/                        Godot integration tests, GdUnit4Net, run headless
-scripts/test.ps1                   runs every test
+game/scenes/world/Forest.tscn      main scene: the Milestone 1 test forest
+game/scenes/debug/                 CameraTour, PerfRun, ForestViewpoints, CourseTopDown (visual checks, measurements)
+game/tests/                        Godot integration tests (mobility, world, camera, HUD), GdUnit4Net, run headless
+scripts/test.ps1                   runs every test + scene warnings check
 scripts/capture.ps1                runs a scene and saves screenshots (Movie Maker)
+scripts/check-scenes.ps1           lists the editor's node warnings for every scene, headless
+scripts/perf.ps1                   frame-time percentiles of the forest in a window (vsync off)
 captures/                          screenshots output (git-ignored)
 experiments/                       throwaway comparisons (e.g. integration test frameworks)
 ```
@@ -68,14 +73,20 @@ Notes:
 ## Visual captures
 
 ```powershell
-.\scripts\capture.ps1                                   # main scene, 3 s
-.\scripts\capture.ps1 -Scene res://scenes/Main.tscn -Seconds 5 -Fps 30 -Keep 30
+.\scripts\capture.ps1                                   # the forest, 3 s
+.\scripts\capture.ps1 -Scene res://scenes/debug/CameraTour.tscn -Seconds 40 -Fps 30 -Keep 120
 ```
 Runs the scene **in a window** with Godot's Movie Maker (`--write-movie`, fixed frame rate, so results are reproducible) and keeps one frame out of every `-Keep` in `captures/<scene>-<timestamp>/`.
 
 ## Opening the project in Godot
 
-Run `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64.exe`, choose **Import**, and select `E:\MiasmaGame\game\project.godot`. Press F5 (Play): the main scene shows the core version in the top-left corner.
+Run `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64.exe`, choose **Import**, and select `E:\MiasmaGame\game\project.godot`. Press F5 (Play) to run the forest. Or without the editor:
+
+```powershell
+& $env:GODOT --path E:\MiasmaGame\game
+```
+
+Controls: WASD move, mouse look, Space jump (jump at a ledge to climb it), Shift run, Q switch shoulder, F1 debug overlay, Esc frees the mouse (click to capture it again).
 
 Optional, VS Code as external editor: *Editor → Editor Settings → Dotnet → Editor → External Editor = Visual Studio Code*.
 
