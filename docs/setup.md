@@ -1,0 +1,84 @@
+# Development setup
+
+How to get MiasmaGame building and tested on a Windows machine. Last verified: 2026-12-20.
+
+## Installed tools
+
+| Tool | Version | Location / how it was installed |
+|---|---|---|
+| .NET SDK | 10.0.405 | `winget install Microsoft.DotNet.SDK.10` (SDKs 6 and 8 are also present; `global.json` selects 10) |
+| Godot .NET | 4.8.stable.mono.official.6b1d9928d | Official zip `Godot_v4.8-stable_mono_win64.zip`, unpacked to `E:\Godot_v4.8-stable_mono_win64\` |
+| Git | 2.56.1.windows.2 | `winget upgrade Git.Git` |
+| VS Code | with C# Dev Kit + C# extensions | Editor for C#. Visual Studio 2022 does **not** support .NET 10 |
+
+The Godot zip was checked against the official `SHA512-SUMS.txt` of the 4.8-stable release on GitHub (match).
+
+## Environment variables (user scope)
+
+| Variable | Value | Used by |
+|---|---|---|
+| `GODOT` | `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe` | `scripts/*.ps1` |
+| `GODOT_BIN` | same as `GODOT` | GdUnit4Net test adapter (`dotnet test`) |
+
+Use the `_console.exe` build: it prints to the terminal. If Godot moves, update both variables and restart terminals and VS Code.
+
+Check:
+```powershell
+dotnet --list-sdks          # must list 10.0.x
+& $env:GODOT --version      # 4.8.stable.mono...
+git --version
+```
+
+## Repository layout
+
+```
+MiasmaGame.sln                     single solution (classic .sln, used by the Godot editor too)
+global.json                        pins the .NET 10 SDK
+Directory.Build.props              shared settings (Nullable, latest C#), also inherited by game/
+src/MiasmaGame.Simulation/         miasma simulation core, pure C#, no Godot (warnings as errors)
+tests/MiasmaGame.Simulation.Tests/ core tests, xUnit v3 (warnings as errors)
+game/                              Godot 4.8 project (project.godot, MiasmaGame.csproj)
+game/tests/                        Godot integration tests, GdUnit4Net, run headless
+scripts/test.ps1                   runs every test
+scripts/capture.ps1                runs a scene and saves screenshots (Movie Maker)
+captures/                          screenshots output (git-ignored)
+experiments/                       throwaway comparisons (e.g. integration test frameworks)
+```
+
+Why `game/` is a subfolder: the Godot C# SDK compiles every `.cs` file under its folder and Godot imports every file under it. Keeping it apart stops it from picking up `src/`, `tests/` and their `bin/obj` folders. `project.godot` sets `dotnet/project/solution_directory="../"` so the editor uses the root solution.
+
+## Running the tests (no screen needed)
+
+```powershell
+.\scripts\test.ps1
+```
+It imports the Godot project if needed (first run), then runs `dotnet test MiasmaGame.sln`, which runs:
+- the core tests (xUnit v3, on VSTest);
+- the Godot integration tests (GdUnit4Net): the adapter starts Godot with `--headless` (see `game/tests/godot.runsettings`).
+
+Filter by trait: `.\scripts\test.ps1 --filter "Category=Performance"` (categories in `tests/MiasmaGame.Simulation.Tests/TestCategories.cs`).
+
+Notes:
+- Both suites use **VSTest**, because the GdUnit4Net adapter only supports VSTest. The xUnit project sets `IsTestingPlatformApplication=false` so .NET 10's `dotnet test` accepts it. Do not add `"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`: it breaks GdUnit4Net.
+- `gdUnit4.api` is `5.1.0-rc7` (release candidate). It was verified with Godot 4.8 / .NET 10; the official compatibility table only lists up to Godot 4.7. Re-check when updating Godot.
+- Integration test code compiles into the game assembly for now. Exclude `game/tests/` from export builds before shipping anything.
+
+## Visual captures
+
+```powershell
+.\scripts\capture.ps1                                   # main scene, 3 s
+.\scripts\capture.ps1 -Scene res://scenes/Main.tscn -Seconds 5 -Fps 30 -Keep 30
+```
+Runs the scene **in a window** with Godot's Movie Maker (`--write-movie`, fixed frame rate, so results are reproducible) and keeps one frame out of every `-Keep` in `captures/<scene>-<timestamp>/`.
+
+## Opening the project in Godot
+
+Run `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64.exe`, choose **Import**, and select `E:\MiasmaGame\game\project.godot`. Press F5 (Play): the main scene shows the core version in the top-left corner.
+
+Optional, VS Code as external editor: *Editor → Editor Settings → Dotnet → Editor → External Editor = Visual Studio Code*.
+
+## Claude Code
+
+- `.claude/settings.json` adds the design vault (`C:\Users\Valentin\Documents\CamapañaDyD\Campaign`) as an additional directory, so no `--add-dir` is needed. It only takes effect once the project folder is trusted.
+- Permissions: routine commands (build, test, capture, `git status/diff/log`) are allowed; `git push`, deletions and installs always ask.
+- Subagents live in `.claude/agents/`.

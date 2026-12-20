@@ -28,6 +28,8 @@ El diseño vive en la bóveda de Obsidian de Valentin:
 - **Un hito por vez**, siguiendo `Juego - Prototipo 1`. Cada hito empieza con un **plan** que Valentin aprueba antes de programar.
 - Pasos pequeños, cada uno con algo que se pueda probar o ver.
 - Al terminar un hito: explicar en español qué se ha hecho, cómo probarlo y qué decisiones de diseño han surgido.
+- **Cierre de hito con parte visual:** capturas con `scripts/capture.ps1` y revisarlas antes de darlo por terminado.
+- **Cierre de cada hito:** proponer a Valentin las líneas para `Juego - Decisiones` (fecha · qué · por qué). **No se escriben en la bóveda sin su visto bueno.**
 - Valentin conoce algo de C#, pero no es programador de videojuegos: explica las decisiones técnicas con claridad y sin jerga innecesaria.
 - Ante una duda de diseño, se pregunta; no se inventa una mecánica sin consultarla.
 
@@ -40,8 +42,9 @@ El diseño vive en la bóveda de Obsidian de Valentin:
 - **Arte provisional** (cajas, cápsulas, terreno gris) hasta que la mecánica funcione.
 
 ## Pruebas
-- Núcleo de simulación: pruebas unitarias con `dotnet test`.
-- Integración con Godot: ejecución sin pantalla (`--headless`).
+- Núcleo de simulación: pruebas unitarias con `dotnet test` (xUnit v3).
+- Integración con Godot: ejecución sin pantalla (`--headless`) con GdUnit4Net, en `game/tests/`.
+- Todo de una vez: `.\scripts\test.ps1`. Detalles y avisos en `docs/setup.md`.
 - No se da un paso por terminado si las pruebas no pasan.
 
 ## Subagentes (`.claude/agents/`)
