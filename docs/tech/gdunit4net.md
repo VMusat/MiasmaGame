@@ -32,6 +32,7 @@ Referenced only in the `Debug` configuration of `game/MiasmaGame.csproj`, so exp
 |---|---|---|
 | `dotnet test` refuses the project | Microsoft.Testing.Platform enabled in `global.json` (`"test": {"runner": ...}`); the adapter is VSTest only | Do not enable MTP in `global.json` |
 | A filtered run fails with "no tests" | `TreatNoTestsAsError` and the filter matches nothing in the game project | Not set in `godot.runsettings` |
+| All Godot tests "not executed"; log says *Rebuilding Godot Project ends with exit code: -1073741819* | The adapter's project rebuild crashed (seen once, right after deleting a scene and its script) | Run `& $env:GODOT --headless --path game --import` once and test again (2026-12-20) |
 | A simulated action never reaches `_UnhandledInput` | `Input.ParseInputEvent(new InputEventAction{...})` is not delivered in the test run | Use the scene runner: `runner.SimulateKeyPressed(Key.F1)` (works with physical-keycode actions) |
 | Expression-bodied test rejected: *You must return a &lt;Task&gt;…* | `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
 | `[RequireGodotRuntime]` tests are skipped | Godot binary without C# support | `GODOT_BIN` must point to the .NET (mono) build |

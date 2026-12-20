@@ -135,7 +135,15 @@ public partial class MobilityCharacter : CharacterBody3D
     {
         if (Collider?.Shape is CapsuleShape3D capsule) _radius = capsule.Radius;
         else if (Collider?.Shape is CylinderShape3D cylinder) _radius = cylinder.Radius;
-        if (SmoothedVisual is not null) _visualBase = SmoothedVisual.Position;
+        if (SmoothedVisual is not null)
+        {
+            _visualBase = SmoothedVisual.Position;
+            // The visual's local transform changes every rendered frame in _Process (step smoothing, facing).
+            // Godot's physics interpolation must not interpolate that local transform (left on, the visual advanced
+            // in uneven steps: jitter, measured 2026-12-20). With "Off" the visual still inherits the body's
+            // interpolated movement; only its own local transform is taken as is (Godot 4.8 docs).
+            SmoothedVisual.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        }
         if (SnapDownSteps) FloorSnapLength = Mathf.Max(FloorSnapLength, MaxStepHeight + 0.05f);
 
         _probe = new MotionProbe(this, WorldMask);
@@ -198,12 +206,12 @@ public partial class MobilityCharacter : CharacterBody3D
             _visualOffset *= Mathf.Exp(-StepSmoothingRate * (float)delta);
             if (Mathf.Abs(_visualOffset) < 0.001f) _visualOffset = 0f;
         }
-        SmoothedVisual.Position = _visualBase + new Vector3(0f, _visualOffset, 0f);
-
         // Turn the visual (not the body) towards the target yaw along the shortest arc.
         float weight = 1f - Mathf.Exp(-TurnRate * (float)delta);
         _yaw = Mathf.Wrap(Mathf.LerpAngle(_yaw, _targetYaw, weight), -Mathf.Pi, Mathf.Pi);
-        SmoothedVisual.Rotation = new Vector3(0f, _yaw, 0f);
+
+        // Local transform only: the body's interpolated movement is inherited.
+        SmoothedVisual.Transform = new Transform3D(new Basis(Vector3.Up, _yaw), _visualBase + new Vector3(0f, _visualOffset, 0f));
     }
 
     /// <summary>Makes the visual turn towards a horizontal direction.</summary>

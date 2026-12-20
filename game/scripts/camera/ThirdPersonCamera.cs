@@ -102,6 +102,10 @@ public partial class ThirdPersonCamera : Node3D
     public override void _Ready()
     {
         TopLevel = true;
+        // Placed every rendered frame in _Process: Godot's physics interpolation must not touch it (it caused jitter).
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        // Run after the character has placed its visual for this frame.
+        ProcessPriority = 100;
         _length = Distance;
         _sphere.Radius = CameraRadius;
         _cast.Shape = _sphere;
@@ -217,5 +221,6 @@ public partial class ThirdPersonCamera : Node3D
         return result.Length == 0 || result[0] >= 1f;
     }
 
+    // Where the character is drawn this frame (interpolated between physics ticks). Must be read in _Process.
     private Vector3 TargetPosition() => Target!.GetGlobalTransformInterpolated().Origin;
 }
