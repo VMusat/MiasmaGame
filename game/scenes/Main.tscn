@@ -31,7 +31,7 @@ script = ExtResource("1_main")
 environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.6428, 0.766, 0, -0.766, 0.6428, 0, 10, 0)
+transform = Transform3D(1, 0, 0, 0, 0.6427876, 0.76604444, 0, -0.76604444, 0.6427876, 0, 10, 0)
 shadow_enabled = true
 
 [node name="Ground" type="MeshInstance3D" parent="."]
@@ -44,7 +44,7 @@ mesh = SubResource("CapsuleMesh_player")
 surface_material_override/0 = SubResource("Material_player")
 
 [node name="Camera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.9578, 0.2873, 0, -0.2873, 0.9578, 0, 2.5, 5)
+transform = Transform3D(1, 0, 0, 0, 0.9578263, 0.28734788, 0, -0.28734788, 0.9578263, 0, 2.5, 5)
 current = true
 
 [node name="Hud" type="CanvasLayer" parent="."]
