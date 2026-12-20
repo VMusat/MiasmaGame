@@ -86,7 +86,7 @@ Run `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64.exe`, choose *
 & $env:GODOT --path E:\MiasmaGame\game
 ```
 
-Controls: WASD move, mouse look, Space jump (jump at a ledge to climb it), Shift run, Q switch shoulder, F1 debug overlay, Esc frees the mouse (click to capture it again).
+Controls: WASD move, mouse look, Space jump (jump at a ledge to climb it), Shift run, Q switch shoulder, mouse wheel zoom (out up to 30 % farther, in close to the character), F1 debug overlay, F2 next camera candidate, Esc frees the mouse (click to capture it again).
 
 Optional, VS Code as external editor: *Editor → Editor Settings → Dotnet → Editor → External Editor = Visual Studio Code*.
 

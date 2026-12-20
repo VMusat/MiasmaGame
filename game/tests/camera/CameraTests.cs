@@ -252,6 +252,66 @@ public class CameraTests
         Below(1f, jerks, "abrupt changes (> 10 cm) of the camera's movement between frames during the turn");
     }
 
+    /// <summary>
+    /// Valentin's video (2026-12-20): walking past the vertical side of a ramp, the camera (on the shoulder towards the
+    /// ramp) ran into the flat face head-on, had nowhere to slide and stayed behind while the character walked away,
+    /// hidden, until it jumped seconds later. Walk south past the side of the 20° ramp, starting north of its 2 m high
+    /// vertical end, which the trailing camera meets head-on.
+    /// The camera must not stay held back far for long, nor be inside geometry.
+    /// </summary>
+    [TestCase, RequireGodotRuntime] public async Task Mix_WalkPastRampWall() => await WalkPastWall(CameraTuning.Mix, true);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_WalkPastRampWall() => await WalkPastWall(CameraTuning.Mix1, false);
+
+    private static async Task WalkPastWall(CameraTuning tuning, bool strict)
+    {
+        var ramp = WorldRig.Obstacle("ramp_20");
+        float maxX = ramp.Center.X + ramp.Size.X * 0.5f;
+        float minZ = ramp.Center.Z - ramp.Size.Z * 0.5f, maxZ = ramp.Center.Z + ramp.Size.Z * 0.5f;
+        float x = maxX + 0.45f;
+        var start = new Vector2(x, minZ - 3f);
+        float y = WorldRig.Data.Terrain.SampleHeight(start.X, start.Y);
+        using var rig = await WorldRig.Create(new Vector3(start.X, y + 0.05f, start.Y));
+        var camera = rig.AddCamera();
+        camera.Tuning = tuning;
+        camera.Pitch = 0f;
+        camera.Yaw = Mathf.Pi; // looking towards +Z (south), the right shoulder (-X) towards the ramp
+        await rig.Ticks(Second / 2, _ => default);
+
+        var space = rig.Root.GetWorld3D().DirectSpaceState;
+        var nearPlane = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = 0.1f },
+            CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
+            Exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() },
+        };
+        int inside = 0, pops = 0, heldFrames = 0, longestHeld = 0, hiddenRun = 0, longestHidden = 0;
+        float maxHeld = 0f;
+        Vector3? lastOffset = null;
+        await rig.Ticks(4 * Second, _ => rig.Feet.Z < maxZ + 10f ? new CharacterCommand { Move = new Vector3(0f, 0f, 1f) } : default, i =>
+        {
+            // The player keeps touching the mouse a little, as in the video.
+            camera.Look(0.003f * Mathf.Sin(i * 0.9f), 0f);
+            Vector3 cam = camera.Camera.GlobalPosition;
+            nearPlane.Transform = new Transform3D(Basis.Identity, cam);
+            if (space.IntersectShape(nearPlane, 1).Count > 0) inside++;
+            maxHeld = Mathf.Max(maxHeld, camera.Slide);
+            heldFrames = camera.Slide > 1f ? heldFrames + 1 : 0;
+            longestHeld = Mathf.Max(longestHeld, heldFrames);
+            hiddenRun = camera.HeadOccluded ? hiddenRun + 1 : 0;
+            longestHidden = Mathf.Max(longestHidden, hiddenRun);
+            Vector3 offset = cam - camera.HeadPosition;
+            if (lastOffset is { } last && (offset - last).Length() > 0.25f) pops++;
+            lastOffset = offset;
+        });
+        GD.Print($"    WALL {tuning.Name,-4}: most held back {maxHeld:0.00} m, longest held > 1 m {longestHeld / 60f:0.00} s, " +
+                 $"longest hidden {longestHidden / 60f:0.00} s, pops {pops}, inside {inside}");
+        Check.Equal(0, inside, "frames with the camera inside the ramp");
+        if (!strict) return;
+        Below(0.4f, longestHeld / 60f, "longest time the camera is held back more than 1 m (s)");
+        Below(1f, longestHidden / 60f, "longest time the character is hidden (s)");
+        Below(3f, pops, "camera jumps");
+    }
+
     /// <summary>A walkable spot with as many trunks as possible within 4.5 m (but none closer than 1.2 m).</summary>
     private static Vector2 CrowdedSpot()
     {
@@ -275,6 +335,70 @@ public class CameraTests
                 if (!tooClose && count > bestCount) { bestCount = count; best = p; }
             }
         return best;
+    }
+
+    /// <summary>Wheel zoom (Valentin, 2026-12-20): out at most 30 % beyond the normal distance, in close to the
+    /// character. In the open clearing the camera reaches both limits.</summary>
+    [TestCase, RequireGodotRuntime]
+    public async Task Zoom_ReachesItsLimitsInTheOpen()
+    {
+        var center = WorldRig.Data.Layout.ClearingCenter;
+        float y = WorldRig.Data.Terrain.SampleHeight(center.X, center.Y);
+        using var rig = await WorldRig.Create(new Vector3(center.X, y + 0.05f, center.Y));
+        var camera = rig.AddCamera();
+        camera.Tuning = CameraTuning.Mix;
+        camera.Pitch = Mathf.DegToRad(-10f);
+        await rig.Ticks(Second / 2, _ => default);
+
+        camera.ZoomBy(-100f);
+        await rig.Ticks(Second, _ => default);
+        Near(camera.Distance * camera.ZoomOutFactor, camera.ZoomDistance, 0.001f, "zoom distance after zooming all the way out");
+        Near(camera.ZoomDistance, camera.CurrentDistance, 0.1f, "arm length zoomed out in the open");
+
+        camera.ZoomBy(100f);
+        await rig.Ticks(Second, _ => default);
+        Near(camera.ZoomMinDistance, camera.ZoomDistance, 0.001f, "zoom distance after zooming all the way in");
+        Near(camera.ZoomMinDistance, camera.CurrentDistance, 0.15f, "arm length zoomed in in the open");
+        Above(CameraTuning.Mix.MinHeadDistance - 0.05f, camera.HeadDistance, "distance to the head zoomed in");
+
+        camera.ZoomBy(-3f);
+        float expected = Mathf.Min(camera.ZoomMinDistance / Mathf.Pow(1f - camera.ZoomStep, 3f), camera.Distance * camera.ZoomOutFactor);
+        await rig.Ticks(Second, _ => default);
+        Near(expected, camera.CurrentDistance, 0.15f, "arm length three notches out");
+    }
+
+    /// <summary>Zooming in and out over and over while turning among trunks: never inside a trunk, never too close to
+    /// the head, wherever there is no room.</summary>
+    [TestCase, RequireGodotRuntime]
+    public async Task Zoom_AmongTrunks_NeverInsideNorTooClose()
+    {
+        var stand = CrowdedSpot();
+        float y = WorldRig.Data.Terrain.SampleHeight(stand.X, stand.Y);
+        using var rig = await WorldRig.Create(new Vector3(stand.X, y + 0.05f, stand.Y));
+        var camera = rig.AddCamera();
+        camera.Tuning = CameraTuning.Mix;
+        camera.Pitch = Mathf.DegToRad(-12f);
+        await rig.Ticks(Second / 2, _ => default);
+        var space = rig.Root.GetWorld3D().DirectSpaceState;
+        var nearPlane = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = 0.1f },
+            CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
+            Exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() },
+        };
+        int inside = 0;
+        float minHead = float.MaxValue;
+        await rig.Ticks(12 * Second, _ => default, i =>
+        {
+            camera.Look(Mathf.Tau / (12f * Second), 0f);
+            if (i % 20 == 0) camera.ZoomBy((i / 20) % 6 < 3 ? 4f : -4f);
+            nearPlane.Transform = new Transform3D(Basis.Identity, camera.Camera.GlobalPosition);
+            if (space.IntersectShape(nearPlane, 1).Count > 0) inside++;
+            if (i > 10) minHead = Mathf.Min(minHead, camera.HeadDistance);
+        });
+        GD.Print($"    ZOOM among trunks: min to head {minHead:0.00} m, inside {inside}");
+        Check.Equal(0, inside, "frames with the camera inside a trunk while zooming");
+        Above(CameraTuning.Mix.MinHeadDistance - 0.25f, minHead, "closest the camera got to the head while zooming");
     }
 
     [TestCase, RequireGodotRuntime]

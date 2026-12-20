@@ -32,6 +32,16 @@ public partial class ThirdPersonCamera : Node3D
 
     [ExportGroup("Arm")]
     [Export] public float Distance = 4f;
+
+    [ExportGroup("Zoom")]
+    /// <summary>Closest arm length the mouse wheel can zoom in to (m).</summary>
+    [Export] public float ZoomMinDistance = 1.4f;
+    /// <summary>Farthest zoom out, as a multiple of <see cref="Distance"/> (Valentin: at most 30 % more).</summary>
+    [Export] public float ZoomOutFactor = 1.3f;
+    /// <summary>Change of the arm length per wheel notch, as a fraction.</summary>
+    [Export] public float ZoomStep = 0.1f;
+    /// <summary>Time constant (s) of the zoom easing.</summary>
+    [Export] public float ZoomTime = 0.12f;
     /// <summary>Shortest arm length whatever the tuning (from the shoulder point).</summary>
     [Export] public float MinDistance = 0.6f;
     [Export] public float ShoulderOffset = 0.6f;
@@ -58,6 +68,8 @@ public partial class ThirdPersonCamera : Node3D
     private float _side = 1f;          // +1 right shoulder, -1 left
     private float _offset;             // smoothed signed shoulder offset
     private float _length;             // smoothed arm length
+    private float _zoom = -1f;         // wanted arm length set by the wheel (eased), -1 until ready
+    private float _zoomTarget;
     private float _hiddenTime;
     private float _swing;              // current extra yaw (radians) from the swing strategy
     private float _swingTarget;
@@ -67,7 +79,8 @@ public partial class ThirdPersonCamera : Node3D
     private Vector3 _lastNominal;      // last frame's wanted camera point
     private Vector3 _camera;           // last frame's camera position
     private bool _hasCamera;
-    private float _stuckTime;          // how long the camera has been held far from the wanted point
+    private float _stuckTime;          // how long the camera has been falling behind the wanted point
+    private float _lastHeld;           // last frame's distance between the camera and the wanted point
     private float _pivotY;
     private bool _initialized;
     private Godot.Collections.Array<Rid> _exclude = new();
@@ -133,6 +146,7 @@ public partial class ThirdPersonCamera : Node3D
         ProcessPriority = 100;
         if (TuningIndex >= 0 && TuningIndex < CameraTuning.Candidates.Length) Tuning = CameraTuning.Candidates[TuningIndex];
         _length = Distance;
+        _zoom = _zoomTarget = Distance;
         _sphere.Radius = CameraRadius;
         _cast.Shape = _sphere;
         _cast.CollisionMask = CameraMask;
@@ -165,6 +179,17 @@ public partial class ThirdPersonCamera : Node3D
         _lookIdle = 0f;
     }
 
+    /// <summary>Arm length the camera wants without obstacles: <see cref="Distance"/> changed by the wheel zoom.</summary>
+    public float ZoomDistance => _zoom < 0f ? Distance : _zoom;
+
+    /// <summary>Zooms by wheel notches: positive zooms in, negative out, between <see cref="ZoomMinDistance"/> and
+    /// <see cref="Distance"/> × <see cref="ZoomOutFactor"/>. Obstacles are handled as for any arm length.</summary>
+    public void ZoomBy(float notches)
+    {
+        if (_zoom < 0f) _zoom = _zoomTarget = Distance;
+        _zoomTarget = Mathf.Clamp(_zoomTarget * Mathf.Pow(1f - ZoomStep, notches), ZoomMinDistance, Distance * ZoomOutFactor);
+    }
+
     /// <summary>Moves the camera to the other shoulder.</summary>
     public void SwitchShoulder() => _side = -_side;
 
@@ -194,6 +219,11 @@ public partial class ThirdPersonCamera : Node3D
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;
         }
+        else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+        {
+            float notches = wheel.Factor > 0f ? wheel.Factor : 1f;
+            ZoomBy(wheel.ButtonIndex == MouseButton.WheelUp ? notches : -notches);
+        }
         else if (@event is InputEventMouseButton { Pressed: true })
         {
             Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -221,6 +251,13 @@ public partial class ThirdPersonCamera : Node3D
 
         _lookIdle += dt;
         bool looking = PlayerLooking;
+
+        // Zoom: ease towards the wheel's length and scale the current length with it, so zooming responds at once
+        // (the occlusion smoothing and its push-out delay do not apply to it).
+        if (_zoom < 0f) _zoom = _zoomTarget = Distance;
+        float previousZoom = _zoom;
+        _zoom = Mathf.Lerp(_zoom, _zoomTarget, ZoomTime <= 0f ? 1f : 1f - Mathf.Exp(-dt / ZoomTime));
+        _length *= _zoom / previousZoom;
 
         // Swing: ease towards the target swing; drop it once the player's own view has been clear for a while.
         if (t.Swing && _swingTarget != 0f && !looking)
@@ -269,7 +306,7 @@ public partial class ThirdPersonCamera : Node3D
         Vector3 cameraPosition;
         if (t.SlideFollow)
         {
-            cameraPosition = SlideFollow(space, nominal, arm, head, t, dt, looking);
+            cameraPosition = SlideFollow(space, nominal, arm, head, t, dt);
         }
         else if (IsFree(space, nominal))
         {
@@ -311,7 +348,7 @@ public partial class ThirdPersonCamera : Node3D
             // One straight arm from the pivot to the over-the-shoulder point: the side offset shrinks with the length
             // by itself, and nothing beside the character changes it (the separate sideways check jumped by up to the
             // whole offset when passing a trunk: Valentin's video, 2026-12-20).
-            Vector3 end = right * _offset + back * Distance;
+            Vector3 end = right * _offset + back * ZoomDistance;
             full = end.Length();
             back = end / full;
             shoulder = pivot;
@@ -322,7 +359,7 @@ public partial class ThirdPersonCamera : Node3D
             float sign = _offset >= 0f ? 1f : -1f;
             float offset = Mathf.Abs(_offset);
             shoulder = pivot + right * (sign * offset * SafeFraction(space, pivot, right * (sign * offset)));
-            full = Distance;
+            full = ZoomDistance;
         }
 
         float minLength = Mathf.Max(MinDistance, MinLengthForHeadDistance(shoulder, back, head, t.MinHeadDistance));
@@ -398,10 +435,10 @@ public partial class ThirdPersonCamera : Node3D
     /// Moves the camera from where it was towards the wanted point, sliding along whatever it touches (trunks, logs,
     /// rocks, the ground), like a character controller. It never teleports, so it cannot jerk: in one frame it moves
     /// at most as far as the wanted point moved plus <see cref="CameraTuning.CatchUpSpeed"/>. Going round a trunk is
-    /// the slide along its surface. Only if it stays stuck far from the wanted point for
-    /// <see cref="CameraTuning.StuckTime"/> (or starts inside something) does it jump, along the arm as before.
+    /// the slide along its surface. If it falls behind (see below) it cuts in front of the obstacle; if it starts
+    /// inside something it jumps along the arm as before.
     /// </summary>
-    private Vector3 SlideFollow(PhysicsDirectSpaceState3D space, Vector3 nominal, Arm arm, Vector3 head, CameraTuning t, float dt, bool looking)
+    private Vector3 SlideFollow(PhysicsDirectSpaceState3D space, Vector3 nominal, Arm arm, Vector3 head, CameraTuning t, float dt)
     {
         if (!_hasCamera || !IsFree(space, _camera)) return Jump(space, arm, t, ref nominal);
 
@@ -411,15 +448,35 @@ public partial class ThirdPersonCamera : Node3D
         if (step.Length() > maxStep) step = step.Normalized() * maxStep;
         Vector3 position = SlideMove(space, _camera, step);
 
-        bool stuck = position.DistanceTo(nominal) > t.StuckDistance;
-        _stuckTime = stuck && !looking ? _stuckTime + dt : 0f;
+        // Falling behind: held back more and more, with the character hidden (a flat wall met head-on gives nothing to
+        // slide along; a round trunk does, so there the hold stops growing). Then cut to the free point of the arm,
+        // in front of the obstacle, at once rather than after seconds (Valentin's video, 2026-12-20). Counts also while
+        // the mouse moves.
+        float held = position.DistanceTo(nominal);
+        // A wall stops it nearly dead; going round a trunk it keeps moving (sliding), and must not be cut.
+        bool blocked = position.DistanceTo(_camera) < 0.3f * targetMoved;
+        bool fallingBehind = held > t.StuckDistance && held > _lastHeld + 0.001f && blocked && !CanSee(space, position, head);
+        _stuckTime = fallingBehind ? _stuckTime + dt : Mathf.Max(0f, _stuckTime - dt);
+        _lastHeld = held;
         if (_stuckTime > t.StuckTime || (t.MinHeadDistance > 0f && position.DistanceTo(head) < 0.5f * t.MinHeadDistance))
         {
             _stuckTime = 0f;
-            return Jump(space, arm, t, ref nominal);
+            _lastHeld = 0f;
+            return CutInFront(space, arm, t, ref nominal);
         }
         Placement = position.DistanceSquaredTo(nominal) < 1e-4f ? "free" : "slide";
         return position;
+    }
+
+    /// <summary>Cut to the free point of the arm in front of whatever is between the camera and the character.</summary>
+    private Vector3 CutInFront(PhysicsDirectSpaceState3D space, Arm arm, CameraTuning t, ref Vector3 nominal)
+    {
+        float l = Mathf.Min(_length, arm.Sweep);
+        if (l < arm.MinLength) return Jump(space, arm, t, ref nominal);
+        _length = l;
+        nominal = arm.Shoulder + arm.Back * l;
+        Placement = "cut";
+        return nominal;
     }
 
     private Vector3 Jump(PhysicsDirectSpaceState3D space, Arm arm, CameraTuning t, ref Vector3 nominal)

@@ -76,10 +76,13 @@ public sealed class CameraTuning
     /// <summary>Extra speed (m/s) with which a held-back camera catches up with the wanted point.</summary>
     public float CatchUpSpeed { get; init; } = 3f;
 
-    /// <summary>Held back farther than this (m) for <see cref="StuckTime"/> counts as stuck: the camera jumps.</summary>
-    public float StuckDistance { get; init; } = 1.5f;
+    /// <summary>
+    /// Held back farther than this (m) and still falling behind, with the character hidden, for
+    /// <see cref="StuckTime"/> (s): the camera cuts in front of the obstacle (a flat wall met head-on).
+    /// </summary>
+    public float StuckDistance { get; init; } = 0.8f;
 
-    public float StuckTime { get; init; } = 1f;
+    public float StuckTime { get; init; } = 0.3f;
 
     /// <summary>
     /// Build the arm as one straight line from the pivot to the over-the-shoulder point, instead of a sideways shoulder
