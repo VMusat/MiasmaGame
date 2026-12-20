@@ -36,6 +36,7 @@ Referenced only in the `Debug` configuration of `game/MiasmaGame.csproj`, so exp
 | A simulated action never reaches `_UnhandledInput` | `Input.ParseInputEvent(new InputEventAction{...})` is not delivered in the test run | Use the scene runner: `runner.SimulateKeyPressed(Key.F1)` (works with physical-keycode actions) |
 | Expression-bodied test rejected: *You must return a &lt;Task&gt;…* | `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
 | The run hangs with Godot at 100 % CPU and no result | An exception thrown in a test before its first `await` (seen with LINQ `First` finding nothing, 2026-12-20) | Avoid throwing helpers in test setup (`MaxBy` on a non-empty set, explicit checks); kill only that Godot process |
+| A run stops reporting after a failing camera test and never ends (seen twice, 2026-12-20; the same tests alone finished) | Not understood yet | Run Godot tests under a watchdog: `Start-Job` + `Wait-Job -Timeout`, then stop only the Godot processes that run started |
 | A new test run waits forever | A Godot from an earlier run is still alive: Git Bash `timeout` kills `powershell` but not the Godot it started | Look for leftover `Godot_v4.8*` processes started by the earlier run and stop them |
 | `[RequireGodotRuntime]` tests are skipped | Godot binary without C# support | `GODOT_BIN` must point to the .NET (mono) build |
 

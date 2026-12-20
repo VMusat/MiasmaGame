@@ -67,11 +67,21 @@ public sealed class CameraTuning
     /// <summary>Seconds the character may stay hidden behind a trunk (after the grace) before the camera goes in front.</summary>
     public float BehindHoldTime { get; init; } = 1f;
 
-    /// <summary>When the camera just grazes a trunk, slide it sideways around it (up to <see cref="MaxSlide"/>) instead
-    /// of jumping along the arm.</summary>
-    public bool SlideAround { get; init; }
+    /// <summary>
+    /// When the camera point falls inside a standing trunk, take it out continuously by going around the trunk (see
+    /// ThirdPersonCamera.GoAround) instead of jumping along the arm.
+    /// </summary>
+    public bool GoAround { get; init; }
 
-    public float MaxSlide { get; init; } = 0.5f;
+    /// <summary>How far before touching a trunk the camera starts going around it (m), so it does not knock into it.</summary>
+    public float AroundMargin { get; init; } = 0.5f;
+
+    /// <summary>
+    /// Build the arm as one straight line from the pivot to the over-the-shoulder point, instead of a sideways shoulder
+    /// point (checked against trunks beside the character) plus an arm behind it. Removes the sideways jumps when
+    /// passing a trunk; the shoulder offset shrinks with the arm.
+    /// </summary>
+    public bool ArmFromPivot { get; init; }
 
     /// <summary>
     /// While the player turns the camera with the mouse and for this long after (s), the camera does not swing and does
@@ -120,16 +130,18 @@ public sealed class CameraTuning
     };
 
     /// <summary>
-    /// Mix after Valentin's feedback (2026-12-20): more lag (longer grace, slower in and out, a delay before moving out,
-    /// a speed limit) so it stays at intermediate distances; grazing trunks slides around them and deeper ones are
-    /// passed behind rather than in front; while the mouse turns the camera it neither swings nor pulls in (a grey
-    /// silhouette shows the hidden character), and a swing is given back to the mouse as soon as the player moves it.
+    /// Mix after Valentin's feedback (2026-12-20). Round 1: more lag (longer grace, slower in and out, a delay before
+    /// moving out, a speed limit) so it stays at intermediate distances; while the mouse turns the camera it neither
+    /// swings nor pulls in (a grey silhouette shows the hidden character), and a swing is given back to the mouse as
+    /// soon as the player moves it. Round 2 (his videos): the arm is one line from the pivot (no sideways jumps beside
+    /// trunks), trunks are gone around continuously instead of jumped, hidden time does not build up while the mouse
+    /// moves, and pulling in is slower.
     /// </summary>
     public static readonly CameraTuning Mix = new()
     {
-        Name = "Mix", OcclusionGrace = 0.4f, PullInTime = 0.45f, PushOutTime = 1.2f, PushOutDelay = 0.5f, MaxSpeed = 3.5f,
+        Name = "Mix", OcclusionGrace = 0.4f, PullInTime = 0.6f, PushOutTime = 1.2f, PushOutDelay = 0.5f, MaxSpeed = 2f,
         StayBehind = true, StayBehindGap = 0.8f, BehindPreference = 1.5f, BehindExtra = 1.2f, BehindHoldTime = 0.6f,
-        SlideAround = true, MaxSlide = 0.5f,
+        GoAround = true, ArmFromPivot = true,
         Swing = true, SwingMaxDegrees = 35f, SwingTime = 0.7f, SwingReturnDelay = 0.6f, LookRespectTime = 1f,
         MinHeadDistance = 1.1f,
     };

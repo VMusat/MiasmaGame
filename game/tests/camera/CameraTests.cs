@@ -78,7 +78,8 @@ public class CameraTests
 
         // One reusable query (creating one per frame leaks thousands of references and fails the test run at exit).
         var sightRay = new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees, Exclude = exclude };
-        int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, pops = 0, nearHead = 0;
+        int index = 0, frames = 0, visible = 0, run = 0, longestHidden = 0, inside = 0, under = 0, pops = 0, nearHead = 0, jerks = 0;
+        Vector3? lastStep = null;
         float distanceSum = 0f, minHead = float.MaxValue, swingSum = 0f, distanceTravel = 0f, lastDistance = -1f;
         Vector3? lastOffset = null;
         int seconds = (int)(route.Length / 6f) + 10;
@@ -118,7 +119,15 @@ public class CameraTests
 
             // A pop: the camera jumps more than 25 cm relative to the character in one frame.
             Vector3 offset = cam - head;
-            if (lastOffset is { } last && (offset - last).Length() > 0.25f) pops++;
+            if (lastOffset is { } last)
+            {
+                if ((offset - last).Length() > 0.25f) pops++;
+                // A jerk: the camera's movement relative to the character changes abruptly from one frame to the next
+                // (what Valentin sees as a "tirón"; turning and smooth moves change by well under 10 cm per frame).
+                Vector3 step = offset - last;
+                if (lastStep is { } previousStep && (step - previousStep).Length() > 0.1f) jerks++;
+                lastStep = step;
+            }
             lastOffset = offset;
         });
 
@@ -126,7 +135,7 @@ public class CameraTests
         float progress = (float)index / (route.Length - 1);
         GD.Print($"    CAMERA {tuning.Name,-6} side={side,2} pitch={pitchDegrees,3}: visible {visibleShare:P1}, longest hidden {longestHidden / 60f:0.00} s, " +
                  $"avg distance {distanceSum / frames:0.00} m, min to head {minHead:0.00} m, frames < 0.8 m from head {nearHead}, " +
-                 $"pops {pops}, distance change {distanceTravel / (frames / 60f):0.00} m/s, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
+                 $"pops {pops}, jerks {jerks}, distance change {distanceTravel / (frames / 60f):0.00} m/s, avg swing {swingSum / frames:0.0} deg, inside {inside}, under {under}, route {progress:P0}");
 
         // Hard rules for every preset.
         Check.Equal(0, inside, "frames with the camera (near plane) inside a trunk or obstacle");
@@ -152,11 +161,14 @@ public class CameraTests
     /// </summary>
     [TestCase, RequireGodotRuntime] public async Task Mix_OrbitNearTrunk() => await Orbit(CameraTuning.Mix, 1f, true);
     [TestCase, RequireGodotRuntime] public async Task Mix_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix, 3f, true);
+    [TestCase, RequireGodotRuntime] public async Task Mix_OrbitAmongTrunks() => await Orbit(CameraTuning.Mix, -1f, true);
     [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitNearTrunk() => await Orbit(CameraTuning.Mix1, 1f, false);
     [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitWithTrunkOnTheArm() => await Orbit(CameraTuning.Mix1, 3f, false);
+    [TestCase, RequireGodotRuntime] public async Task Mix1_OrbitAmongTrunks() => await Orbit(CameraTuning.Mix1, -1f, false);
 
     /// <param name="gap">Distance from the trunk's surface to the character: 1 m (the sight line crosses the trunk) or
-    /// 3 m (the camera itself must get past it).</param>
+    /// 3 m (the camera itself must get past it); negative: among trunks (the walkable spot with most trunks within the
+    /// camera's reach, like Valentin's third video).</param>
     /// <param name="strict">Assert (the tuned Mix); otherwise only print, to compare.</param>
     private static async Task Orbit(CameraTuning tuning, float gap, bool strict)
     {
@@ -169,7 +181,7 @@ public class CameraTests
             System.Linq.Enumerable.Where(data.Trees, t => t.Radius >= 0.35f && t.Base.X is > 20f and < 108f && t.Base.Z is > 20f and < 108f),
             t => System.Linq.Enumerable.Min(System.Linq.Enumerable.Select(
                 System.Linq.Enumerable.Where(data.Trees, o => !o.Equals(t)), o => Gap(o, t))));
-        var stand = new Vector2(trunk.Base.X, trunk.Base.Z + trunk.Radius + gap);
+        var stand = gap >= 0f ? new Vector2(trunk.Base.X, trunk.Base.Z + trunk.Radius + gap) : CrowdedSpot();
         float y = data.Terrain.SampleHeight(stand.X, stand.Y);
         using var rig = await WorldRig.Create(new Vector3(stand.X, y + 0.05f, stand.Y));
         var camera = rig.AddCamera();
@@ -185,7 +197,9 @@ public class CameraTests
             CollisionMask = PhysicsLayers.World | PhysicsLayers.Trees,
             Exclude = new Godot.Collections.Array<Rid> { rig.Character.GetRid() },
         };
-        int inside = 0, pops = 0, hidden = 0, frames = 0;
+        int inside = 0, pops = 0, hidden = 0, frames = 0, jerks = 0;
+        float maxKink = 0f;
+        Vector3? lastStep = null;
         float maxSwing = 0f, minHead = float.MaxValue;
         Vector3? lastOffset = null;
         float rate = Mathf.Tau / (12f * Second); // a full turn in 12 s
@@ -200,16 +214,53 @@ public class CameraTests
             minHead = Mathf.Min(minHead, camera.HeadDistance);
             if (camera.HeadOccluded) hidden++;
             Vector3 offset = cam - camera.HeadPosition;
-            if (lastOffset is { } last && (offset - last).Length() > 0.25f) pops++;
+            if (lastOffset is { } last)
+            {
+                if ((offset - last).Length() > 0.25f) pops++;
+                Vector3 step = offset - last;
+                if (lastStep is { } previousStep)
+                {
+                    float kink = (step - previousStep).Length();
+                    if (frames > 5) maxKink = Mathf.Max(maxKink, kink);
+                    if (kink > 0.1f) jerks++;
+                }
+                lastStep = step;
+            }
             lastOffset = offset;
         });
-        GD.Print($"    ORBIT {tuning.Name,-4} gap {gap} m, trunk r={trunk.Radius:0.00}: max swing against the mouse {maxSwing:0.0} deg, " +
-                 $"min to head {minHead:0.00} m, pops {pops}, hidden {(float)hidden / frames:P0}, inside {inside}");
+        GD.Print($"    ORBIT {tuning.Name,-4} {(gap >= 0f ? $"gap {gap} m" : "among trunks")}: max swing against the mouse {maxSwing:0.0} deg, " +
+                 $"min to head {minHead:0.00} m, pops {pops}, jerks {jerks}, largest kink {maxKink * 100f:0} cm, hidden {(float)hidden / frames:P0}, inside {inside}");
         Check.Equal(0, inside, "frames with the camera inside the trunk");
         if (!strict) return;
         Below(0.5f, maxSwing, "largest swing added to the mouse's yaw (deg)");
         Above(tuning.MinHeadDistance - 0.25f, minHead, "closest the camera got to the head");
-        Below(5f, pops, "camera jumps during the turn");
+        Below(1f, pops, "camera jumps during the turn");
+        Below(1f, jerks, "abrupt changes (> 10 cm) of the camera's movement between frames during the turn");
+    }
+
+    /// <summary>A walkable spot with as many trunks as possible within 4.5 m (but none closer than 1.2 m).</summary>
+    private static Vector2 CrowdedSpot()
+    {
+        var data = WorldRig.Data;
+        var map = new MiasmaGame.World.WalkabilityMap(data, characterRadius: 0.6f);
+        Vector2 best = default;
+        int bestCount = -1;
+        for (int z = 30; z < 100; z++)
+            for (int x = 30; x < 100; x++)
+            {
+                if (!map.IsWalkable(x, z)) continue;
+                var p = new Vector2(x + 0.5f, z + 0.5f);
+                int count = 0;
+                bool tooClose = false;
+                foreach (var t in data.Trees)
+                {
+                    float d = new Vector2(t.Base.X - p.X, t.Base.Z - p.Y).Length() - t.Radius;
+                    if (d < 1.2f) { tooClose = true; break; }
+                    if (d < 4.5f) count++;
+                }
+                if (!tooClose && count > bestCount) { bestCount = count; best = p; }
+            }
+        return best;
     }
 
     [TestCase, RequireGodotRuntime]
