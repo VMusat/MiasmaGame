@@ -10,3 +10,4 @@
 [node name="Route" type="Node" parent="."]
 script = ExtResource("2_route")
 CameraTurnSpeed = 0.25
+ShowHud = true

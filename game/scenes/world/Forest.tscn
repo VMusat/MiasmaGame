@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/world/WorldBuilder.cs" id="2_builder"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/camera/ThirdPersonCamera.cs" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/debug/DebugHud.cs" id="5_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_forest"]
 
@@ -36,3 +37,8 @@ script = ExtResource("2_builder")
 script = ExtResource("4_camera")
 Target = NodePath("../Player/Visual")
 TargetBody = NodePath("../Player")
+
+[node name="DebugHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("Character", "CameraRig")]
+script = ExtResource("5_hud")
+Character = NodePath("../Player")
+CameraRig = NodePath("../CameraRig")

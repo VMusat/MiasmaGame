@@ -18,6 +18,8 @@ public partial class RouteDriver : Node
     /// <summary>Camera turn speed in radians per second (0 = leave the camera alone).</summary>
     [Export] public float CameraTurnSpeed;
     [Export] public float CameraPitchDegrees = -17f;
+    /// <summary>Show the F1 debug overlay during the tour (for captures).</summary>
+    [Export] public bool ShowHud;
 
     private Forest _forest = null!;
     private readonly List<Vector2> _path = new();
@@ -41,6 +43,7 @@ public partial class RouteDriver : Node
             }
         }
         _forest.CameraRig.Pitch = Mathf.DegToRad(CameraPitchDegrees);
+        _forest.GetNode<CanvasLayer>("DebugHud").Visible = ShowHud;
     }
 
     public override void _PhysicsProcess(double delta)
