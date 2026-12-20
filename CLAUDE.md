@@ -33,7 +33,37 @@ El diseño vive en la bóveda de Obsidian de Valentin:
 - Valentin conoce algo de C#, pero no es programador de videojuegos: explica las decisiones técnicas con claridad y sin jerga innecesaria.
 - Ante una duda de diseño, se pregunta; no se inventa una mecánica sin consultarla.
 
+## Cómo trabajar sin dar palos de ciego
+El proyecto es ambicioso: la prueba y error sale cara. Antes de actuar se entiende; antes de pedir, se comprueba.
+
+### Autonomía: qué haces tú y qué pide a Valentin
+- **Hazlo tú** siempre que tengas acceso. La bóveda se lee y se escribe directamente (está en las carpetas adicionales; en `Juego/` con su visto bueno). Godot se ejecuta, se importa y se prueba desde la terminal con `$env:GODOT`. Los avisos y errores se leen en la salida de la consola y en los logs de Godot. Lo visual se revisa con `scripts/capture.ps1`.
+- **Pide a Valentin solo lo que de verdad requiere a una persona:** la sensación al jugar, decisiones de diseño, cuentas, compras, contraseñas y cambios en su sistema fuera del proyecto.
+- Antes de pedirle algo, comprueba que no puedes hacerlo tú. Si se lo pides, explica por qué no puedes.
+
+### Investigar antes de actuar
+- **Antes de usar una herramienta, versión o API por primera vez,** consulta su ficha en `docs/tech/`. Si no existe, investiga (documentación oficial de esa versión exacta, notas de la versión, problemas conocidos) y **escribe la ficha antes de usarla**.
+- **Ficha de herramienta** (`docs/tech/<herramienta>.md`, en inglés): versión, para qué la usamos, comandos y flujos verificados, rutas de logs y configuración, limitaciones y problemas conocidos, y fuentes con enlace. Se actualiza cada vez que se aprende algo nuevo.
+- **Toda investigación termina en un archivo**, nunca solo en la conversación: lo que no está escrito se pierde al cerrar la sesión.
+
+### Ante un error
+1. Lee el error **completo** y los logs; no te quedes solo con la primera línea.
+2. Formula una hipótesis de la causa y compruébala con la documentación antes de cambiar nada.
+3. Cambia **una sola cosa** por intento.
+4. **Tras dos intentos fallidos con el mismo enfoque, para:** vuelve a investigar, replantea y, si hace falta, explícale a Valentin qué pasa y qué opciones hay.
+5. Cuando se resuelva, apunta la causa y la solución en la ficha de la herramienta (sección *Known pitfalls*).
+
+### Planes
+- Cada plan incluye: **supuestos** (y cuáles están verificados), **riesgos**, cómo se comprobará cada paso y qué entradas del registro de incertidumbres toca.
+- Para planes, investigaciones y problemas difíciles, usa el modelo más capaz y un esfuerzo alto. Los modelos ligeros, para tareas rutinarias y bien definidas.
+
+### Registro de incertidumbres (`docs/risks.md`)
+- Todo lo que no sabemos y podría hundir un hito o el proyecto se apunta allí, con su impacto, cómo se resolverá (normalmente un experimento en `experiments/`) y **antes de qué hito** tiene que estar resuelto.
+- **Ningún hito empieza con incertidumbres altas pendientes que lo afecten.** Se resuelven primero.
+- Al cerrar un hito se revisa el registro: qué se resolvió, qué apareció nuevo.
+
 ## Principios técnicos
+- **Antes de tocar `game/`, lee `docs/tech/godot-4.8.md`**: cómo escribir escenas a mano sin errores, cómo comprobarlas sin el editor (`scripts/check-scenes.ps1`) y reglas de C# y rendimiento en Godot 4.8.
 - **La simulación de la miasma va separada de lo visual.** El núcleo (rejilla con densidad, velocidad, determinación, porosidad y temperatura) es C# puro, sin dependencias de Godot, para poder probarlo con `dotnet test` sin abrir el motor. Godot solo lee su estado para dibujarlo e introduce fuerzas.
 - **Determinismo:** paso de tiempo fijo y nada de aleatoriedad sin semilla. Con el mismo estado y las mismas entradas, el mismo resultado. Hay pruebas que lo comprueban.
 - **Conservación:** mover miasma no la crea ni la destruye. Solo crece o desaparece por reglas explícitas. Hay pruebas que lo comprueban.

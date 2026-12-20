@@ -1,0 +1,166 @@
+# Godot 4.8 (.NET)
+
+How we use Godot in MiasmaGame without looking at the editor: editing scenes as text, checking them from the command line, and writing C# that performs. Based on the Godot 4.8 docs and on probes run with the installed Godot (`experiments/godot-research/`). Items marked *(verified)* were tested on this machine; the rest comes from the docs.
+
+Read this before touching `game/`. Installation: `docs/setup.md`.
+
+## Version and paths
+
+| | |
+|---|---|
+| Version | 4.8.stable.mono.official.6b1d9928d (released 2026-12-10), .NET 10 required |
+| Executable | `$env:GODOT` → `E:\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe` (console build: prints to the terminal) |
+| Editor (GUI) | same folder, `Godot_v4.8-stable_mono_win64.exe` |
+| Project | `game/project.godot` |
+| Logs | `%APPDATA%\Godot\app_userdata\MiasmaGame\logs\godot.log` (one file per run, the latest is `godot.log`) |
+| Editor settings | `%APPDATA%\Godot\editor_settings-4.8.tres` (editor language is Spanish: pass `--language en` on the command line) |
+| Export templates | `%APPDATA%\Godot\export_templates\4.8.stable.mono\` (not installed yet) |
+| Build output of the game | `game/.godot/mono/temp/bin/<Configuration>/` |
+
+## What we use it for
+
+Engine for the game in `game/`: rendering (Forward+, volumetric fog), physics (Jolt), input, scenes. The miasma simulation is **not** in Godot: it lives in `src/` as plain C#.
+
+## Verified commands
+
+All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the console executable.
+
+| Task | Command |
+|---|---|
+| Version | `& $env:GODOT --version` → `4.8.stable.mono.official.6b1d9928d` |
+| Import the project (first run, fresh clone) | `& $env:GODOT --headless --path game --import` |
+| Build the C# assembly | `dotnet build game\MiasmaGame.csproj` (Godot does not build it on headless runs) |
+| Run the game headless for N frames | `& $env:GODOT --headless --path game --quit-after 30` |
+| Run one scene headless | `& $env:GODOT --headless --path game --quit-after 60 res://scenes/X.tscn` |
+| Run a tool script | `& $env:GODOT --headless --path game --script res://tools/x.gd` (script `extends SceneTree`, must call `quit()`; use a timeout) |
+| Integration tests | `dotnet test game\MiasmaGame.csproj` (GdUnit4Net, see `docs/tech/gdunit4net.md`) |
+| All tests + scene check | `.\scripts\test.ps1` |
+| Scene warnings | `.\scripts\check-scenes.ps1` (headless editor: `--headless --editor --path game --language en -- --check-scenes`) |
+| Movie Maker capture | `& $env:GODOT --path game res://scenes/X.tscn --resolution 1280x720 --write-movie captures\X\frame.png --fixed-fps 30 --quit-after 90` → numbered PNGs (+ a `.wav`). Needs a window, not `--headless`. Wrapped by `.\scripts\capture.ps1` |
+| Read a PNG capture | Read the file directly (Claude can see images) |
+
+## 1. Checking work without the editor
+
+| What | Command | Catches |
+|---|---|---|
+| Everything | `.\scripts\test.ps1` | Core tests, Godot integration tests, scene warnings |
+| Scene warnings | `.\scripts\check-scenes.ps1` | The editor's yellow triangles (node configuration warnings), scene parse errors, broken resources *(verified)* |
+| Runtime errors of a scene | `& $env:GODOT --headless --path game --quit-after 60 res://scenes/X.tscn` and look for `ERROR` / `SCRIPT ERROR` | Script exceptions, missing nodes |
+| How it looks | `.\scripts\capture.ps1 -Scene res://scenes/X.tscn` then read the PNGs | Visual result (Movie Maker, fixed frame rate) |
+
+- `check-scenes.ps1` runs a headless editor with the `game/addons/scene_check` plugin. Avoid running it while the project is open in the Godot editor (both write `game/.godot/`).
+- `Node.get_configuration_warnings()` is **not** callable from scripts in 4.8, so the plugin reads the editor's scene dock instead. *(verified)*
+- A `--script` whose `_init` fails to parse or throws **hangs forever**. Always run Godot with a timeout and call `quit()` on every path. *(verified)*
+- Pass `--language en` to get English messages (the editor is set to Spanish).
+
+## 2. Writing scenes (.tscn) by hand
+
+- Header: `[gd_scene format=3]`. `uid` is optional; **do not write `load_steps`** (obsolete since 4.6). Order: header, `ext_resource`, `sub_resource`, `node`, `connection`. A `sub_resource` must appear before whoever uses it. *(verified)*
+- **Transforms of lights and cameras: use `position` and `rotation_degrees`, not a hand-written `Transform3D`.** Godot builds an orthonormal basis from them. *(verified)*
+  ```
+  [node name="Sun" type="DirectionalLight3D" parent="."]
+  position = Vector3(0, 10, 0)
+  rotation_degrees = Vector3(-50, 30, 0)
+  ```
+  Euler order is YXZ. If a `Transform3D` is needed: its 12 numbers are the basis **rows** then the origin, written with at least 8 significant digits. Rounded values give a scale like 0.99997, which the editor flags (that is what caused the `Sun` warning on 2026-12-20).
+- `[Export]` node references: `node_paths=PackedStringArray("Target")` on the node line and `Target = NodePath("Thing")`. *(verified)*
+- Big or repetitive scenes: generate them with a headless `extends SceneTree` script, `PackedScene.pack()` and `ResourceSaver.save()` (children need `owner = root`). *(verified)*
+- Commit the `*.uid` files that Godot creates next to `.cs`, `.gd` and shaders: other scenes reference them by uid.
+- Do not hand-edit a scene that is open in the editor: the editor will offer to reload, or overwrite it on save.
+- `project.godot`: if the editor is open, it keeps its own copy and **overwrites external edits** when it saves project settings. After editing it by hand, reload the project in the editor (*Project → Reload Current Project*).
+
+## 3. Project settings already decided
+
+- Physics: **Jolt** (`[physics] 3d/physics_engine="Jolt Physics"`). Existing projects do not switch to Jolt on their own. *(verified)*
+- Renderer: Forward+ (required by volumetric fog).
+- Input map, format verified (use `physical_keycode` so WASD works on any keyboard layout; W=87, A=65, S=83, D=68, Space=32, Shift=4194325, Esc=4194305):
+  ```
+  [input]
+
+  move_forward={
+  "deadzone": 0.2,
+  "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":87,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+  ]
+  }
+  ```
+  Mouse buttons: `Object(InputEventMouseButton,"device":-1,"button_index":1,"pressed":false)` (1 left, 2 right, 3 middle).
+- Named layers in `[layer_names]` (`3d_physics/layer_1="world"`…) and matching constants in C# (`const uint LayerWorld = 1u << 0;`), never magic numbers.
+
+## 4. C# rules
+
+- Classes deriving from `GodotObject` are `partial`, and the class name matches the file name exactly.
+- Generator errors to recognise: `GD0001` missing `partial`; `GD0102` type not exportable (use `Godot.Collections.Array<T>` or `T[]`, not `List<T>`); `GD0103` `[Export]` on read-only member; `GD0201` signal delegate must end in `EventHandler`. *(verified)*
+- Use the generated `SignalName.X`, `PropertyName.X`, `MethodName.X` instead of strings.
+- Tuning values: `[Export]` properties, or a `[GlobalClass]` `Resource` with `[Export]` fields saved as `.tres` (loads fine when written by hand). *(verified)*
+- **Hot paths (`_Process`, `_PhysicsProcess`, simulation step):**
+  - cache nodes in `_Ready`; no `GetNode`, `GetChildren()`, `Call("…")` per frame;
+  - cache `StringName` and `NodePath` as `static readonly` (implicit conversion from `string` allocates every time);
+  - no LINQ, lambdas, string formatting or `Variant` boxing;
+  - every C#↔engine call crosses a bridge: move bulk data in one call (`Image.SetData`, `HeightMapShape3D.MapData`) instead of per element.
+- Avoid static state in Godot scripts: hot reload does not reset it.
+- The miasma simulation stays in `src/` with no Godot types. Godot code adapts it (reads its arrays, sends forces).
+
+## 5. Build configurations
+
+- Godot builds `Debug` (editor, tests), `ExportDebug` and `ExportRelease` (exported game). `TOOLS` is defined only in `Debug`; `DEBUG` in `Debug` and `ExportDebug`. *(verified)*
+- `src/` libraries get `Optimize=true` in `ExportRelease` (otherwise they would ship unoptimized). In the editor everything runs **unoptimized**: measure simulation performance with `dotnet test -c Release`, never in the editor.
+- Tests and GdUnit4Net packages exist only in `Debug`; export builds compile without `game/tests/`. *(verified)*
+- When the first export preset is created: add `exclude_filter="tests/*, gdunit4_testadapter_v5/*, addons/scene_check/*"`, remove `export_presets.cfg` from `.gitignore` (it can be versioned; `.godot/export_credentials.cfg` cannot), and install the 4.8 export templates.
+- SourceLink is disabled in `Directory.Build.props`: the repository uses SHA-256 object IDs and SourceLink fails the build with them.
+
+## 6. Third-person character and camera (Milestone 1)
+
+- `CharacterBody3D` defaults: `floor_max_angle` 45°, `floor_snap_length` 0.1, `floor_stop_on_slope` true, `max_slides` 6. For uneven ground raise `floor_snap_length` to 0.3–0.5. *(verified)*
+- **There is no built-in step-up** in 4.8: `move_and_slide` treats a step as a wall. On a smooth heightmap terrain the capsule plus floor snap is enough; for real steps, test the raised motion with `PhysicsServer3D.BodyTestMotion` and lift the body.
+- Shoulder camera: `SpringArm3D` with a small `SphereShape3D` as `shape`, `collision_mask` = world and tree layers only, the player excluded with `AddExcludedObject(player.GetRid())`, `Camera3D` as its direct child.
+- Physics tick 60 Hz by default. Enable `physics/common/physics_interpolation=true` and move bodies in `_PhysicsProcess` for smooth rendering.
+
+## 7. Terrain from a heightmap
+
+- Mesh: build `ArrayMesh` directly from arrays (`Mesh.ArrayType.Vertex/Normal/TexUV/Index`, normals by central differences). `SurfaceTool` is 10–12× slower. *(verified)*
+- Collision: `HeightMapShape3D { MapWidth, MapDepth, MapData = float[] }`, 1 unit per cell, centred on the origin.
+- Measured cost (one-off): 257×257 → mesh ~10 ms, collision ~1 ms; 513×513 → ~37 ms and ~4 ms. *(verified)*
+- The terrain data (heights, trees) is plain data shared with the simulation core, so both read exactly the same world.
+
+## 8. Simulation clock
+
+- The miasma steps at its own fixed rate, driven by an accumulator in `_PhysicsProcess` (an exact multiple of the 60 Hz tick), never by the variable `_Process` delta.
+- It reads player positions on the physics tick and applies forces on the next one, so physics and simulation never disagree within a step.
+- Measure the step with `Stopwatch` and expose it with `Performance.AddCustomMonitor("miasma/step_ms", …)`.
+
+## 9. Drawing the grid
+
+- Debug view (top-down, 256×256): one `ImageTexture` created once; per update fill a `byte[]`, `Image.SetData`, `ImageTexture.Update`. ~0.09 ms per update. *(verified)* Show it on a flat `QuadMesh` with a shader that maps the value to a colour ramp; use `RGB8` to pack density, flow and determination in one texture.
+- Volumetric fog (Milestone 3): `Environment.volumetric_fog_enabled` + `FogVolume` with a `FogMaterial` whose `density_texture` is an `ImageTexture3D` (only the red channel is used). Keep it small (≤ 64×64×16; the docs advise against high detail), update every 2–4 frames from a double-buffered `byte[]` (`ImageTexture3D.Update`). Measured CPU cost: 64×64×16 ~0.15 ms, 128×128×32 ~1.3 ms per update. *(verified)* A 2D grid can use depth 1–4 and let `height_falloff` shape the vertical profile (to be checked visually in Milestone 3).
+
+## Known pitfalls
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Editor warning on a light: *A light's scale does not affect the visual size of the light* | Hand-written `Transform3D` with rounded rotation values (scale 0.99997) | `position` + `rotation_degrees`, or ≥ 8 significant digits. Caught by `check-scenes.ps1` and `SceneSanityTests` (2026-12-20) |
+| A `--script` run never ends | Parse error or exception in `_init`, so `quit()` is never called | Always use a timeout; `quit()` on every path |
+| `Nonexistent function 'get_configuration_warnings'` | Not exposed to scripts in 4.8 | Use `scripts/check-scenes.ps1` |
+| Edits to `project.godot` disappear | The open editor saved its own copy of the project settings | Reload the project in the editor after external edits; better, close it |
+| Physics behaves like GodotPhysics | `physics_engine` unset in projects created by hand | `3d/physics_engine="Jolt Physics"` (set) |
+| Simulation slow in export builds | `src/` libraries not optimized in `ExportRelease` | `Optimize=true` in `src/Directory.Build.props` (set) |
+| `dotnet build` fails: *SourceRoot.RevisionId … is not a valid commit hash* | SHA-256 git repository + SourceLink | SourceLink disabled in `Directory.Build.props` (see `docs/tech/git.md`) |
+| Messages in Spanish | Editor language | `--language en` |
+
+### Working pitfalls (how not to waste Valentin's time)
+
+| What went wrong (2026-12-20) | What to do instead |
+|---|---|
+| Asked Valentin to hover over a warning icon in the editor to read it | Run `.\scripts\check-scenes.ps1`: it prints the same warnings |
+| Asked Valentin to open the project in the editor and press Play to check it loads | `--headless --quit-after` + `check-scenes.ps1` + `capture.ps1` and read the PNGs. Ask only for how it *feels* to play |
+| Asked for permission to write the approved decisions in the vault, and tried to make another Claude session read the vault | The vault is an additional directory: read and write it directly (in `Juego/`, once Valentin agrees with the content) |
+| Tried a GDScript probe without a timeout; Godot hung | Always a timeout; probes go in `experiments/` |
+| Wrote transforms with 4 decimals | See the first row of *Known pitfalls* |
+
+## Sources
+
+- File format: https://docs.godotengine.org/en/4.8/engine_details/file_formats/tscn.html
+- C#: https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/c_sharp_basics.html, https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/c_sharp_global_classes.html
+- Physics: https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html, https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html
+- Fog: https://docs.godotengine.org/en/stable/tutorials/3d/volumetric_fog.html, https://docs.godotengine.org/en/stable/classes/class_imagetexture3d.html
+- Export: https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html
+- Godot 4.6 release notes (Jolt default, `load_steps`): https://godotengine.org/releases/4.6/

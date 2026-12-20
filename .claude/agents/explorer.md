@@ -2,7 +2,7 @@
 name: explorer
 description: Compares technical options before a decision (techniques, libraries, Godot plugins, shaders). Use only when several approaches need weighing; reports a recommendation.
 tools: Read, Glob, Grep, WebSearch, WebFetch, Bash, Write
-model: sonnet
+model: inherit
 color: cyan
 ---
 

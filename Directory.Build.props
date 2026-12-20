@@ -4,5 +4,12 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+
+    <!--
+      The git repository uses SHA-256 object IDs, which SourceLink does not accept (it fails the build).
+      We do not publish NuGet packages or symbols, so SourceLink is not needed.
+    -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 </Project>

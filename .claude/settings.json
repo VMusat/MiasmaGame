@@ -8,6 +8,7 @@
       "PowerShell(dotnet test *)",
       "PowerShell(.\\scripts\\test.ps1 *)",
       "PowerShell(.\\scripts\\capture.ps1 *)",
+      "PowerShell(.\\scripts\\check-scenes.ps1 *)",
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",

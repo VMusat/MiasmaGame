@@ -7,6 +7,7 @@
     1. Imports the Godot project headless if it has never been imported (fresh clone).
     2. Runs `dotnet test` on the whole solution. GdUnit4Net starts Godot with --headless
        (see game/tests/godot.runsettings).
+    3. On full runs (no extra arguments), checks every scene for editor warnings (check-scenes.ps1).
     Extra arguments are passed to `dotnet test`. Exits with a non-zero code if anything fails.
 
 .EXAMPLE
@@ -29,6 +30,12 @@ if (-not (Test-Path (Join-Path $GameDir '.godot\imported'))) {
 Write-Step "Running all tests (core + Godot integration, headless)"
 dotnet test $SolutionPath --nologo @args
 Assert-ExitCode 'dotnet test'
+
+# Scene warnings only on full runs (a filter means a targeted run).
+if ($args.Count -eq 0) {
+    & "$PSScriptRoot\check-scenes.ps1" -NoBuild
+    Assert-ExitCode 'scene check'
+}
 
 Write-Host ""
 Write-Host "All tests passed." -ForegroundColor Green

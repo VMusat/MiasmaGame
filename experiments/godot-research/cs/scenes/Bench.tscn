@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Bench.cs" id="1_b"]
+[ext_resource type="Resource" path="res://scenes/tuning.tres" id="2_t"]
+
+[node name="Bench" type="Node3D" node_paths=PackedStringArray("Target")]
+script = ExtResource("1_b")
+Tuning = ExtResource("2_t")
+Target = NodePath("Thing")
+
+[node name="Thing" type="Node3D" parent="."]

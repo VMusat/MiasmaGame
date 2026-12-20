@@ -56,6 +56,8 @@ It imports the Godot project if needed (first run), then runs `dotnet test Miasm
 - the core tests (xUnit v3, on VSTest);
 - the Godot integration tests (GdUnit4Net): the adapter starts Godot with `--headless` (see `game/tests/godot.runsettings`).
 
+On full runs it then checks every scene for editor warnings with `scripts/check-scenes.ps1` (headless editor + `game/addons/scene_check`). Close the Godot editor first if possible: both write `game/.godot/`.
+
 Filter by trait: `.\scripts\test.ps1 --filter "Category=Performance"` (categories in `tests/MiasmaGame.Simulation.Tests/TestCategories.cs`).
 
 Notes:

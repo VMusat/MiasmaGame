@@ -1,0 +1,50 @@
+# Uncertainty register
+
+Everything we don't know yet that could sink a milestone or the project. Each entry says how we will find out and by when.
+
+- **Impact:** High (could force a redesign or block a milestone), Medium (costly rework), Low (annoyance).
+- **Status:** Open, Investigating, Resolved (link to the answer: a `docs/tech/` note, an experiment or a decision).
+- **Rule:** no milestone starts with an open High entry that affects it.
+- Milestones refer to `Juego - Prototipo 1` in the design vault. "Later" means after Prototype 1 (asset pipeline, full game).
+
+## Tooling and engine
+
+| ID | Uncertainty | Impact | How to resolve | Before | Status |
+|---|---|---|---|---|---|
+| T1 | Godot 4.8 .NET: CLI, headless import, logs, Movie Maker and C#/.NET 10 behaviour are understood and written down | High | Research → `docs/tech/godot-4.8.md` (CLI, headless checks, scene writing, C# rules, physics, terrain, fog API written down and partly verified 2026-12-20) | Milestone 1 | Resolved → `docs/tech/godot-4.8.md` |
+| T2 | GdUnit4Net is a release candidate (`5.1.0-rc7`), officially listed only up to Godot 4.7 | Medium | Keep the test suite small; re-check on every update; fallback: own runner in `experiments/godot-integration-tests/own-runner` | Milestone 3 | Open |
+| T3 | The design vault path contains `ñ` (`CamapañaDyD`): some tools may fail with non-ASCII paths | Low | Watch for path errors; note any in `docs/tech/` | — | Open |
+| T4 | Godot editor open while Claude Code edits scenes or `project.godot`, or runs headless checks: the editor can overwrite changes on save, and both write `game/.godot/` | Medium | Agree the workflow with Valentin (editor closed while Claude works on `game/`, or reload after each change) and write it in `docs/tech/godot-4.8.md` §2 | Milestone 1 | Open (risks and rules already noted in §2) |
+| T5 | The git repository uses SHA-256 object IDs (GitHub repo created that way): tools that only understand SHA-1 may break (SourceLink already did) | Low | Note every tool that breaks in `docs/tech/git.md`; fallback: recreate the GitHub repo as SHA-1 | — | Open |
+| T6 | Export pipeline never tried: export templates not installed, test exclusion only checked by building `ExportRelease`, not by exporting | Medium | Install 4.8 templates, create a Windows preset, export once and run it | First build shared with anyone | Open |
+
+## Simulation and rendering (the core of the game)
+
+| ID | Uncertainty | Impact | How to resolve | Before | Status |
+|---|---|---|---|---|---|
+| S1 | Which simulation model gives believable, stable, conservative, deterministic miasma (virtual pipes on a heightmap, advection–diffusion, cellular automaton…) | High | `explorer` comparison with small prototypes in `experiments/` | Milestone 2 | Open |
+| S2 | Cost per step of the grid on CPU in C# at ~1 cell/m around the player (size? update rate?) and whether a GPU compute shader is needed | High | Benchmark in the core with the Performance test category, always in Release (`dotnet test -c Release`: the editor runs Debug, unoptimized) | Milestone 2 | Open |
+| S3 | Determinism with floats: same results run to run on the same machine (and whether cross-machine matters later) | Medium | Determinism tests; decide float vs fixed-point if they fail | Milestone 2 | Open |
+| S4 | Feeding Godot's volumetric fog from the grid every frame: upload a 3D texture from C#, `FogVolume`/`FogMaterial` density texture, cost and look | High | Spike in `experiments/`: animated density texture into a FogVolume, measure frame time | Milestone 3 | Investigating (API verified; CPU upload cost 64×64×16 ~0.15 ms; look and GPU cost not checked yet; see `docs/tech/godot-4.8.md` §9) |
+| S5 | Iridescent edges and frost on leaf/grass edges: achievable with fog shaders and material shaders in Godot 4.8 | Medium | Shader spike once S4 works | Milestone 3 | Open |
+| S6 | Running the simulation ahead in time for the **Read** ability (clone state, simulate N seconds fast) | Medium | Measure clone + fast-forward cost once S2 is known | Milestone 4 | Open |
+| S7 | Terrain as data shared by Godot (mesh, collision) and the simulation (height, porosity): generation and collision cost | Medium | Built in Milestone 1; measure | Milestone 1 | Investigating (257×257: mesh ~10 ms, collision ~1 ms with direct `ArrayMesh` + `HeightMapShape3D`; see `docs/tech/godot-4.8.md` §7) |
+
+## Gameplay
+
+| ID | Uncertainty | Impact | How to resolve | Before | Status |
+|---|---|---|---|---|---|
+| G1 | Over-the-shoulder camera among dense, erratic trees without clipping or losing the character | Medium | Milestone 1 test scene with dense columns | Milestone 1 | Open |
+| G4 | Climbing small ledges: Godot 4.8 has no built-in step-up (`move_and_slide` treats a step as a wall); Prototype 1 asks to "jump or climb small drops" | Medium | Decide what "climb" means with Valentin; on a smooth heightmap, capsule + floor snap may be enough; for real steps, a `BodyTestMotion` step-up spike | Milestone 1 | Open |
+| G2 | Companion NPC pathfinding through changing miasma (navigation that reacts to density) | Medium | Spike with Godot navigation + density cost | Milestone 5 | Open |
+| G3 | Dynamic paths (wear map) and grass bending at scale | Medium | Spike after Prototype 1 core works | Later | Open |
+
+## Art and asset pipeline
+
+| ID | Uncertainty | Impact | How to resolve | Before | Status |
+|---|---|---|---|---|---|
+| A1 | Which tools make low poly assets with AI (text/image to 3D, retopology, palette texture) and how they reach Godot (glTF) | High | Pipeline research + one test asset end to end | Later | Open |
+| A2 | Character model, rigging and animations (walk, run, climb, injured, cold…) without modelling skills | High | Research (auto-rigging, animation libraries) + test with a placeholder character | Later | Open |
+| A3 | Dense, varied forest with erratic trees: generation or variation of tree models, and instancing performance with volumetric fog | High | Spike: hundreds of tree instances + fog, measure | Later | Open |
+| A4 | Licences of AI generators and asset sources for a commercial game | Medium | Check terms of each tool chosen in A1 | Later | Open |
+| A5 | Blender automation from Claude (Blender MCP or scripts) | Medium | Research + small test | Later | Open |
