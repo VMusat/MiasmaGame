@@ -291,7 +291,10 @@ public sealed class MiasmaSimulation
         return Grid.Contains(x, z) ? Density[Grid.Index(x, z)] : 0f;
     }
 
-    /// <summary>FNV-1a hash over the bits of the whole state (density, fluxes, wind): equal hashes = same state.</summary>
+    /// <summary>
+    /// FNV-1a hash over the bits of the whole state (density, fluxes, wind, clock, step count and the amount counters):
+    /// equal hashes = same state. The step count matters: the torn Cut's noise is driven by it.
+    /// </summary>
     public ulong Hash()
     {
         ulong h = 1469598103934665603UL;
@@ -300,8 +303,12 @@ public sealed class MiasmaSimulation
         h = HashArray(h, FluxSouth);
         h = HashArray(h, WindX);
         h = HashArray(h, WindZ);
-        h ^= (ulong)BitConverter.DoubleToInt64Bits(Time);
-        return h * 1099511628211UL;
+        foreach (double value in (ReadOnlySpan<double>)[Time, StepCount, Grown, Released, Dissipated, Refilled])
+        {
+            h ^= (ulong)BitConverter.DoubleToInt64Bits(value);
+            h *= 1099511628211UL;
+        }
+        return h;
     }
 
     private static ulong HashArray(ulong h, float[] values)
@@ -610,14 +617,21 @@ public sealed class MiasmaSimulation
 
     private double LayDisc(Vector2 at, float radius, float thickness)
     {
-        double added = 0;
-        ForEachCellWithin(at, radius, (i, _, distance) =>
+        var disc = new DiscVisitor(radius, thickness);
+        ForEachCellWithin(at, radius, ref disc);
+        return disc.Added;
+    }
+
+    private struct DiscVisitor(float radius, float thickness) : ICellVisitor
+    {
+        public double Added;
+
+        public void Visit(MiasmaSimulation sim, int i, Vector2 offset, float distance)
         {
             float add = thickness * MathF.Min(1f, 2f * (1f - distance / radius));
-            Density[i] += add;
-            added += add;
-        });
-        return added;
+            sim.Density[i] += add;
+            Added += add;
+        }
     }
 
     // ------------------------------------------------------------------------------------------- Player forces
@@ -627,13 +641,19 @@ public sealed class MiasmaSimulation
     /// <summary>Walking through: pushes ahead along <paramref name="direction"/> and out to the sides.</summary>
     public void Push(Vector2 at, Vector2 direction, float radius, float speed)
     {
-        ForEachCellWithin(at, radius, (i, offset, distance) =>
+        var push = new PushVisitor(direction, radius, speed);
+        ForEachCellWithin(at, radius, ref push);
+    }
+
+    private readonly struct PushVisitor(Vector2 direction, float radius, float speed) : ICellVisitor
+    {
+        public void Visit(MiasmaSimulation sim, int i, Vector2 offset, float distance)
         {
             Vector2 outward = distance > 1e-3f ? offset / distance : direction;
             Vector2 push = direction + outward;
             if (push.LengthSquared() < 1e-6f) push = outward;
-            Blow(i, Vector2.Normalize(push) * speed * (1f - distance / radius));
-        });
+            sim.Blow(i, Vector2.Normalize(push) * speed * (1f - distance / radius));
+        }
     }
 
     /// <summary>
@@ -690,13 +710,19 @@ public sealed class MiasmaSimulation
 
     private void Radial(Vector2 at, float radius, float radialSpeed, float swirlSpeed)
     {
-        ForEachCellWithin(at, radius, (i, offset, distance) =>
+        var radial = new RadialVisitor(radius, radialSpeed, swirlSpeed);
+        ForEachCellWithin(at, radius, ref radial);
+    }
+
+    private readonly struct RadialVisitor(float radius, float radialSpeed, float swirlSpeed) : ICellVisitor
+    {
+        public void Visit(MiasmaSimulation sim, int i, Vector2 offset, float distance)
         {
             if (distance < 1e-3f) return;
             Vector2 direction = offset / distance, tangent = new(-direction.Y, direction.X);
             float fall = MathF.Min(1f, distance / 1.5f) * (1f - distance / radius); // zero at the centre and the rim
-            Blow(i, (direction * radialSpeed + tangent * swirlSpeed) * fall * 2f);
-        });
+            sim.Blow(i, (direction * radialSpeed + tangent * swirlSpeed) * fall * 2f);
+        }
     }
 
     private void Blow(int i, Vector2 wind)
@@ -708,8 +734,17 @@ public sealed class MiasmaSimulation
         }
     }
 
-    /// <summary>Calls <paramref name="action"/>(index, offset from the point, distance) for cells whose centre is within the radius.</summary>
-    private void ForEachCellWithin(Vector2 at, float radius, Action<int, Vector2, float> action)
+    /// <summary>What a force does to one cell within its reach.</summary>
+    private interface ICellVisitor
+    {
+        void Visit(MiasmaSimulation sim, int i, Vector2 offset, float distance);
+    }
+
+    /// <summary>
+    /// Visits (index, offset from the point, distance) for cells whose centre is within the radius. A struct visitor
+    /// instead of a lambda: a capturing lambda allocated ~100 bytes per call, and forces run every step.
+    /// </summary>
+    private void ForEachCellWithin<TVisitor>(Vector2 at, float radius, ref TVisitor visitor) where TVisitor : struct, ICellVisitor
     {
         int x0 = (int)MathF.Floor(at.X - radius), x1 = (int)MathF.Ceiling(at.X + radius);
         int z0 = (int)MathF.Floor(at.Y - radius), z1 = (int)MathF.Ceiling(at.Y + radius);
@@ -719,7 +754,7 @@ public sealed class MiasmaSimulation
             {
                 Vector2 offset = new Vector2(x + 0.5f, z + 0.5f) - at;
                 float distance = offset.Length();
-                if (distance < radius) action(Grid.Index(x, z), offset, distance);
+                if (distance < radius) visitor.Visit(this, Grid.Index(x, z), offset, distance);
             }
         }
     }

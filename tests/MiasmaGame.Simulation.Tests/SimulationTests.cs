@@ -85,10 +85,11 @@ internal static class Sim
         return Math.Sqrt(sum / mass);
     }
 
-    /// <summary>Applies Cut, Whirl, Spin and Push at fixed places (the same every time).</summary>
+    /// <summary>Applies a clean Cut, a torn Cut, Whirl, Spin and Push at fixed places (the same every time).</summary>
     public static void AllForces(MiasmaSimulation sim)
     {
         sim.Cut(new Vector2(20f, 30f), new Vector2(40f, 30f), 3f, 4f);
+        sim.Cut(new Vector2(30f, 60f), new Vector2(45f, 70f), 3.5f, 9f, 0.8f, seed: 7);
         sim.Whirl(new Vector2(60f, 30f), 6f, 4f);
         sim.Spin(new Vector2(85f, 30f), 6f, 4f);
         sim.Push(new Vector2(50f, 60f), new Vector2(1f, 0f), 1.5f, 1.4f);
@@ -148,8 +149,10 @@ public class ConservationTests
     [Fact]
     public void WithGrowthReleasesAndFading_MassIsTheInitialPlusTheNetChange()
     {
+        // Every rule that changes the amount and every force at once, wind nodes included.
         var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
         sim.Reset(Sim.PrototypeZones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
         double initial = sim.Mass();
         Assert.True(initial > 100, $"initial mist {initial:0} m³");
         for (int k = 0; k < 2400; k++)
@@ -163,6 +166,31 @@ public class ConservationTests
         Assert.True(sim.Dissipated > 0, "thin films faded");
         double expected = initial + sim.NetChange;
         double error = Math.Abs(sim.Mass() - expected) / expected;
+        Assert.True(error <= 1e-6, $"relative mass error {error:E2}");
+    }
+
+    [Theory]
+    [InlineData(0.02f, 1)]
+    [InlineData(0.3f, 2)]
+    [InlineData(4f, 3)]
+    public void ExtremeForces_NeverMakeItNegativeOrChangeTheAmount(float thickness, int seed)
+    {
+        // Far beyond anything the game sends: a torn Cut at 60 m/s, a whirl and a spin at 40 m/s, on a thin film,
+        // a mist and a deep layer, with the wind nodes on top.
+        var sim = Sim.Uniform(thickness, Sim.TransportWithWind);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
+        double before = sim.Mass();
+        float worst = 0f;
+        for (int k = 0; k < 600; k++)
+        {
+            sim.Cut(new Vector2(40f, 40f), new Vector2(90f, 80f), 6f, 60f, 1f, seed + k / 50);
+            sim.Whirl(new Vector2(64f, 64f), 10f, 40f);
+            sim.Spin(new Vector2(30f, 90f), 10f, 40f);
+            sim.Step();
+            worst = MathF.Min(worst, sim.MinDensity());
+        }
+        Assert.True(worst >= 0f, $"negative density {worst}");
+        double error = Math.Abs(sim.Mass() - before) / before;
         Assert.True(error <= 1e-6, $"relative mass error {error:E2}");
     }
 
@@ -181,10 +209,13 @@ public class DeterminismTests
 {
     private static ulong Run(int steps)
     {
-        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        // Zones with sources, wind nodes, growth, a release and every force (torn Cut included).
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
         sim.Reset(Sim.PrototypeZones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
         for (int k = 0; k < steps; k++)
         {
+            if (k == 50) sim.Release(new Vector2(60f, 60f), 4f, 2f);
             if (k % 60 < 20) Sim.AllForces(sim);
             sim.Step();
         }
@@ -203,6 +234,7 @@ public class DeterminismTests
         // What the Read ability relies on: a clone simulated ahead shows exactly what will happen.
         var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
         sim.Reset(Sim.PrototypeZones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
         Sim.AllForces(sim);
         sim.Step(100);
         MiasmaSimulation future = sim.Clone();
@@ -318,8 +350,10 @@ public class BehaviourTests
     public void Growth_WhenOn_HappensInTheForestNotInTheClearing()
     {
         // Off in the prototype (level design places the miasma), kept for events: it must still behave.
+        // Every rule that changes the amount and every force at once, wind nodes included.
         var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
         sim.Reset(Sim.PrototypeZones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
         double initial = sim.Mass();
         sim.Step(Sim.Steps(300f));
         Assert.True(sim.Grown > 0.05 * initial, $"grew only {sim.Grown:0} m³ from {initial:0} m³ in 5 minutes");
