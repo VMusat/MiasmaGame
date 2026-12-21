@@ -17,4 +17,10 @@ public static class TestCategories
 
     /// <summary>Rules about how the solution is structured.</summary>
     public const string Architecture = "Architecture";
+
+    /// <summary>
+    /// Behaviour tests that simulate minutes of miasma (seconds each in Debug). Left out while iterating with
+    /// <c>.\scripts\test.ps1 -Quick</c>; always run before a commit.
+    /// </summary>
+    public const string Slow = "Slow";
 }

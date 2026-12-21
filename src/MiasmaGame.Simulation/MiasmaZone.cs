@@ -8,7 +8,11 @@ namespace MiasmaGame.Simulation;
 /// <param name="Center">World position (X, Z).</param>
 /// <param name="Radius">Radius (m).</param>
 /// <param name="Thickness">Thickness at the centre (m): bruma ~0.3, niebla ~1, corazón 3+.</param>
-public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radius, float Thickness)
+/// <param name="Refill">
+/// A source: while the zone holds less than it was laid with, it is topped up at this share of the missing amount per
+/// second (0 = no source). Keeps a level's pockets alive however long the player stays, while the wind moves them.
+/// </param>
+public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radius, float Thickness, float Refill = 0f)
 {
     /// <summary>
     /// The prototype's miasma: a pool in the hollow and a pocket in each of the two deepest parts of the forest, away
@@ -23,15 +27,17 @@ public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radi
         Vector2 second = DeepestForest(grid, c => FarFromLandmarks(c, l) && Vector2.Distance(c, first) > 35f);
         return
         [
-            new("hollow", l.HollowCenter, 12f, 2f),
-            new("deep forest 1", first, 10f, 2f),
-            new("deep forest 2", second, 10f, 2f),
+            new("hollow", l.HollowCenter, 12f, 2f, 0.01f),
+            new("deep forest 1", first, 10f, 2f, 0.01f),
+            new("deep forest 2", second, 10f, 2f, 0.01f),
         ];
     }
 
     /// <summary>
-    /// The prototype's wind nodes, where there is a lot of miasma: a slow breath in the hollow (clears its middle and
-    /// fills it again), a swirl over the first forest pocket and gusts across the second.
+    /// The prototype's wind nodes, on the pockets, cycling every ~12–16 s of miasma time (35–45 s of game at the
+    /// prototype's pace): the hollow and the first forest pocket breathe (clear their middle, then fill it), and the
+    /// second pocket's edge is a tide that reaches out west and withdraws (Valentin, 2026-12-21: the player learns the
+    /// cycle and crosses while it is thin).
     /// </summary>
     public static IReadOnlyList<WindNode> WindForPrototype(IReadOnlyList<MiasmaZone> zones)
     {
@@ -39,9 +45,9 @@ public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radi
         if (zones.Count < 3) return [];
         return
         [
-            new("hollow breath", zones[0].Center, 16f, WindKind.Breath, 1.6f, 50f),
-            new("forest swirl", zones[1].Center, 14f, WindKind.Swirl, 1.8f, 35f, 0.25f, 1f),
-            new("forest gusts", zones[2].Center + new Vector2(-6f, 0f), 18f, WindKind.Gust, 2.2f, 28f, 0.5f, 0.4f),
+            new("hollow breath", zones[0].Center, 16f, WindKind.Breath, 3f, 12f),
+            new("forest breath", zones[1].Center, 14f, WindKind.Breath, 3.6f, 14f, 0.3f),
+            new("forest tide", zones[2].Center, 18f, WindKind.Tide, 3.6f, 16f, 0.6f, MathF.PI),
         ];
     }
 

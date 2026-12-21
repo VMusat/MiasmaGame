@@ -65,6 +65,12 @@ On full runs it then checks every scene for editor warnings with `scripts/check-
 
 Filter by trait: `.\scripts\test.ps1 --filter "Category=Performance"` (categories in `tests/MiasmaGame.Simulation.Tests/TestCategories.cs`).
 
+How we run tests (risk T8):
+- **While iterating:** only what is being changed (`--filter "FullyQualifiedName~ConcentrationTests"`) or `.\scripts\test.ps1 -Quick`, which leaves out the tests that simulate minutes of miasma (category `Slow`) and the scene check.
+- **Before every commit:** the full `.\scripts\test.ps1`.
+- **At a milestone's close:** the full run, the Performance category in Release, captures and the `tester` agent.
+- `test.ps1` stops itself after `-TimeoutMinutes` (default 12) and counts it as a failure: a hang is never "still running". It prints only a summary; the full output stays in `%TEMP%\miasma-tests.log`.
+
 Notes:
 - Both suites use **VSTest**, because the GdUnit4Net adapter only supports VSTest. The xUnit project sets `IsTestingPlatformApplication=false` so .NET 10's `dotnet test` accepts it. Do not add `"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`: it breaks GdUnit4Net.
 - `gdUnit4.api` is `5.1.0-rc7` (release candidate). It was verified with Godot 4.8 / .NET 10; the official compatibility table only lists up to Godot 4.7. Re-check when updating Godot.

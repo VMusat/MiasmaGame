@@ -11,6 +11,11 @@ public enum WindKind
     Breath,
     /// <summary>Blows across in one direction that turns slowly, in gusts.</summary>
     Gust,
+    /// <summary>
+    /// A tide: pushes it out one way (a tongue of miasma advancing), then pulls it back, in turns. For edges where
+    /// the miasma should reach for a path and withdraw again.
+    /// </summary>
+    Tide,
 }
 
 /// <summary>
@@ -25,7 +30,8 @@ public enum WindKind
 /// <param name="Strength">Peak wind speed (m/s).</param>
 /// <param name="Period">Length of one cycle (s of miasma time).</param>
 /// <param name="Phase">Where in its cycle it starts (0..1).</param>
-/// <param name="Direction">Gust: starting direction in radians (0 = +X). Swirl: +1 counter-clockwise, −1 clockwise.</param>
+/// <param name="Direction">Gust and Tide: direction in radians (0 = +X; Gust's turns slowly). Swirl: +1 counter-clockwise,
+/// −1 clockwise.</param>
 public readonly record struct WindNode(string Name, Vector2 Center, float Radius, WindKind Kind, float Strength, float Period,
     float Phase = 0f, float Direction = 1f)
 {
@@ -48,6 +54,11 @@ public readonly record struct WindNode(string Name, Vector2 Center, float Radius
             }
             case WindKind.Breath:
                 return outward * (Strength * MathF.Sin(cycle) * falloff);
+            case WindKind.Tide:
+            {
+                (float sin, float cos) = MathF.SinCos(Direction);
+                return new Vector2(cos, sin) * (Strength * MathF.Sin(cycle) * falloff);
+            }
             default:
             {
                 float gust = MathF.Max(0f, MathF.Sin(cycle));

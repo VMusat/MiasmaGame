@@ -118,10 +118,13 @@ public class ConcentrationTests
             Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
             concentration.ApplyStroke(Line(new Vector2(size.X * 0.3f, size.Y * 0.75f), new Vector2(size.X * 0.7f, size.Y * 0.75f)));
             Check.True(!concentration.Active, "the stroke did not end the concentration");
-            CheckExtra.Near(before - concentration.BeginCost - concentration.CutCost, power.Current, 0.01f, "aspect power after a Cut");
+            var (cutFrom, cutTo) = concentration.LastCut;
+            float cost = concentration.CutCost(new Vector2(cutTo.X - cutFrom.X, cutTo.Z - cutFrom.Z).Length());
+            CheckExtra.Near(before - cost, power.Current, 0.5f, "aspect power after a Cut (holding costs a little too)");
             CheckExtra.Near(1f, (float)Engine.TimeScale, 1e-4f, "game speed after the stroke");
             CheckExtra.Above(0f, (float)concentration.CooldownLeft, "rest left after concentrating (s)");
             Check.True(!concentration.Begin(), "concentrated again without resting");
+            Check.True(concentration.Failing, "a failed concentration did not flash");
         }
         finally
         {
@@ -140,7 +143,59 @@ public class ConcentrationTests
         {
             power.TrySpend(power.Current);
             Check.True(!concentration.Begin(), "concentrated with no aspect power");
+            Check.True(concentration.Failing, "a failed concentration did not flash");
             Check.True(!concentration.Active, "active with no aspect power");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task HoldingTheConcentration_CostsAspectPower_AndBreaksWhenItRunsOut()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(2);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var power = runner.Scene().GetNode<AspectPower>("AspectPower");
+        power.RefillPerSecond = 0f; // the player starts in the clearing, where it would refill
+        try
+        {
+            power.TrySpend(power.Current - 2f);
+            Check.True(concentration.Begin(), "could not start concentrating with 2 points");
+            // 2 points at 4 per real second: it breaks after ~0.5 s (~30 frames); the flash lasts ~0.45 s more.
+            bool flashed = false;
+            for (int frame = 0; frame < 60 && !flashed; frame++)
+            {
+                await runner.SimulateFrames(1);
+                flashed = !concentration.Active && concentration.Failing;
+            }
+            Check.True(!concentration.Active, "the concentration did not break when the power ran out");
+            Check.True(flashed, "breaking did not flash red");
+            CheckExtra.Below(0.1f, power.Current, "aspect power left");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task AStrokeTowardsTheSky_StillCutsFarAlongIt()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(5);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        try
+        {
+            concentration.Begin();
+            Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
+            // From the ground near the bottom of the screen up into the sky.
+            var stroke = Line(new Vector2(size.X * 0.5f, size.Y * 0.9f), new Vector2(size.X * 0.55f, size.Y * 0.05f));
+            Check.Equal(StrokeKind.Line, concentration.ApplyStroke(stroke));
+            var (a, b) = concentration.LastCut;
+            CheckExtra.Above(5f, new Vector2(b.X - a.X, b.Z - a.Z).Length(), "length of a cut aimed at the horizon (m)");
         }
         finally
         {

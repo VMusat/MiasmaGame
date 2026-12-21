@@ -266,6 +266,7 @@ public class BehaviourTests
     }
 
     [Fact]
+    [Trait("Category", TestCategories.Slow)]
     public void ABlobOnTheHillFlank_RunsDownToTheHollow()
     {
         var sim = new MiasmaSimulation(TestWorld.Grid, Sim.TransportOnly);
@@ -313,6 +314,7 @@ public class BehaviourTests
     }
 
     [Fact]
+    [Trait("Category", TestCategories.Slow)]
     public void Growth_WhenOn_HappensInTheForestNotInTheClearing()
     {
         // Off in the prototype (level design places the miasma), kept for events: it must still behave.
@@ -331,6 +333,7 @@ public class BehaviourTests
     /// clear and the books balance (only thin films faded).
     /// </summary>
     [Fact]
+    [Trait("Category", TestCategories.Slow)]
     public void PlacedPockets_SettleAndStay()
     {
         var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
@@ -361,9 +364,10 @@ public class BehaviourTests
     }
 
     [Fact]
+    [Trait("Category", TestCategories.Slow)]
     public void TheForest_HoldsAPocketThatWouldOtherwiseDrainAway()
     {
-        MiasmaZone pocket = Sim.PrototypeZones[1];
+        MiasmaZone pocket = Sim.PrototypeZones[1] with { Refill = 0f }; // no source: measure the hold alone
         double Kept(MiasmaSettings settings)
         {
             var sim = new MiasmaSimulation(TestWorld.Grid, settings);
@@ -383,6 +387,7 @@ public class BehaviourTests
     /// on flat ground, two minutes later: thicker and more compact among trees than in the open.
     /// </summary>
     [Fact]
+    [Trait("Category", TestCategories.Slow)]
     public void InTheForest_ItGathersDense_InTheOpen_ItSpreadsThin()
     {
         MiasmaGrid flat = TestWorld.Grid.WithFlatGround(Layout.BaseHeight);
@@ -427,6 +432,47 @@ public class BehaviourTests
         float filled = Sim.MeanWithin(sim, at, 3f);
         Assert.True(cleared < 0.8f * 0.8f, $"middle holds {cleared:0.00} m after breathing out (from 0.8)");
         Assert.True(filled > 1.3f * cleared, $"middle holds {filled:0.00} m after breathing in, {cleared:0.00} m before");
+    }
+
+    /// <summary>
+    /// Valentin (2026-12-21): the miasma must always move, in cycles the player can learn. With the prototype's wind
+    /// nodes, long after the start, the hollow's middle still swings between thin and thick every breath.
+    /// </summary>
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void ThePrototypesWind_KeepsCyclingLongAfterTheStart()
+    {
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
+        sim.Reset(zones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
+        sim.Step(Sim.Steps(240f)); // four minutes of miasma time
+        float min = float.MaxValue, max = 0f;
+        for (int k = 0; k < Sim.Steps(24f); k++) // two breaths
+        {
+            sim.Step();
+            float v = Sim.MeanWithin(sim, zones[0].Center, 3f);
+            min = MathF.Min(min, v);
+            max = MathF.Max(max, v);
+        }
+        Assert.True(max > 2f * min + 0.5f, $"the hollow's middle only swings {min:0.00}–{max:0.00} m after four minutes");
+    }
+
+    /// <summary>Sources replace only what faded: however long it runs, the level keeps the amount it was laid with.</summary>
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void Sources_KeepTheLevelsAmount()
+    {
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
+        sim.Reset(zones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
+        double initial = sim.Mass();
+        sim.Step(Sim.Steps(300f));
+        Assert.True(sim.Refilled > 0, "the sources never refilled");
+        Assert.True(sim.Refilled <= sim.Dissipated + 1e-6, $"refilled {sim.Refilled:0.0} m³, more than the {sim.Dissipated:0.0} m³ that faded");
+        double change = Math.Abs(sim.Mass() - initial) / initial;
+        Assert.True(change < 0.02, $"the level's amount changed {change:P1} in five minutes");
     }
 
     /// <summary>A torn Cut (turbulence) opens a ragged corridor, not a clean strip: its edge wavers along the line.</summary>

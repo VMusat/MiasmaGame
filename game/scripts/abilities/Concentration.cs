@@ -8,7 +8,8 @@ namespace MiasmaGame.Abilities;
 
 /// <summary>
 /// Concentration, the core mechanic of the miasma abilities (Valentin, 2026-12-21). Holding the concentrate action (F)
-/// spends a little aspect power, slows time and frees the mouse; the camera drifts gently towards the cursor, so the
+/// slows time and frees the mouse, and costs aspect power for as long as it is held (starting is free); if it cannot
+/// start (no power, or still resting) a red flash and a brief stumble say so; the camera drifts gently towards the cursor, so the
 /// player feels pulled towards the stroke. One stroke, drawn with the left button, is one ability chosen by its shape,
 /// and it ends the concentration; another one needs a short rest (cooldown). A straight line is <b>Cut</b>: the stroke
 /// is laid on the ground and the miasma is torn away to both sides. Magic and combat will reuse this with their own
@@ -27,8 +28,14 @@ public partial class Concentration : CanvasLayer
     [Export] public float SlowTimeScale = 0.25f;
     /// <summary>Real seconds after a concentration before another can start.</summary>
     [Export] public float CooldownSeconds = 3f;
-    /// <summary>Aspect power spent to start concentrating.</summary>
-    [Export] public float BeginCost = 5f;
+    /// <summary>Aspect power spent per real second while concentrating (starting is free; holding is not).</summary>
+    [Export] public float HoldCostPerSecond = 4f;
+
+    [ExportGroup("Failure")]
+    /// <summary>Real seconds of the red flash when concentrating fails (no power, or still resting).</summary>
+    [Export] public float FailFlashSeconds = 0.45f;
+    /// <summary>Game speed during the short stumble of a failed concentration.</summary>
+    [Export] public float FailTimeScale = 0.6f;
 
     [ExportGroup("Camera drift")]
     /// <summary>Fastest the camera turns towards the cursor (radians per real second), with the cursor at the edge.</summary>
@@ -38,8 +45,10 @@ public partial class Concentration : CanvasLayer
     [Export] public float DriftDeadZone = 0.15f;
 
     [ExportGroup("Cut")]
-    /// <summary>Aspect power a Cut costs.</summary>
-    [Export] public float CutCost = 15f;
+    /// <summary>Aspect power every Cut costs, plus <see cref="CutCostPerMetre"/> for each metre of its length.</summary>
+    [Export] public float CutBaseCost = 4f;
+    /// <summary>Aspect power per metre of Cut (longer cuts cost more).</summary>
+    [Export] public float CutCostPerMetre = 0.6f;
     /// <summary>Half the width of the corridor a Cut opens (m).</summary>
     [Export] public float CutHalfWidth = 3.5f;
     /// <summary>Speed (m/s of miasma time) at which the Cut keeps pushing after its first impact.</summary>
@@ -64,6 +73,8 @@ public partial class Concentration : CanvasLayer
     private Label _label = null!;
     private double _messageTime;
     private double _cooldown;
+    private double _failTime;
+    private ColorRect _failFlash = null!;
 
     /// <summary>True while the player is concentrating.</summary>
     public bool Active { get; private set; }
@@ -87,10 +98,14 @@ public partial class Concentration : CanvasLayer
         _label.AddThemeColorOverride("font_outline_color", Colors.Black);
         _label.AddThemeConstantOverride("outline_size", 4);
         _label.AddThemeFontSizeOverride("font_size", 18);
+        _failFlash = new ColorRect { Name = "FailFlash", MouseFilter = Control.MouseFilterEnum.Ignore, Material = new ShaderMaterial { Shader = new Shader { Code = FailFlashShader } } };
+        _failFlash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_tint);
+        AddChild(_failFlash);
         AddChild(_line);
         AddChild(_label);
         _tint.Visible = false;
+        _failFlash.Visible = false;
     }
 
     public override void _ExitTree()
@@ -108,8 +123,53 @@ public partial class Concentration : CanvasLayer
             _messageTime -= real;
             if (_messageTime <= 0 && !Active) _label.Text = "";
         }
-        if (Active) DriftCamera((float)real);
+        if (Active)
+        {
+            DriftCamera((float)real);
+            // Holding the concentration costs: when the power runs out, it breaks.
+            if (Power is not null && !Power.TrySpend(HoldCostPerSecond * (float)real))
+            {
+                End();
+                Fail("Aspect power exhausted");
+            }
+        }
+        if (_failTime > 0)
+        {
+            _failTime -= real;
+            float t = (float)Mathf.Clamp(_failTime / FailFlashSeconds, 0.0, 1.0);
+            ((ShaderMaterial)_failFlash.Material).SetShaderParameter("strength", t);
+            if (_failTime <= 0)
+            {
+                _failFlash.Visible = false;
+                if (!Active) Engine.TimeScale = 1.0;
+            }
+        }
     }
+
+    // A red glow at the screen's edges, fading with `strength`.
+    private const string FailFlashShader = @"shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment() {
+    vec2 d = abs(UV - vec2(0.5)) * 2.0;
+    float edge = smoothstep(0.55, 1.0, max(d.x, d.y));
+    COLOR = vec4(0.85, 0.05, 0.05, edge * 0.75 * strength);
+}";
+
+    /// <summary>
+    /// A failed concentration: a red flash at the edges and a brief stumble of time, so the player stops trying to
+    /// draw and moves the camera instead. The mouse stays with the camera.
+    /// </summary>
+    private void Fail(string why)
+    {
+        Say(why);
+        _failTime = FailFlashSeconds;
+        _failFlash.Visible = true;
+        ((ShaderMaterial)_failFlash.Material).SetShaderParameter("strength", 1f);
+        if (!Active) Engine.TimeScale = FailTimeScale;
+    }
+
+    /// <summary>True during the red flash of a failed concentration.</summary>
+    public bool Failing => _failTime > 0;
 
     public override void _Input(InputEvent @event)
     {
@@ -138,12 +198,12 @@ public partial class Concentration : CanvasLayer
         PlaceLabel();
         if (_cooldown > 0)
         {
-            Say($"Recovering focus... {_cooldown:0.0} s");
+            Fail($"Recovering focus... {_cooldown:0.0} s");
             return false;
         }
-        if (Power is not null && !Power.TrySpend(BeginCost))
+        if (Power is not null && Power.Current < HoldCostPerSecond * 0.25f)
         {
-            Say("Not enough aspect power");
+            Fail("Not enough aspect power");
             return false;
         }
         Active = true;
@@ -247,6 +307,7 @@ public partial class Concentration : CanvasLayer
         Vector3 from = _strokeStart;
         if (!_hasStrokeStart && !GroundUnder(screenFrom, out from)) return "No ground there";
         if (!GroundUnder(screenTo, out Vector3 to)) return "No ground there";
+        // A stroke drawn towards the horizon reaches as far as the Cut's range in that direction.
         Vector3 along = to - from;
         along.Y = 0f;
         float length = along.Length();
@@ -257,24 +318,51 @@ public partial class Concentration : CanvasLayer
             Vector3 p = Player.GlobalPosition;
             if (new Vector2(from.X - p.X, from.Z - p.Z).Length() > MaxCutRange) return "Too far";
         }
-        if (Power is not null && !Power.TrySpend(CutCost)) return "Not enough aspect power";
+        float cutLength = new Vector2(to.X - from.X, to.Z - from.Z).Length();
+        if (Power is not null && !Power.TrySpend(CutCost(cutLength))) return "Not enough aspect power";
         Miasma.StartCut(from, to, CutHalfWidth, CutSpeed, CutSeconds, CutBurst, CutTurbulence);
         LastCut = (from, to);
         _hasStrokeStart = false;
         return null;
     }
 
-    /// <summary>The point of the ground (terrain, rocks) under a screen position, seen from the game camera.</summary>
+    /// <summary>Aspect power a Cut of this length (m) costs.</summary>
+    public float CutCost(float length) => CutBaseCost + CutCostPerMetre * length;
+
+    /// <summary>
+    /// The point of the ground under a screen position, seen from the game camera. Where the view ray finds no ground
+    /// within the Cut's range (towards the horizon, or the sky), the point is taken along the ray's direction on the
+    /// ground, at the range's limit from the player (Valentin, 2026-12-21: a stroke aimed far reaches far).
+    /// </summary>
     private bool GroundUnder(Vector2 screen, out Vector3 point)
     {
         point = default;
         Camera3D? camera = CameraRig?.Camera ?? GetViewport().GetCamera3D();
         if (camera is null) return false;
         Vector3 origin = camera.ProjectRayOrigin(screen), direction = camera.ProjectRayNormal(screen);
-        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 200f, PhysicsLayers.World);
+        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
         var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count == 0) return false; // looking above the horizon: no ground there
-        point = (Vector3)hit["position"];
+        Vector3 anchor = Player?.GlobalPosition ?? origin;
+        if (hit.Count > 0)
+        {
+            point = (Vector3)hit["position"];
+            if (new Vector2(point.X - anchor.X, point.Z - anchor.Z).Length() <= MaxCutRange) return true;
+        }
+        var flat = new Vector2(direction.X, direction.Z);
+        if (flat.LengthSquared() < 1e-6f) return false; // looking straight up or down with nothing there
+        flat = flat.Normalized();
+        Vector3 far = anchor + new Vector3(flat.X, 0f, flat.Y) * MaxCutRange;
+        point = new Vector3(far.X, GroundHeight(far), far.Z);
         return true;
+    }
+
+    private float GroundHeight(Vector3 at)
+    {
+        var sim = Miasma?.Simulation;
+        if (sim is null) return at.Y;
+        var (x, z) = Simulation.MiasmaGrid.CellOf(new System.Numerics.Vector2(at.X, at.Z));
+        x = Mathf.Clamp(x, 0, sim.Grid.Size - 1);
+        z = Mathf.Clamp(z, 0, sim.Grid.Size - 1);
+        return sim.Grid.Ground[sim.Grid.Index(x, z)];
     }
 }

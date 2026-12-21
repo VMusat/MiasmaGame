@@ -88,10 +88,11 @@ public class MiasmaSystemTests
         await runner.SimulateFrames(70);
         var sim = miasma.Simulation!;
         Check.Equal(0f, sim.Settings.ThinThreshold);
-        double before = sim.Mass();
+        // The zones' sources may still replace what faded before the tuning applied: check the books, not the total.
+        double before = sim.Mass() - sim.NetChange;
         sim.Cut(new System.Numerics.Vector2(20f, 30f), new System.Numerics.Vector2(40f, 30f), 3f, 4f);
         await runner.SimulateFrames(240);
-        double error = Math.Abs(sim.Mass() - before) / before;
+        double error = Math.Abs(sim.Mass() - sim.NetChange - before) / before;
         Check.True(error < 1e-6, $"relative mass change {error:E2} over 4 s of game");
     }
 

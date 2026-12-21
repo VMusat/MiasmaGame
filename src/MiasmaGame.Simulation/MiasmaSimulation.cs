@@ -121,7 +121,7 @@ public sealed class MiasmaSimulation
     public double Released { get; private set; }
 
     /// <summary>All the miasma created since the last reset (m³).</summary>
-    public double Created => Grown + Released;
+    public double Created => Grown + Released + Refilled;
 
     /// <summary>Net change by explicit rules since the last reset (m³): mass = initial mass + Created − Dissipated.</summary>
     public double NetChange => Created - Dissipated;
@@ -136,8 +136,83 @@ public sealed class MiasmaSimulation
     {
         ArgumentNullException.ThrowIfNull(zones);
         Clear();
-        foreach (MiasmaZone zone in zones) LayDisc(zone.Center, zone.Radius, zone.Thickness);
+        _zones = zones;
+        _zoneAmounts = new double[zones.Count];
+        for (int k = 0; k < zones.Count; k++)
+        {
+            LayDisc(zones[k].Center, zones[k].Radius, zones[k].Thickness);
+            _zoneAmounts[k] = AmountInZone(zones[k]);
+        }
     }
+
+    private IReadOnlyList<MiasmaZone> _zones = [];
+    private double[] _zoneAmounts = [];
+
+    /// <summary>Miasma added by zone sources so far (m³), part of <see cref="Created"/>.</summary>
+    public double Refilled { get; private set; }
+
+    private double AmountInZone(MiasmaZone zone)
+    {
+        var (x0, x1, z0, z1) = Bounds(zone.Center, zone.Radius);
+        double amount = 0;
+        for (int z = z0; z <= z1; z++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                if (Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), zone.Center) < zone.Radius) amount += Density[Grid.Index(x, z)];
+            }
+        }
+        return amount;
+    }
+
+    /// <summary>
+    /// Sources: each zone with a refill rate is topped up towards what it was laid with, but never by more than what
+    /// has faded away (thin films): miasma the wind only moved out of the zone still exists, so the level's total
+    /// stays what it was laid with. No allocation.
+    /// </summary>
+    private void RefillZones()
+    {
+        for (int k = 0; k < _zones.Count; k++)
+        {
+            MiasmaZone zone = _zones[k];
+            if (zone.Refill <= 0f) continue;
+            double budget = Dissipated - Refilled;
+            if (budget <= 0) return;
+            double missing = Math.Min(_zoneAmounts[k] - AmountInZone(zone), budget / (zone.Refill * _settings.Dt));
+            if (missing <= 0) continue;
+            // Spread like the zone was laid (thicker in the middle), adding rate × dt × missing in total.
+            var (x0, x1, z0, z1) = Bounds(zone.Center, zone.Radius);
+            double shape = 0;
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++) shape += ZoneProfile(zone, x, z);
+            }
+            if (shape <= 0) continue;
+            float perShape = (float)(missing * zone.Refill * _settings.Dt / shape);
+            double added = 0;
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float a = perShape * ZoneProfile(zone, x, z);
+                    if (a <= 0f) continue;
+                    Density[Grid.Index(x, z)] += a;
+                    added += a;
+                }
+            }
+            Refilled += added;
+        }
+    }
+
+    private static float ZoneProfile(MiasmaZone zone, int x, int z)
+    {
+        float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), zone.Center);
+        return distance < zone.Radius ? MathF.Min(1f, 2f * (1f - distance / zone.Radius)) : 0f;
+    }
+
+    private (int X0, int X1, int Z0, int Z1) Bounds(Vector2 at, float radius) =>
+        (Math.Max(0, (int)MathF.Floor(at.X - radius)), Math.Min(Grid.Size - 1, (int)MathF.Ceiling(at.X + radius)),
+         Math.Max(0, (int)MathF.Floor(at.Y - radius)), Math.Min(Grid.Size - 1, (int)MathF.Ceiling(at.Y + radius)));
 
     /// <summary>Empty: no miasma, no motion.</summary>
     public void Clear()
@@ -152,6 +227,9 @@ public sealed class MiasmaSimulation
         Grown = 0;
         Released = 0;
         Dissipated = 0;
+        Refilled = 0;
+        _zones = [];
+        _zoneAmounts = [];
     }
 
     /// <summary>Copies the whole state into another simulation on the same grid (for Read). No allocation.</summary>
@@ -171,6 +249,9 @@ public sealed class MiasmaSimulation
         target.Grown = Grown;
         target.Released = Released;
         target.Dissipated = Dissipated;
+        target.Refilled = Refilled;
+        target._zones = _zones;
+        target._zoneAmounts = _zoneAmounts;
     }
 
     /// <summary>A copy of this simulation, to run ahead in time without touching the original.</summary>
@@ -245,6 +326,7 @@ public sealed class MiasmaSimulation
         ApplyFluxes();
         if (_settings.GrowthRate > 0f) Grow();
         if (_settings.ThinThreshold > 0f) DissipateThin();
+        if (_zones.Count > 0) RefillZones();
         FadeWind();
         StepCount++;
         Time += _settings.Dt;
