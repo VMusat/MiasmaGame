@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/Viewpoints.cs" id="2_views"]
+[ext_resource type="Script" path="res://scripts/debug/FogSpikeView.cs" id="3_fog"]
+
+[node name="FogViewpoints" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="FogSpike" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "Layer", "World")]
+script = ExtResource("3_fog")
+Miasma = NodePath("../Forest/Miasma")
+Layer = NodePath("../Forest/MiasmaLayer")
+World = NodePath("../Forest/WorldEnvironment")
+DefaultVariant = "C"
+
+[node name="Viewpoints" type="Camera3D" parent="."]
+script = ExtResource("2_views")
+Positions = [Vector3(76.5, 5.8, 52.5), Vector3(62, 5.8, 52.5), Vector3(28, 5.8, 96), Vector3(79.4, 6, 67.7), Vector3(40, 5.7, 96), Vector3(25, 5.7, 96), Vector3(5, 5.6, 96), Vector3(72, 7, 80)]
+Targets = [Vector3(90, 5, 52.5), Vector3(76.5, 4.5, 52.5), Vector3(88, 2, 80), Vector3(88, 2, 80), Vector3(45, 4, 96), Vector3(45, 4, 96), Vector3(45, 4, 96), Vector3(88, 2, 80)]
+SecondsPerView = 3.0
+far = 400.0

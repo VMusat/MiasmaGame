@@ -158,6 +158,17 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - Debug view (top-down, 256×256): one `ImageTexture` created once; per update fill a `byte[]`, `Image.SetData`, `ImageTexture.Update`. ~0.09 ms per update. *(verified)* Show it on a flat `QuadMesh` with a shader that maps the value to a colour ramp; use `RGB8` to pack density, flow and determination in one texture.
 - Volumetric fog (Milestone 3): `Environment.volumetric_fog_enabled` + `FogVolume` with a `FogMaterial` whose `density_texture` is an `ImageTexture3D` (only the red channel is used). Keep it small (≤ 64×64×16; the docs advise against high detail), update every 2–4 frames from a double-buffered `byte[]` (`ImageTexture3D.Update`). Measured CPU cost: 64×64×16 ~0.15 ms, 128×128×32 ~1.3 ms per update. *(verified)* A 2D grid can use depth 1–4 and let `height_falloff` shape the vertical profile (to be checked visually in Milestone 3).
 
+### Volumetric fog API (verified in the 4.8 docs and the C# API XML, 2026-12-21)
+
+- **Forward+ only.** Visible only with `Environment.VolumetricFogEnabled`. Fog is computed in *froxels* (frustum voxels) up to `VolumetricFogLength` metres from the camera: shorter length = more detail.
+- **Environment** (C#): `VolumetricFogEnabled`, `VolumetricFogDensity`, `VolumetricFogAlbedo`, `VolumetricFogEmission`, `VolumetricFogEmissionEnergy`, `VolumetricFogAnisotropy`, `VolumetricFogLength`, `VolumetricFogDetailSpread`, `VolumetricFogGIInject`, `VolumetricFogAmbientInject`, `VolumetricFogSkyAffect`, `VolumetricFogTemporalReprojectionEnabled`, `VolumetricFogTemporalReprojectionAmount`.
+- **Froxel resolution:** project settings `rendering/environment/volumetric_fog/volume_size` (X/Y base, scaled by aspect ratio), `volume_depth` (slices), `use_filter` (blur before integration; off for detail). At run time: `RenderingServer.EnvironmentSetVolumetricFogVolumeSize(int size, int depth)` and `RenderingServer.EnvironmentSetVolumetricFogFilterActive(bool)`.
+- **FogVolume:** `Size` (Vector3), `Shape` (`RenderingServer.FogVolumeShape`: Ellipsoid, Cone, Cylinder, Box, World), `Material`. Its density **adds** to the Environment's; negative densities subtract. `FogMaterial`: `Density`, `Albedo`, `Emission`, `HeightFalloff`, `EdgeFade`, `DensityTexture` (3D; docs advise ≤ 64×64×64).
+- **Fog shaders** (`shader_type fog;`, function `fog()`, runs once per froxel inside the volume's AABB): inputs `WORLD_POSITION` (froxel cell in world space), `OBJECT_POSITION`, `UVW`, `SIZE`, `SDF` (vec3); outputs `DENSITY` (must be written; may be negative), `ALBEDO`, `EMISSION`; globals `TIME`. Uniform `sampler2D`s with `texture()` work (verified 2026-12-21, `game/shaders/miasma_fog.gdshader`).
+- **Measured (2026-12-21, `experiments/fog-volume/REPORT.md`):** map-wide box, fog shader with 2D textures: GPU +0.07 ms (froxels 64/64) to +0.29 ms (128/128) at 1080p on an RTX 4070; no frame-to-frame flicker. Filling a 128×32×128 `ImageTexture3D` from C# costs ~5–7 ms per update: avoid. Temporal reprojection smears for ~1 s after a camera cut.
+- **Known issues (docs):** thin fog flickers on camera movement (raise `volume_depth`, lower length, or a thicker volume with lower density); banding at high density; temporal reprojection ghosts moving volumes and lights; cost scales with screen size and fog material complexity.
+- **GPU timing:** `RenderingServer.ViewportSetMeasureRenderTime(viewportRid, true)`, then `ViewportGetMeasuredRenderTimeGpu(rid)` / `...Cpu(rid)` in ms for the last frame (`GetViewport().GetViewportRid()`).
+
 ## Known pitfalls
 
 | Symptom | Cause | Fix |
@@ -192,6 +203,6 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - File format: https://docs.godotengine.org/en/4.8/engine_details/file_formats/tscn.html
 - C#: https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/c_sharp_basics.html, https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/c_sharp_global_classes.html
 - Physics: https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html, https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html
-- Fog: https://docs.godotengine.org/en/stable/tutorials/3d/volumetric_fog.html, https://docs.godotengine.org/en/stable/classes/class_imagetexture3d.html
+- Fog: https://docs.godotengine.org/en/stable/tutorials/3d/volumetric_fog.html, https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/fog_shader.html, https://docs.godotengine.org/en/stable/classes/class_fogvolume.html, https://docs.godotengine.org/en/stable/classes/class_imagetexture3d.html
 - Export: https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html
 - Godot 4.6 release notes (Jolt default, `load_steps`): https://godotengine.org/releases/4.6/

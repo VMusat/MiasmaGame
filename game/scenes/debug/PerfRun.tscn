@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
 [ext_resource type="Script" path="res://scripts/debug/PerfRun.cs" id="2_perf"]
 [ext_resource type="Script" path="res://scripts/debug/RouteDriver.cs" id="3_route"]
+[ext_resource type="Script" path="res://scripts/debug/FogSpikeView.cs" id="4_fog"]
 
 [node name="PerfRun" type="Node3D"]
 
@@ -14,3 +15,9 @@ CameraTurnSpeed = 0.6
 
 [node name="Perf" type="Node" parent="."]
 script = ExtResource("2_perf")
+
+[node name="FogSpike" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "Layer", "World")]
+script = ExtResource("4_fog")
+Miasma = NodePath("../Forest/Miasma")
+Layer = NodePath("../Forest/MiasmaLayer")
+World = NodePath("../Forest/WorldEnvironment")

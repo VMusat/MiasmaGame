@@ -22,9 +22,11 @@
     .\scripts\test.ps1 --filter "FullyQualifiedName~ConcentrationTests"
     .\scripts\test.ps1 --filter "Category=Performance" -TimeoutMinutes 5
 #>
+# No positional binding: otherwise '--filter' would land in -Log instead of being passed to dotnet test.
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$Quick,
-    [double]$TimeoutMinutes = 12,
+    [double]$TimeoutMinutes = 5,
     [string]$Log = (Join-Path ([IO.Path]::GetTempPath()) 'miasma-tests.log'),
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()
 )
@@ -81,7 +83,7 @@ $summary = for ($k = 0; $k -lt $lines.Count; $k++) {
         $total = $Matches[2]; $passed = 0; $failed = 0; $skipped = 0
         for ($m = $k + 1; $m -lt [Math]::Min($k + 5, $lines.Count); $m++) {
             if ($lines[$m] -match '^\s*(Correcto|Passed):\s*(\d+)') { $passed = $Matches[2] }
-            elseif ($lines[$m] -match '^\s*(Con error|Failed):\s*(\d+)') { $failed = $Matches[2] }
+            elseif ($lines[$m] -match '^\s*(Con error|Incorrecto|Failed):\s*(\d+)') { $failed = $Matches[2] }
             elseif ($lines[$m] -match '^\s*(Omitido|Skipped):\s*(\d+)') { $skipped = $Matches[2] }
         }
         "$total tests: $passed passed, $failed failed, $skipped skipped"
