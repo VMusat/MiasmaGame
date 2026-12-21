@@ -47,19 +47,29 @@ public class DissolutionTests
         var (runner, meter, player) = await Load();
         using var _ = runner;
         var overlay = runner.Scene().GetNode<DissolutionOverlay>("DissolutionOverlay");
+        var sim = runner.Scene().GetNode<Miasma.MiasmaSystem>("Miasma").Simulation!;
+        bool readInput = player.ReadDeviceInput;
         player.Teleport(PocketMiddle);
         await runner.SimulateFrames(2);
+        double books = sim.Mass() - sim.NetChange;
         meter.State.Set(0.98f);
         await runner.SimulateFrames(120);
         Check.True(meter.Ending, "not ending after reaching the top");
         CheckExtra.Above(0.5f, meter.EndFade, "grey screen during the end");
         Check.Equal(1f, overlay.EffectAmount);
+        Check.True(overlay.GetNode<Label>("End").Visible, "no \"Assimilated\" during the end");
+        Check.True(!player.ReadDeviceInput, "the player still has control during the end");
 
         await runner.SimulateFrames(240);
         Check.True(!meter.Ending, "the end never finished");
         Check.Equal(1, meter.Assimilations);
         CheckExtra.Below(1f, player.GlobalPosition.DistanceTo(meter.RespawnPoint), "distance to the clearing after coming back (m)");
         CheckExtra.Below(0.02f, meter.State.Value, "dissolution after coming back");
+        Check.Equal(readInput, player.ReadDeviceInput);
+        Check.True(!overlay.GetNode<Label>("End").Visible, "\"Assimilated\" still shown after coming back");
+        // The miasma stays as it was: no reset, its books unchanged (only its own rules moved the amount).
+        double error = System.Math.Abs(sim.Mass() - sim.NetChange - books) / books;
+        CheckExtra.Below(1e-4f, (float)error, "relative change of the miasma's books across the end");
     }
 
     [TestCase, RequireGodotRuntime]
@@ -74,6 +84,10 @@ public class DissolutionTests
         Check.Equal(0f, overlay.EffectAmount);
         Check.Equal(0f, ambience.WhisperLevel);
         float clearCutoff = ambience.Cutoff;
+
+        meter.State.Set(0.15f); // below level 1: no whispers yet
+        await runner.SimulateFrames(10);
+        Check.Equal(0f, ambience.WhisperLevel);
 
         meter.State.Set(0.3f); // level 1: echoes, no lies
         await runner.SimulateFrames(60);

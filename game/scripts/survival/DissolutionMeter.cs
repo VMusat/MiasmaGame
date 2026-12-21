@@ -58,9 +58,15 @@ public partial class DissolutionMeter : Node
         if (sim is null || Player is null) return;
         Vector3 p = Player.GlobalPosition;
         var (x, z) = MiasmaGrid.CellOf(new System.Numerics.Vector2(p.X, p.Z));
-        if (!sim.Grid.Contains(x, z)) return;
-        int i = sim.Grid.Index(x, z);
-        State.Update(sim.Density[i], p.Y - sim.Grid.Ground[i], (float)delta);
+        if (sim.Grid.Contains(x, z))
+        {
+            int i = sim.Grid.Index(x, z);
+            State.Update(sim.Density[i], p.Y - sim.Grid.Ground[i], (float)delta);
+        }
+        else
+        {
+            State.Update(0f, 0f, (float)delta); // off the grid there is no miasma: it recovers
+        }
         if (State.Assimilated) BeginEnd();
     }
 

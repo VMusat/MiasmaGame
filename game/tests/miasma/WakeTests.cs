@@ -24,9 +24,11 @@ public class WakeTests
         var player = runner.Scene().GetNode<CharacterBody3D>("Forest/Player");
         await runner.SimulateFrames(120);
         Vector3 earlier = player.GlobalPosition;
-        await runner.SimulateFrames(120); // 2 s later, ~9 m further on
+        await runner.SimulateFrames(30);
+        CheckExtra.Above(0.3f, fog.WakeOpenNear(earlier), "wake where the player was 0.5 s ago (still closing)");
+        await runner.SimulateFrames(45); // 1.25 s after
         CheckExtra.Above(0.9f, fog.WakeOpenNear(player.GlobalPosition), "wake where the player walks");
-        CheckExtra.Below(0.05f, fog.WakeOpenNear(earlier), "wake where the player was 2 s ago");
+        CheckExtra.Below(0.05f, fog.WakeOpenNear(earlier), "wake where the player was 1.25 s ago (closed in ~1 s)");
     }
 
     [TestCase, RequireGodotRuntime]

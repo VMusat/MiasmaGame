@@ -50,6 +50,9 @@ public sealed class Dissolution(DissolutionSettings? settings = null)
     /// </summary>
     public void Update(float thickness, float feetAboveGround, float dt)
     {
+        if (!(dt > 0f) || float.IsInfinity(dt)) return; // a zero, negative or broken time step changes nothing
+        if (!float.IsFinite(thickness)) thickness = 0f;
+        if (!float.IsFinite(feetAboveGround)) feetAboveGround = 0f;
         DissolutionSettings s = _settings;
         float covered = Math.Clamp(thickness - Math.Max(feetAboveGround, 0f), 0f, s.BodyHeight);
         Immersion = covered / s.BodyHeight;

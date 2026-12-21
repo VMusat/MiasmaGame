@@ -52,6 +52,32 @@ public class DissolutionTests
     }
 
     [Fact]
+    public void BrokenInputsChangeNothingOrCountAsOutside()
+    {
+        var d = new Dissolution();
+        d.Set(0.5f);
+        d.Update(2f, 0f, 0f);
+        d.Update(2f, 0f, -1f);
+        d.Update(2f, 0f, float.NaN);
+        Assert.Equal(0.5f, d.Value);
+        d.Update(float.NaN, float.NaN, 1f);
+        Assert.False(float.IsNaN(d.Value));
+        Assert.True(d.Value < 0.5f, "a NaN thickness should count as no miasma");
+        d.Update(3f, 0f, 1000f); // a huge spike saturates, no overshoot
+        Assert.Equal(1f, d.Value);
+    }
+
+    [Fact]
+    public void InsideStartsAtTheThreshold()
+    {
+        var d = new Dissolution();
+        d.Update(0.05f, 0f, 1f); // 0.05 m of 1.8 m = 2.8 %: under the 3 % threshold
+        Assert.False(d.Inside);
+        d.Update(0.06f, 0f, 1f); // 3.3 %
+        Assert.True(d.Inside);
+    }
+
+    [Fact]
     public void FiveLevelsOfOneFifth()
     {
         var d = new Dissolution();
