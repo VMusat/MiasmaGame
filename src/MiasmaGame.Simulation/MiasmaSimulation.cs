@@ -22,6 +22,7 @@ namespace MiasmaGame.Simulation;
 public sealed class MiasmaSimulation
 {
     private readonly float[] _scale;
+    private readonly float[] _surface;
     private MiasmaSettings _settings;
     private float _windFadeFactor;
     private float _thinFadeFactor;
@@ -37,6 +38,7 @@ public sealed class MiasmaSimulation
         WindX = new float[count];
         WindZ = new float[count];
         _scale = new float[count];
+        _surface = new float[count];
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         UpdateFactors();
     }
@@ -222,8 +224,9 @@ public sealed class MiasmaSimulation
         MiasmaSettings s = _settings;
         float dt = s.Dt, g = s.Gravity, drag = s.Drag, c = s.Pressure, beta = s.DeterminationHeight, yield = s.ForestYield;
         float alpha = s.ForestAttraction, thick = s.ForestThickening;
-        float[] forest = Grid.Forest;
+        float[] forest = Grid.Forest, level = _surface;
         float[] h = Density, ground = Grid.Ground, d = Grid.Determination, forestEast = Grid.ForestEast, forestSouth = Grid.ForestSouth;
+        for (int i = 0; i < level.Length; i++) level[i] = Surface(ground[i], h[i], d[i], forest[i], c, beta, alpha, thick);
         float[] mobilityEast = Grid.MobilityEast, mobilitySouth = Grid.MobilitySouth, wx = WindX, wz = WindZ;
         float[] qe = FluxEast, qs = FluxSouth;
         for (int z = 0; z < n; z++)
@@ -231,14 +234,14 @@ public sealed class MiasmaSimulation
             for (int x = 0; x < n; x++)
             {
                 int i = z * n + x;
-                float surface = Surface(ground[i], h[i], d[i], forest[i], c, beta, alpha, thick);
+                float surface = level[i];
 
                 float k = mobilityEast[i];
                 if (k > 0f)
                 {
                     int j = i + 1;
                     float edge = 0.5f * (h[i] + h[j]);
-                    float other = Surface(ground[j], h[j], d[j], forest[j], c, beta, alpha, thick);
+                    float other = level[j];
                     float wind = 0.5f * (wx[i] + wx[j]);
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestEast[i], edge);
                     qe[i] = edge > 0f ? (qe[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
@@ -250,7 +253,7 @@ public sealed class MiasmaSimulation
                 {
                     int j = i + n;
                     float edge = 0.5f * (h[i] + h[j]);
-                    float other = Surface(ground[j], h[j], d[j], forest[j], c, beta, alpha, thick);
+                    float other = level[j];
                     float wind = 0.5f * (wz[i] + wz[j]);
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestSouth[i], edge);
                     qs[i] = edge > 0f ? (qs[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
