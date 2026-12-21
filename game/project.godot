@@ -97,6 +97,11 @@ concentrate={
 ]
 }
 
+[rendering]
+
+environment/volumetric_fog/volume_size=128
+environment/volumetric_fog/volume_depth=128
+
 [layer_names]
 
 3d_physics/layer_1="world"

@@ -14,8 +14,6 @@
 param(
     [string[]]$Resolutions = @('1280x720', '1920x1080'),
     [int]$TimeoutSeconds = 120,
-    # Milestone 3 fog experiment (risk S4): A = no volumetric fog, B = 3D texture, C = fog shader. Empty = as the game is.
-    [string]$Variant = '',
     [switch]$NoBuild
 )
 
@@ -28,7 +26,6 @@ if (-not $NoBuild) {
     Assert-ExitCode 'dotnet build'
 }
 
-$env:MIASMA_FOG = $Variant
 foreach ($resolution in $Resolutions) {
     Write-Step "Measuring at $resolution"
     $out = [IO.Path]::GetTempFileName()
@@ -37,7 +34,7 @@ foreach ($resolution in $Resolutions) {
         $process = Start-Process -FilePath $godot -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err `
             -ArgumentList @('--path', "`"$GameDir`"", 'res://scenes/debug/PerfRun.tscn', '--resolution', $resolution)
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { $process.Kill(); Write-Host "TIMEOUT" -ForegroundColor Red; exit 2 }
-        Get-Content $out, $err | Where-Object { $_ -match '^PERF|^FOG|ERROR' } | ForEach-Object { Write-Host $_ }
+        Get-Content $out, $err | Where-Object { $_ -match '^PERF|ERROR' } | ForEach-Object { Write-Host $_ }
     }
     finally {
         Remove-Item $out, $err -ErrorAction SilentlyContinue

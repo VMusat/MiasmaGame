@@ -1,5 +1,5 @@
-// EXPERIMENT (Milestone 3, risk S4, variant C): the miasma as volumetric fog. One FogVolume box over the whole map;
-// for each froxel the density is worked out from 2D textures, so the height is exact whatever the froxel size:
+// The miasma as volumetric fog (Milestone 3; chosen in experiments/fog-volume/REPORT.md). Used by MiasmaFogView on one
+// FogVolume box over the whole map; values set from the MiasmaLook resource. For each froxel the density is worked out from 2D textures, so the height is exact whatever the froxel size:
 // - base layer: from the ground up to ground + thickness, with a soft top;
 // - high ambient layer: from the base's top up to a lagged, smoothed height (only visual, never below the base).
 // Cell (x, z) of the grid = texel (x, z); world x/z in metres = grid coordinates.

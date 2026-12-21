@@ -2,18 +2,10 @@
 
 [ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
 [ext_resource type="Script" path="res://scripts/debug/Viewpoints.cs" id="2_views"]
-[ext_resource type="Script" path="res://scripts/debug/FogSpikeView.cs" id="3_fog"]
 
 [node name="FogViewpoints" type="Node3D"]
 
 [node name="Forest" parent="." instance=ExtResource("1_forest")]
-
-[node name="FogSpike" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "Layer", "World")]
-script = ExtResource("3_fog")
-Miasma = NodePath("../Forest/Miasma")
-Layer = NodePath("../Forest/MiasmaLayer")
-World = NodePath("../Forest/WorldEnvironment")
-DefaultVariant = "C"
 
 [node name="Viewpoints" type="Camera3D" parent="."]
 script = ExtResource("2_views")

@@ -1,0 +1,54 @@
+using Godot;
+using MiasmaGame.Simulation;
+
+namespace MiasmaGame.Miasma;
+
+/// <summary>
+/// How the miasma looks, as a Godot resource editable in the inspector (also while the game runs: the fog view
+/// re-applies it every second). Only visual: nothing here changes the simulation.
+/// </summary>
+[GlobalClass]
+public partial class MiasmaLook : Resource
+{
+    private static readonly AmbientLayerSettings A = AmbientLayerSettings.Default;
+
+    [ExportGroup("Base layer")]
+    /// <summary>Extinction per metre of deep miasma: how opaque it is.</summary>
+    [Export] public float BaseDensity = 1.6f;
+    /// <summary>Share of that opacity a thin mist keeps (0..1): thin mist is see-through.</summary>
+    [Export] public float ThinShare = 0.35f;
+    /// <summary>Half-height (m) of the soft top of the layer.</summary>
+    [Export] public float SoftTop = 0.2f;
+    [Export] public Color BaseColor = new(0.74f, 0.76f, 0.8f);
+
+    [ExportGroup("High layer")]
+    /// <summary>Extinction per metre of the high ambient haze, densest just over the base.</summary>
+    [Export] public float HighDensity = 0.06f;
+    [Export] public Color HighColor = new(0.6f, 0.63f, 0.68f);
+    /// <summary>Height (m) it rises over a full base layer in the open, and among trees.</summary>
+    [Export] public float HighOpen = A.OpenHeight;
+    [Export] public float HighForest = A.ForestHeight;
+    /// <summary>Smoothing radius (cells) and share of the gap closed per update (10 per second).</summary>
+    [Export] public int HighBlur = A.BlurRadius;
+    [Export] public float HighLag = A.Lag;
+
+    [ExportGroup("Volume")]
+    /// <summary>Distance (m) over which the volumetric fog is computed: shorter = more detail.</summary>
+    [Export] public float FogLength = 64f;
+    /// <summary>How much the sky's ambient light lights the fog (0..1+): without it, fog in shade is near black.</summary>
+    [Export] public float AmbientLight = 0.6f;
+
+    public AmbientLayerSettings ToAmbientSettings() =>
+        A with { OpenHeight = HighOpen, ForestHeight = HighForest, BlurRadius = HighBlur, Lag = HighLag };
+
+    /// <summary>Pushes the shader values into a fog material.</summary>
+    public void ApplyTo(ShaderMaterial material)
+    {
+        material.SetShaderParameter("base_density", BaseDensity);
+        material.SetShaderParameter("thin_share", ThinShare);
+        material.SetShaderParameter("soft_top", SoftTop);
+        material.SetShaderParameter("base_albedo", BaseColor);
+        material.SetShaderParameter("high_density", HighDensity);
+        material.SetShaderParameter("high_albedo", HighColor);
+    }
+}

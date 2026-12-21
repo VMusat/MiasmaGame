@@ -11,9 +11,14 @@
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaLayerView.cs" id="9_layer"]
 [ext_resource type="Script" path="res://scripts/abilities/Concentration.cs" id="10_concentration"]
 [ext_resource type="Script" path="res://scripts/abilities/AspectPower.cs" id="11_power"]
+[ext_resource type="Script" path="res://scripts/miasma/MiasmaFogView.cs" id="12_fog"]
+[ext_resource type="Script" path="res://scripts/miasma/MiasmaLook.cs" id="13_look"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("13_look")
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_forest"]
 
@@ -25,6 +30,8 @@ background_mode = 2
 sky = SubResource("Sky_forest")
 ambient_light_source = 3
 tonemap_mode = 2
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0
 
 [node name="Forest" type="Node3D"]
 script = ExtResource("1_forest")
@@ -48,6 +55,14 @@ ReleaseAt = NodePath("../Player")
 [node name="MiasmaLayer" type="Node3D" parent="." node_paths=PackedStringArray("Miasma")]
 script = ExtResource("9_layer")
 Miasma = NodePath("../Miasma")
+ShowAtStart = false
+
+[node name="MiasmaFog" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "ProvisionalLayer", "World")]
+script = ExtResource("12_fog")
+Miasma = NodePath("../Miasma")
+ProvisionalLayer = NodePath("../MiasmaLayer")
+Look = SubResource("Resource_look")
+World = NodePath("../WorldEnvironment")
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 

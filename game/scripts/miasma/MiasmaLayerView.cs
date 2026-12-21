@@ -5,13 +5,12 @@ using MiasmaGame.Simulation;
 namespace MiasmaGame.Miasma;
 
 /// <summary>
-/// Provisional 3D view of the miasma, toggled with miasma_layer (F8): a 128 × 128 vertex grid over the terrain whose
+/// Provisional 3D view of the miasma (Milestone 2), shown instead of the volumetric fog with miasma_layer (F8, handled by MiasmaFogView): a 128 × 128 vertex grid over the terrain whose
 /// shader (shaders/miasma_layer.gdshader) lifts each vertex to ground + thickness, read from two float textures.
 /// Only the thickness texture is uploaded per step (64 KB). Placeholder art until Milestone 3's volumetric fog.
 /// </summary>
 public partial class MiasmaLayerView : Node3D
 {
-    private static readonly StringName ActionLayer = "miasma_layer";
     private const string ShaderPath = "res://shaders/miasma_layer.gdshader";
 
     [Export] public MiasmaSystem? Miasma;
@@ -33,11 +32,6 @@ public partial class MiasmaLayerView : Node3D
     public override void _ExitTree()
     {
         if (Miasma is not null) Miasma.Stepped -= OnStepped;
-    }
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (@event.IsActionPressed(ActionLayer)) Toggle();
     }
 
     public void Toggle()

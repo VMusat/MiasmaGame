@@ -134,18 +134,4 @@ public class MiasmaSystemTests
         Check.True(map.Texture is not null, "the map has no texture");
         Check.Equal(128, map.Texture!.GetWidth());
     }
-
-    [TestCase, RequireGodotRuntime]
-    public async Task F8_TogglesThe3DLayer()
-    {
-        var (runner, _) = await Load();
-        using var r = runner;
-        var layer = runner.Scene().GetNode<MiasmaLayerView>("MiasmaLayer");
-        await runner.SimulateFrames(4);
-        Check.True(layer.Visible, "the 3D layer is hidden at start");
-        Check.True(layer.Mesh is not null, "the 3D layer has no mesh after a step");
-        runner.SimulateKeyPressed(Key.F8);
-        await runner.SimulateFrames(2);
-        Check.True(!layer.Visible, "F8 did not hide the 3D layer");
-    }
 }

@@ -1,0 +1,153 @@
+using System;
+using System.Diagnostics;
+using Godot;
+using MiasmaGame.Simulation;
+
+namespace MiasmaGame.Miasma;
+
+/// <summary>
+/// The miasma as volumetric fog (Milestone 3; chosen in experiments/fog-volume/REPORT.md, variant C): one
+/// <see cref="FogVolume"/> box over the whole map whose fog shader (shaders/miasma_fog.gdshader) works out the
+/// density of each froxel from three float textures: ground height, base-layer thickness and the high ambient
+/// layer's top (<see cref="AmbientLayer"/>). Thickness is uploaded every simulation step (20 Hz, 64 KB), the high
+/// layer every second step. Needs Environment.VolumetricFogEnabled (Forward+ only).
+/// miasma_layer (F8) swaps it for the provisional layer of Milestone 2, for debugging.
+/// </summary>
+public partial class MiasmaFogView : Node3D
+{
+    private static readonly StringName ActionLayer = "miasma_layer";
+    private const string ShaderPath = "res://shaders/miasma_fog.gdshader";
+    // The box: the whole map, from under the lowest ground to over the highest haze (ground 1.3–10.9 m, haze ≤ 15 m).
+    private const float BoxBottom = 0f, BoxTop = 30f;
+
+    [Export] public MiasmaSystem? Miasma;
+    /// <summary>The provisional layer, shown instead of the fog with F8.</summary>
+    [Export] public MiasmaLayerView? ProvisionalLayer;
+    [Export] public MiasmaLook Look = new();
+    [Export] public WorldEnvironment? World;
+
+    private FogVolume? _volume;
+    private ShaderMaterial? _material;
+    private AmbientLayer? _ambient;
+    private Image? _thicknessImage, _highImage;
+    private ImageTexture? _thicknessTexture, _highTexture;
+    private byte[] _bytes = [];
+    private int _steps;
+    private double _sinceLookApplied;
+
+    /// <summary>The fog box, once built (for tests).</summary>
+    public FogVolume? Volume => _volume;
+
+    /// <summary>The high ambient layer, once built (for tests).</summary>
+    public AmbientLayer? Ambient => _ambient;
+
+    /// <summary>CPU time (ms) of the last update.</summary>
+    public double UploadMilliseconds { get; private set; }
+
+    public override void _Ready()
+    {
+        if (ProvisionalLayer is not null) ProvisionalLayer.Visible = !Visible;
+        if (Miasma is not null) Miasma.Stepped += OnStepped;
+        if (Performance.HasCustomMonitor("miasma/fog_upload_ms")) Performance.RemoveCustomMonitor("miasma/fog_upload_ms");
+        Performance.AddCustomMonitor("miasma/fog_upload_ms", Callable.From(() => UploadMilliseconds));
+        ApplyEnvironment();
+    }
+
+    public override void _ExitTree()
+    {
+        if (Miasma is not null) Miasma.Stepped -= OnStepped;
+        if (Performance.HasCustomMonitor("miasma/fog_upload_ms")) Performance.RemoveCustomMonitor("miasma/fog_upload_ms");
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed(ActionLayer)) Toggle();
+    }
+
+    /// <summary>Swaps the fog and the provisional layer.</summary>
+    public void Toggle()
+    {
+        Visible = !Visible;
+        if (ProvisionalLayer is not null)
+        {
+            ProvisionalLayer.Visible = !Visible;
+            if (ProvisionalLayer.Visible) ProvisionalLayer.Refresh();
+        }
+        ApplyEnvironment();
+    }
+
+    public override void _Process(double delta)
+    {
+        _sinceLookApplied += delta;
+        if (_sinceLookApplied < 1.0 || _material is null) return;
+        _sinceLookApplied = 0;
+        Look.ApplyTo(_material);
+        if (Visible) ApplyEnvironment();
+    }
+
+    private void ApplyEnvironment()
+    {
+        if (World?.Environment is not { } env) return;
+        env.VolumetricFogEnabled = Visible;
+        env.VolumetricFogDensity = 0f; // only the miasma adds fog
+        env.VolumetricFogLength = Look.FogLength;
+        env.VolumetricFogAmbientInject = Look.AmbientLight;
+    }
+
+    private void OnStepped()
+    {
+        MiasmaSimulation? sim = Miasma?.Simulation;
+        if (sim is null) return;
+        long start = Stopwatch.GetTimestamp();
+        if (_volume is null) Build(sim);
+        Upload(_thicknessImage!, _thicknessTexture!, sim.Density, sim.Grid.Size);
+        if (_steps++ % 2 == 0)
+        {
+            _ambient!.Update(sim);
+            Upload(_highImage!, _highTexture!, _ambient.Top, sim.Grid.Size);
+        }
+        UploadMilliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    private void Upload(Image image, ImageTexture texture, float[] values, int n)
+    {
+        Buffer.BlockCopy(values, 0, _bytes, 0, _bytes.Length);
+        image.SetData(n, n, false, Image.Format.Rf, _bytes);
+        texture.Update(image);
+    }
+
+    private void Build(MiasmaSimulation sim)
+    {
+        MiasmaGrid grid = sim.Grid;
+        int n = grid.Size;
+        _bytes = new byte[n * n * sizeof(float)];
+        _ambient = new AmbientLayer(grid, Look.ToAmbientSettings());
+        _ambient.Reset(sim);
+
+        var groundBytes = new byte[_bytes.Length];
+        Buffer.BlockCopy(grid.Ground, 0, groundBytes, 0, groundBytes.Length);
+        var ground = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rf, groundBytes));
+        _thicknessImage = Image.CreateEmpty(n, n, false, Image.Format.Rf);
+        _thicknessTexture = ImageTexture.CreateFromImage(_thicknessImage);
+        _highImage = Image.CreateEmpty(n, n, false, Image.Format.Rf);
+        _highTexture = ImageTexture.CreateFromImage(_highImage);
+        Upload(_highImage, _highTexture, _ambient.Top, n);
+
+        _material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+        _material.SetShaderParameter("ground_height", ground);
+        _material.SetShaderParameter("thickness", _thicknessTexture);
+        _material.SetShaderParameter("high_top", _highTexture);
+        _material.SetShaderParameter("grid_size", (float)n);
+        Look.ApplyTo(_material);
+
+        _volume = new FogVolume
+        {
+            Name = "Fog",
+            Shape = RenderingServer.FogVolumeShape.Box,
+            Size = new Vector3(n, BoxTop - BoxBottom, n),
+            Position = new Vector3(n * 0.5f, (BoxTop + BoxBottom) * 0.5f, n * 0.5f),
+            Material = _material,
+        };
+        AddChild(_volume);
+    }
+}
