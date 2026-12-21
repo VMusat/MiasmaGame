@@ -58,12 +58,13 @@ script = ExtResource("9_layer")
 Miasma = NodePath("../Miasma")
 ShowAtStart = false
 
-[node name="MiasmaFog" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "ProvisionalLayer", "World")]
+[node name="MiasmaFog" type="Node3D" parent="." node_paths=PackedStringArray("Miasma", "ProvisionalLayer", "World", "Walker")]
 script = ExtResource("12_fog")
 Miasma = NodePath("../Miasma")
 ProvisionalLayer = NodePath("../MiasmaLayer")
 Look = SubResource("Resource_look")
 World = NodePath("../WorldEnvironment")
+Walker = NodePath("../Player")
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 

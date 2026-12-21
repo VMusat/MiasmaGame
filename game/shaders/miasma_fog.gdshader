@@ -28,6 +28,14 @@ uniform float iridescence_near = 4.0;
 uniform float iridescence_far = 12.0;
 uniform vec3 high_albedo : source_color = vec3(0.6, 0.63, 0.68);
 
+// The wake the character leaves (Valentin, 2026-12-21: slight, ~1 m, closes right behind, does not protect): only
+// visual. Recent positions (xyz) and how open the fog still is there (w, 1 = fully open, 0 = closed), set every
+// frame by MiasmaFogView. The base layer thins around them, up to a bit over the character's head.
+const int WAKE_POINTS = 8;
+uniform vec4 wake[WAKE_POINTS];
+uniform float wake_radius = 1.0;
+uniform float wake_depth = 0.85;
+
 void fog() {
 	vec2 uv = WORLD_POSITION.xz / grid_size;
 	float y = WORLD_POSITION.y;
@@ -39,6 +47,13 @@ void fog() {
 	float present = smoothstep(0.02, 0.06, t);
 	float in_base = (1.0 - smoothstep(top - soft_top, top + soft_top, y)) * step(ground - 0.3, y) * present;
 	float base = base_density * mix(thin_share, 1.0, smoothstep(0.1, 1.5, t)) * in_base;
+	float hole = 0.0;
+	for (int i = 0; i < WAKE_POINTS; i++) {
+		vec4 w = wake[i];
+		float d = distance(WORLD_POSITION.xz, w.xz);
+		hole = max(hole, (1.0 - smoothstep(wake_radius * 0.4, wake_radius, d)) * w.w * (1.0 - smoothstep(w.y + 1.8, w.y + 2.6, y)));
+	}
+	base *= 1.0 - hole * wake_depth;
 
 	float span = max(high - top, 0.01);
 	float above = clamp((y - top) / span, 0.0, 1.0);

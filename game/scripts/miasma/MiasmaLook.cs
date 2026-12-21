@@ -35,6 +35,15 @@ public partial class MiasmaLook : Resource
     [Export] public int HighBlur = A.BlurRadius;
     [Export] public float HighLag = A.Lag;
 
+    [ExportGroup("Wake")]
+    /// <summary>
+    /// The wake the character leaves walking, only visual (Valentin, 2026-12-21: slight, ~1 m, closes right behind,
+    /// does not protect): radius (m), how much of the fog it clears (0..1), seconds it takes to close.
+    /// </summary>
+    [Export] public float WakeRadius = 1f;
+    [Export] public float WakeDepth = 0.85f;
+    [Export] public float WakeCloseSeconds = 1f;
+
     [ExportGroup("Volume")]
     /// <summary>Distance (m) over which the volumetric fog is computed: shorter = more detail.</summary>
     [Export] public float FogLength = 64f;
@@ -55,5 +64,7 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("iridescence_from", IridescenceFrom);
         material.SetShaderParameter("high_density", HighDensity);
         material.SetShaderParameter("high_albedo", HighColor);
+        material.SetShaderParameter("wake_radius", WakeRadius);
+        material.SetShaderParameter("wake_depth", WakeDepth);
     }
 }

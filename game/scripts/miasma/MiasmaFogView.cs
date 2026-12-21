@@ -26,6 +26,8 @@ public partial class MiasmaFogView : Node3D
     [Export] public MiasmaLayerView? ProvisionalLayer;
     [Export] public MiasmaLook Look = new();
     [Export] public WorldEnvironment? World;
+    /// <summary>Who leaves a (visual) wake in the fog when walking: the player.</summary>
+    [Export] public CharacterBody3D? Walker;
 
     private FogVolume? _volume;
     private ShaderMaterial? _material;
@@ -80,12 +82,54 @@ public partial class MiasmaFogView : Node3D
     }
 
     private static readonly StringName CameraPosition = "camera_position";
+    private static readonly StringName WakeUniform = "wake";
+    private const int WakePoints = 8;
+    // Seconds between trail points: 8 points cover ~0.6 s of walking (~3 m at walking speed).
+    private const double WakeSpacing = 0.08;
+    private const float WakeMinSpeed = 0.5f;
+    private readonly Vector4[] _wake = new Vector4[WakePoints];
+    private double _sinceWakePoint;
+    private int _nextWake = 1;
+
+    /// <summary>How open the wake is (0..1) within a metre of a point (for tests).</summary>
+    public float WakeOpenNear(Vector3 point)
+    {
+        float open = 0f;
+        foreach (Vector4 w in _wake)
+        {
+            if (new Vector2(w.X - point.X, w.Z - point.Z).Length() < 1f) open = Mathf.Max(open, w.W);
+        }
+        return open;
+    }
+
+    /// <summary>
+    /// The trail: slot 0 follows the walker (open while it moves, closing when it stops); every
+    /// <see cref="WakeSpacing"/> s of walking a point is left behind, and every point closes over
+    /// <see cref="MiasmaLook.WakeCloseSeconds"/>.
+    /// </summary>
+    private void UpdateWake(double delta)
+    {
+        float close = (float)(delta / Mathf.Max(Look.WakeCloseSeconds, 0.05f));
+        for (int i = 0; i < WakePoints; i++) _wake[i].W = Mathf.Max(0f, _wake[i].W - close);
+        if (Walker is null) return;
+        Vector3 p = Walker.GlobalPosition, v = Walker.Velocity;
+        bool moving = new Vector2(v.X, v.Z).Length() >= WakeMinSpeed;
+        _wake[0] = new Vector4(p.X, p.Y, p.Z, moving ? 1f : _wake[0].W);
+        if (!moving) return;
+        _sinceWakePoint += delta;
+        if (_sinceWakePoint < WakeSpacing) return;
+        _sinceWakePoint = 0;
+        _wake[_nextWake] = new Vector4(p.X, p.Y, p.Z, 1f);
+        _nextWake = _nextWake % (WakePoints - 1) + 1;
+    }
 
     public override void _Process(double delta)
     {
-        if (_material is not null && GetViewport().GetCamera3D() is { } camera)
+        UpdateWake(delta);
+        if (_material is not null)
         {
-            _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
+            _material.SetShaderParameter(WakeUniform, _wake);
+            if (GetViewport().GetCamera3D() is { } camera) _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
         }
         _sinceLookApplied += delta;
         if (_sinceLookApplied < 1.0 || _material is null) return;
