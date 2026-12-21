@@ -105,6 +105,50 @@ public class ConcentrationTests
     }
 
     [TestCase, RequireGodotRuntime]
+    public async Task OneStroke_EndsTheConcentration_CostsAspectPower_AndNeedsARest()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(5);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var power = runner.Scene().GetNode<AspectPower>("AspectPower");
+        try
+        {
+            float before = power.Current;
+            Check.True(concentration.Begin(), "could not start concentrating");
+            Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
+            concentration.ApplyStroke(Line(new Vector2(size.X * 0.3f, size.Y * 0.75f), new Vector2(size.X * 0.7f, size.Y * 0.75f)));
+            Check.True(!concentration.Active, "the stroke did not end the concentration");
+            CheckExtra.Near(before - concentration.BeginCost - concentration.CutCost, power.Current, 0.01f, "aspect power after a Cut");
+            CheckExtra.Near(1f, (float)Engine.TimeScale, 1e-4f, "game speed after the stroke");
+            CheckExtra.Above(0f, (float)concentration.CooldownLeft, "rest left after concentrating (s)");
+            Check.True(!concentration.Begin(), "concentrated again without resting");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task WithoutAspectPower_ItCannotConcentrate()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(2);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var power = runner.Scene().GetNode<AspectPower>("AspectPower");
+        try
+        {
+            power.TrySpend(power.Current);
+            Check.True(!concentration.Begin(), "concentrated with no aspect power");
+            Check.True(!concentration.Active, "active with no aspect power");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
     public async Task AScribble_DoesNothing()
     {
         using var runner = ISceneRunner.Load(Forest, true);
@@ -116,7 +160,7 @@ public class ConcentrationTests
             concentration.Begin();
             Check.Equal(StrokeKind.None, concentration.ApplyStroke(Line(new Vector2(300f, 400f), new Vector2(700f, 400f), wobble: 200f)));
             Check.Equal(0, miasma.ActiveCuts);
-            concentration.End();
+            Check.True(!concentration.Active, "a scribble did not end the concentration");
         }
         finally
         {

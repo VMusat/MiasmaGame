@@ -29,6 +29,22 @@ public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radi
         ];
     }
 
+    /// <summary>
+    /// The prototype's wind nodes, where there is a lot of miasma: a slow breath in the hollow (clears its middle and
+    /// fills it again), a swirl over the first forest pocket and gusts across the second.
+    /// </summary>
+    public static IReadOnlyList<WindNode> WindForPrototype(IReadOnlyList<MiasmaZone> zones)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        if (zones.Count < 3) return [];
+        return
+        [
+            new("hollow breath", zones[0].Center, 16f, WindKind.Breath, 1.6f, 50f),
+            new("forest swirl", zones[1].Center, 14f, WindKind.Swirl, 1.8f, 35f, 0.25f, 1f),
+            new("forest gusts", zones[2].Center + new Vector2(-6f, 0f), 18f, WindKind.Gust, 2.2f, 28f, 0.5f, 0.4f),
+        ];
+    }
+
     private static bool FarFromLandmarks(Vector2 c, WorldLayout l) =>
         Vector2.Distance(c, l.ClearingCenter) > 30f && Vector2.Distance(c, l.HollowCenter) > 25f;
 

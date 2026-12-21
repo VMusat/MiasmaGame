@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaMapView.cs" id="8_map"]
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaLayerView.cs" id="9_layer"]
 [ext_resource type="Script" path="res://scripts/abilities/Concentration.cs" id="10_concentration"]
+[ext_resource type="Script" path="res://scripts/abilities/AspectPower.cs" id="11_power"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -66,8 +67,14 @@ script = ExtResource("8_map")
 Miasma = NodePath("../Miasma")
 Player = NodePath("../Player")
 
-[node name="Concentration" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "CameraRig", "Player")]
+[node name="AspectPower" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Player")]
+script = ExtResource("11_power")
+Miasma = NodePath("../Miasma")
+Player = NodePath("../Player")
+
+[node name="Concentration" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "CameraRig", "Player", "Power")]
 script = ExtResource("10_concentration")
 Miasma = NodePath("../Miasma")
 CameraRig = NodePath("../CameraRig")
 Player = NodePath("../Player")
+Power = NodePath("../AspectPower")

@@ -66,6 +66,7 @@ public partial class MiasmaSystem : Node
         Simulation = new MiasmaSimulation(grid, s);
         _zones = MiasmaZone.ForPrototype(world, grid);
         Simulation.Reset(_zones);
+        Simulation.WindNodes = MiasmaZone.WindForPrototype(_zones);
         _usingTuning = settings is null;
         GD.Print($"Miasma: {grid.Size}×{grid.Size} cells, {_zones.Count} zones, {Simulation.Mass():0} m³");
     }
@@ -121,13 +122,15 @@ public partial class MiasmaSystem : Node
     }
 
     /// <summary>
-    /// Starts a Cut along a world segment: the wind that opens the corridor is applied on every step for
-    /// <paramref name="seconds"/> of game time, then the miasma closes in again by itself.
+    /// Starts a Cut along a world segment. The wind that opens the corridor is applied on every step for
+    /// <paramref name="seconds"/> of game time: it hits <paramref name="burst"/> times harder at first and eases off
+    /// (an impact, then a push), torn by <paramref name="turbulence"/> (0..1). Then the miasma closes in by itself.
     /// </summary>
-    public void StartCut(Vector3 from, Vector3 to, float halfWidth, float speed, float seconds)
+    public void StartCut(Vector3 from, Vector3 to, float halfWidth, float speed, float seconds, float burst = 2.5f, float turbulence = 0.8f)
     {
+        _cutSeed++;
         _cuts.Add(new ActiveCut(new System.Numerics.Vector2(from.X, from.Z), new System.Numerics.Vector2(to.X, to.Z),
-            halfWidth, speed, Mathf.CeilToInt(seconds / StepInterval)));
+            halfWidth, speed, burst, turbulence, _cutSeed, 0, Mathf.CeilToInt(seconds / StepInterval)));
     }
 
     /// <summary>Cuts still being applied.</summary>
@@ -138,15 +141,20 @@ public partial class MiasmaSystem : Node
         for (int k = _cuts.Count - 1; k >= 0; k--)
         {
             ActiveCut cut = _cuts[k];
-            Simulation!.Cut(cut.From, cut.To, cut.HalfWidth, cut.Speed);
-            if (cut.StepsLeft <= 1) _cuts.RemoveAt(k);
-            else _cuts[k] = cut with { StepsLeft = cut.StepsLeft - 1 };
+            // Burst: from `Burst` times the speed down to the speed, with a 0.25 s time constant (game time).
+            float elapsed = cut.Step * StepInterval;
+            float speed = cut.Speed * (1f + (cut.Burst - 1f) * Mathf.Exp(-elapsed / 0.25f));
+            Simulation!.Cut(cut.From, cut.To, cut.HalfWidth, speed, cut.Turbulence, cut.Seed);
+            if (cut.Step + 1 >= cut.Steps) _cuts.RemoveAt(k);
+            else _cuts[k] = cut with { Step = cut.Step + 1 };
         }
     }
 
-    private readonly record struct ActiveCut(System.Numerics.Vector2 From, System.Numerics.Vector2 To, float HalfWidth, float Speed, int StepsLeft);
+    private readonly record struct ActiveCut(System.Numerics.Vector2 From, System.Numerics.Vector2 To, float HalfWidth,
+        float Speed, float Burst, float Turbulence, int Seed, int Step, int Steps);
 
     private readonly List<ActiveCut> _cuts = [];
+    private int _cutSeed;
 
     public void ResetToZones()
     {

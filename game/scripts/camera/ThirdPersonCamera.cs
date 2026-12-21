@@ -190,6 +190,16 @@ public partial class ThirdPersonCamera : Node3D
         _zoomTarget = Mathf.Clamp(_zoomTarget * Mathf.Pow(1f - ZoomStep, notches), ZoomMinDistance, Distance * ZoomOutFactor);
     }
 
+    /// <summary>
+    /// Turns the camera a little without counting as the player's mouse (concentration drifts it towards the stroke
+    /// being drawn): no swing hand-over, and the look-respect timer is not reset.
+    /// </summary>
+    public void Drift(float yawDelta, float pitchDelta)
+    {
+        _yaw += yawDelta;
+        Pitch = _pitch + pitchDelta;
+    }
+
     /// <summary>Moves the camera to the other shoulder.</summary>
     public void SwitchShoulder() => _side = -_side;
 

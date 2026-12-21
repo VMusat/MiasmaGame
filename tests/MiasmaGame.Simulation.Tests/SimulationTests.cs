@@ -130,6 +130,22 @@ public class ConservationTests
     }
 
     [Fact]
+    public void WindNodesAndATornCut_MoveItWithoutChangingTheAmount()
+    {
+        var sim = Sim.Uniform(1f, Sim.TransportWithWind);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
+        double before = sim.Mass();
+        for (int k = 0; k < 2400; k++)
+        {
+            if (k % 200 < 40) sim.Cut(new Vector2(30f, 60f), new Vector2(45f, 70f), 3.5f, 9f, 0.8f, k / 200);
+            sim.Step();
+        }
+        double error = Math.Abs(sim.Mass() - before) / before;
+        Assert.True(error <= 1e-6, $"relative mass error {error:E2}");
+        Assert.True(sim.MinDensity() >= 0f, $"negative density {sim.MinDensity()}");
+    }
+
+    [Fact]
     public void WithGrowthReleasesAndFading_MassIsTheInitialPlusTheNetChange()
     {
         var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
@@ -393,6 +409,47 @@ public class BehaviourTests
         var open = Blob(MostOpen(flat));
         Assert.True(forest.Peak > 2f * open.Peak, $"peak: forest {forest.Peak:0.00} m, open {open.Peak:0.00} m");
         Assert.True(forest.Area < open.Area, $"area above 5 cm: forest {forest.Area}, open {open.Area} cells");
+    }
+
+    /// <summary>A breathing wind node clears its middle and fills it again, in cycles (Valentin, 2026-12-21).</summary>
+    [Fact]
+    public void ABreathingWindNode_ClearsAndFillsItsMiddleInCycles()
+    {
+        MiasmaGrid flat = TestWorld.Grid.WithFlatGround(Layout.BaseHeight);
+        Vector2 at = MostOpen(flat);
+        var settings = Sim.TransportOnly with { ForestYield = 0f };
+        var sim = Sim.Uniform(0.8f, settings, flat);
+        const float period = 40f;
+        sim.WindNodes = [new WindNode("test breath", at, 14f, WindKind.Breath, 2f, period)];
+        sim.Step(Sim.Steps(period / 2f, settings)); // end of the outward half
+        float cleared = Sim.MeanWithin(sim, at, 3f);
+        sim.Step(Sim.Steps(period / 2f, settings)); // end of the inward half
+        float filled = Sim.MeanWithin(sim, at, 3f);
+        Assert.True(cleared < 0.8f * 0.8f, $"middle holds {cleared:0.00} m after breathing out (from 0.8)");
+        Assert.True(filled > 1.3f * cleared, $"middle holds {filled:0.00} m after breathing in, {cleared:0.00} m before");
+    }
+
+    /// <summary>A torn Cut (turbulence) opens a ragged corridor, not a clean strip: its edge wavers along the line.</summary>
+    [Fact]
+    public void ATornCut_OpensARaggedCorridor()
+    {
+        MiasmaGrid flat = TestWorld.Grid.WithFlatGround(Layout.BaseHeight);
+        Vector2 at = MostOpen(flat);
+        float Roughness(float turbulence)
+        {
+            var sim = Sim.Uniform(1f, Sim.TransportOnly with { ForestYield = 0f }, flat);
+            for (int k = 0; k < Sim.Steps(1f); k++)
+            {
+                sim.Cut(at - new Vector2(8f, 0f), at + new Vector2(8f, 0f), 3.5f, 9f, turbulence, 7);
+                sim.Step();
+            }
+            // Thickness along a line 2.5 m beside the cut: a clean strip gives the same value all along.
+            var values = Enumerable.Range(-6, 13).Select(dx => sim.DensityAt(at + new Vector2(dx, 2.5f))).ToArray();
+            float mean = values.Average();
+            return values.Select(v => MathF.Abs(v - mean)).Average();
+        }
+        float clean = Roughness(0f), torn = Roughness(0.8f);
+        Assert.True(torn > 2f * clean + 0.01f, $"edge variation: torn {torn:0.000} m, clean {clean:0.000} m");
     }
 
     [Fact]

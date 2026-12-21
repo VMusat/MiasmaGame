@@ -25,7 +25,8 @@ public sealed class MiasmaSimulation
     private readonly float[] _surface;
     // Ambient wind: per mode, sines and cosines along X and Z for this step (see UpdateAmbient).
     private readonly float[][] _ambientSinX, _ambientCosX, _ambientSinZ, _ambientCosZ;
-    private float _ambientStrength;
+    private readonly float[] _ambientX, _ambientZ;
+    private IReadOnlyList<WindNode> _windNodes = [];
     private MiasmaSettings _settings;
     private float _windFadeFactor;
     private float _thinFadeFactor;
@@ -46,6 +47,8 @@ public sealed class MiasmaSimulation
         _ambientCosX = NewModes(grid.Size);
         _ambientSinZ = NewModes(grid.Size);
         _ambientCosZ = NewModes(grid.Size);
+        _ambientX = new float[count];
+        _ambientZ = new float[count];
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         UpdateFactors();
     }
@@ -58,6 +61,18 @@ public sealed class MiasmaSimulation
     }
 
     public MiasmaGrid Grid { get; }
+
+    /// <summary>The places where its own wind blows harder (level design). Empty by default.</summary>
+    public IReadOnlyList<WindNode> WindNodes
+    {
+        get => _windNodes;
+        set => _windNodes = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>The miasma's own wind this step (global swirls plus the wind nodes), per cell (m/s).</summary>
+    public float[] AmbientX => _ambientX;
+
+    public float[] AmbientZ => _ambientZ;
 
     /// <summary>The values in use. They can change between steps (tuning while playing).</summary>
     public MiasmaSettings Settings
@@ -152,6 +167,7 @@ public sealed class MiasmaSimulation
         target.Settings = _settings;
         target.StepCount = StepCount;
         target.Time = Time;
+        target.WindNodes = _windNodes;
         target.Grown = Grown;
         target.Released = Released;
         target.Dissipated = Dissipated;
@@ -246,28 +262,61 @@ public sealed class MiasmaSimulation
     private void UpdateAmbient()
     {
         MiasmaSettings s = _settings;
+        float[] ax = _ambientX, az = _ambientZ;
+        int n = Grid.Size;
+        float t = (float)Time;
         if (s.AmbientWind <= 0f)
         {
-            _ambientStrength = 0f;
-            return;
+            Array.Clear(ax);
+            Array.Clear(az);
         }
-        float t = (float)Time;
-        float gust = MathF.Max(0f, MathF.Sin(MathF.Tau * t / s.AmbientGustPeriod));
-        _ambientStrength = s.AmbientWind * (s.AmbientCalm + (1f - s.AmbientCalm) * gust * gust);
-        int n = Grid.Size;
-        for (int m = 0; m < AmbientModes; m++)
+        else
         {
-            float k = MathF.Tau / AmbientWavelength[m], phaseX = AmbientDriftX[m] * t, phaseZ = AmbientDriftZ[m] * t + 1.7f * m;
-            float[] sinX = _ambientSinX[m], cosX = _ambientCosX[m], sinZ = _ambientSinZ[m], cosZ = _ambientCosZ[m];
-            float share = AmbientShare[m];
-            for (int i = 0; i < n; i++)
+            float gust = MathF.Max(0f, MathF.Sin(MathF.Tau * t / s.AmbientGustPeriod));
+            float strength = s.AmbientWind * (s.AmbientCalm + (1f - s.AmbientCalm) * gust * gust);
+            for (int m = 0; m < AmbientModes; m++)
             {
-                (float sx, float cx) = MathF.SinCos(k * (i + 0.5f) + phaseX);
-                (float sz, float cz) = MathF.SinCos(k * (i + 0.5f) + phaseZ);
-                sinX[i] = sx * share;
-                cosX[i] = cx * share;
-                sinZ[i] = sz;
-                cosZ[i] = cz;
+                float k = MathF.Tau / AmbientWavelength[m], phaseX = AmbientDriftX[m] * t, phaseZ = AmbientDriftZ[m] * t + 1.7f * m;
+                float[] sinX = _ambientSinX[m], cosX = _ambientCosX[m], sinZ = _ambientSinZ[m], cosZ = _ambientCosZ[m];
+                float share = AmbientShare[m];
+                for (int i = 0; i < n; i++)
+                {
+                    (float sx, float cx) = MathF.SinCos(k * (i + 0.5f) + phaseX);
+                    (float sz, float cz) = MathF.SinCos(k * (i + 0.5f) + phaseZ);
+                    sinX[i] = sx * share;
+                    cosX[i] = cx * share;
+                    sinZ[i] = sz;
+                    cosZ[i] = cz;
+                }
+            }
+            float[] sinX0 = _ambientSinX[0], cosX0 = _ambientCosX[0], sinX1 = _ambientSinX[1], cosX1 = _ambientCosX[1];
+            for (int z = 0; z < n; z++)
+            {
+                float sinZ0 = _ambientSinZ[0][z], cosZ0 = _ambientCosZ[0][z], sinZ1 = _ambientSinZ[1][z], cosZ1 = _ambientCosZ[1][z];
+                for (int x = 0; x < n; x++)
+                {
+                    int i = z * n + x;
+                    ax[i] = strength * (sinX0[x] * cosZ0 + sinX1[x] * cosZ1);
+                    az[i] = -strength * (cosX0[x] * sinZ0 + cosX1[x] * sinZ1);
+                }
+            }
+        }
+
+        // Wind nodes add their own wind where they reach.
+        for (int k = 0; k < _windNodes.Count; k++)
+        {
+            WindNode node = _windNodes[k];
+            int x0 = Math.Max(0, (int)MathF.Floor(node.Center.X - node.Radius)), x1 = Math.Min(n - 1, (int)MathF.Ceiling(node.Center.X + node.Radius));
+            int z0 = Math.Max(0, (int)MathF.Floor(node.Center.Y - node.Radius)), z1 = Math.Min(n - 1, (int)MathF.Ceiling(node.Center.Y + node.Radius));
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    Vector2 w = node.WindAt(new Vector2(x + 0.5f, z + 0.5f), t);
+                    int i = z * n + x;
+                    ax[i] += w.X;
+                    az[i] += w.Y;
+                }
             }
         }
     }
@@ -290,17 +339,15 @@ public sealed class MiasmaSimulation
         for (int i = 0; i < level.Length; i++) level[i] = Surface(ground[i], h[i], d[i], forest[i], c, beta, alpha, thick);
         float[] mobilityEast = Grid.MobilityEast, mobilitySouth = Grid.MobilitySouth, wx = WindX, wz = WindZ;
         float[] qe = FluxEast, qs = FluxSouth;
-        float ambient = _ambientStrength;
-        float[] sinX0 = _ambientSinX[0], cosX0 = _ambientCosX[0], sinX1 = _ambientSinX[1], cosX1 = _ambientCosX[1];
+        float[] ambientXs = _ambientX, ambientZs = _ambientZ;
         for (int z = 0; z < n; z++)
         {
-            float sinZ0 = _ambientSinZ[0][z], cosZ0 = _ambientCosZ[0][z], sinZ1 = _ambientSinZ[1][z], cosZ1 = _ambientCosZ[1][z];
             for (int x = 0; x < n; x++)
             {
                 int i = z * n + x;
                 float surface = level[i];
-                float ambientX = ambient * (sinX0[x] * cosZ0 + sinX1[x] * cosZ1);
-                float ambientZ = -ambient * (cosX0[x] * sinZ0 + cosX1[x] * sinZ1);
+                float ambientX = ambientXs[i];
+                float ambientZ = ambientZs[i];
 
                 float k = mobilityEast[i];
                 if (k > 0f)
@@ -507,15 +554,24 @@ public sealed class MiasmaSimulation
         });
     }
 
-    /// <summary>Cut: pushes away to both sides of the segment a–b, opening a corridor.</summary>
-    public void Cut(Vector2 a, Vector2 b, float halfWidth, float speed)
+    /// <summary>
+    /// Cut: pushes away to both sides of the segment a–b, opening a corridor. With <paramref name="turbulence"/> (0..1)
+    /// the corridor is not a clean strip: its width wavers along the line and the push turns and gusts from cell to
+    /// cell and from step to step, so a gas is torn rather than sliced (Valentin, 2026-12-21). The noise depends on
+    /// the cell, the step and <paramref name="seed"/> only: deterministic.
+    /// </summary>
+    public void Cut(Vector2 a, Vector2 b, float halfWidth, float speed, float turbulence = 0f, int seed = 0)
     {
         Vector2 ab = b - a;
         float length2 = ab.LengthSquared();
         if (length2 < 1e-6f) return;
-        var normal = Vector2.Normalize(new Vector2(-ab.Y, ab.X));
-        int x0 = (int)MathF.Floor(MathF.Min(a.X, b.X) - halfWidth), x1 = (int)MathF.Ceiling(MathF.Max(a.X, b.X) + halfWidth);
-        int z0 = (int)MathF.Floor(MathF.Min(a.Y, b.Y) - halfWidth), z1 = (int)MathF.Ceiling(MathF.Max(a.Y, b.Y) + halfWidth);
+        float length = MathF.Sqrt(length2);
+        var tangent = ab / length;
+        var normal = new Vector2(-tangent.Y, tangent.X);
+        float reach = halfWidth * (1f + 0.5f * turbulence);
+        float time = StepCount / 6f;
+        int x0 = (int)MathF.Floor(MathF.Min(a.X, b.X) - reach), x1 = (int)MathF.Ceiling(MathF.Max(a.X, b.X) + reach);
+        int z0 = (int)MathF.Floor(MathF.Min(a.Y, b.Y) - reach), z1 = (int)MathF.Ceiling(MathF.Max(a.Y, b.Y) + reach);
         for (int z = Math.Max(0, z0); z <= Math.Min(Grid.Size - 1, z1); z++)
         {
             for (int x = Math.Max(0, x0); x <= Math.Min(Grid.Size - 1, x1); x++)
@@ -524,9 +580,22 @@ public sealed class MiasmaSimulation
                 float t = Math.Clamp(Vector2.Dot(centre - a, ab) / length2, 0f, 1f);
                 Vector2 offset = centre - (a + ab * t);
                 float distance = offset.Length();
-                if (distance >= halfWidth) continue;
+                float width = halfWidth;
+                if (turbulence > 0f) width *= 1f + 0.45f * turbulence * Noise.Value(t * length / 3.5f, time * 0.4f, seed);
+                if (distance >= width) continue;
                 float side = Vector2.Dot(offset, normal) >= 0f ? 1f : -1f;
-                Blow(Grid.Index(x, z), normal * side * speed * (1f - 0.5f * distance / halfWidth));
+                Vector2 push = normal * side;
+                float strength = speed * (1f - 0.5f * distance / width);
+                if (turbulence > 0f)
+                {
+                    // The push swings up to ~50° and along the line, and gusts between half and one and a half times.
+                    float swing = 0.9f * turbulence * Noise.Value(x / 2.5f, z / 2.5f, time, seed + 1);
+                    (float sin, float cos) = MathF.SinCos(swing);
+                    push = new Vector2(push.X * cos - push.Y * sin, push.X * sin + push.Y * cos)
+                        + tangent * (0.5f * turbulence * Noise.Value(x / 3f, z / 3f, time, seed + 2));
+                    strength *= 1f + 0.5f * turbulence * Noise.Value(x / 2f, z / 2f, time * 1.7f, seed + 3);
+                }
+                Blow(Grid.Index(x, z), Vector2.Normalize(push) * strength);
             }
         }
     }
