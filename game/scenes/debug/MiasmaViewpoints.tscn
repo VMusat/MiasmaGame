@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/Viewpoints.cs" id="2_views"]
+
+[node name="MiasmaViewpoints" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="Miasma" parent="Forest"]
+StartTimeScale = 2
+
+[node name="MiasmaMap" parent="Forest"]
+StartMode = 1
+
+[node name="Viewpoints" type="Camera3D" parent="."]
+script = ExtResource("2_views")
+Positions = [Vector3(70, 70, 140), Vector3(88, 34, 108), Vector3(76, 34, 80), Vector3(102, 34, 132)]
+Targets = [Vector3(84, 0, 76), Vector3(88, 0, 80), Vector3(76.5, 0, 52.5), Vector3(102.5, 0, 104.5)]
+SecondsPerView = 2.5
+far = 400.0

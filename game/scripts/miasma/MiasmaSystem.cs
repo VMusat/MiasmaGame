@@ -30,6 +30,8 @@ public partial class MiasmaSystem : Node
     [Export] public float ReleaseThickness = 1.2f;
     /// <summary>Most steps taken in one physics tick (so a slow frame does not snowball).</summary>
     [Export] public int MaxStepsPerTick = 24;
+    /// <summary>Time multiplier at start: 0 = ×1, 1 = ×4, 2 = ×16 (the capture scene runs fast).</summary>
+    [Export] public int StartTimeScale;
 
     private IReadOnlyList<MiasmaZone> _zones = [];
     private double _accumulator;
@@ -65,6 +67,7 @@ public partial class MiasmaSystem : Node
     public override void _Ready()
     {
         Tuning ??= new MiasmaTuning();
+        _timeScaleIndex = Math.Clamp(StartTimeScale, 0, TimeScales.Length - 1);
         Performance.AddCustomMonitor(MonitorStep, Callable.From(() => StepMilliseconds));
     }
 

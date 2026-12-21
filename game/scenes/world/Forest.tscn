@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/debug/DebugHud.cs" id="5_hud"]
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaSystem.cs" id="6_miasma"]
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaTuning.cs" id="7_tuning"]
+[ext_resource type="Script" path="res://scripts/miasma/MiasmaMapView.cs" id="8_map"]
+[ext_resource type="Script" path="res://scripts/miasma/MiasmaLayerView.cs" id="9_layer"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -41,6 +43,10 @@ script = ExtResource("6_miasma")
 Tuning = SubResource("Resource_tuning")
 ReleaseAt = NodePath("../Player")
 
+[node name="MiasmaLayer" type="Node3D" parent="." node_paths=PackedStringArray("Miasma")]
+script = ExtResource("9_layer")
+Miasma = NodePath("../Miasma")
+
 [node name="Player" parent="." instance=ExtResource("3_player")]
 
 [node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("Target", "TargetBody")]
@@ -53,3 +59,8 @@ script = ExtResource("5_hud")
 Character = NodePath("../Player")
 CameraRig = NodePath("../CameraRig")
 Miasma = NodePath("../Miasma")
+
+[node name="MiasmaMap" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Player")]
+script = ExtResource("8_map")
+Miasma = NodePath("../Miasma")
+Player = NodePath("../Player")

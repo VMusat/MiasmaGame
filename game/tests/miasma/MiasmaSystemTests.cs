@@ -115,4 +115,36 @@ public class MiasmaSystemTests
         hud.Refresh(16.6);
         Check.True(hud.Text.Contains("Miasma"), $"HUD text has no miasma line: {hud.Text}");
     }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task F3_CyclesTheMapThroughItsModes()
+    {
+        var (runner, _) = await Load();
+        using var r = runner;
+        var map = runner.Scene().GetNode<MiasmaMapView>("MiasmaMap");
+        Check.True(!map.Visible, "the map is visible at start");
+        foreach (var expected in new[] { MiasmaMapView.Mode.Thickness, MiasmaMapView.Mode.Flow, MiasmaMapView.Mode.Determination, MiasmaMapView.Mode.Off })
+        {
+            runner.SimulateKeyPressed(Key.F3);
+            await runner.SimulateFrames(4);
+            Check.Equal(expected, map.Current);
+            Check.Equal(expected != MiasmaMapView.Mode.Off, map.Visible);
+        }
+        Check.True(map.Texture is not null, "the map has no texture");
+        Check.Equal(128, map.Texture!.GetWidth());
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task F8_TogglesThe3DLayer()
+    {
+        var (runner, _) = await Load();
+        using var r = runner;
+        var layer = runner.Scene().GetNode<MiasmaLayerView>("MiasmaLayer");
+        await runner.SimulateFrames(4);
+        Check.True(layer.Visible, "the 3D layer is hidden at start");
+        Check.True(layer.Mesh is not null, "the 3D layer has no mesh after a step");
+        runner.SimulateKeyPressed(Key.F8);
+        await runner.SimulateFrames(2);
+        Check.True(!layer.Visible, "F8 did not hide the 3D layer");
+    }
 }
