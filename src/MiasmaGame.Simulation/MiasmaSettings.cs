@@ -76,6 +76,17 @@ public sealed record MiasmaSettings
     /// <summary>Thickness (m) at which growth stops.</summary>
     public float GrowthCap { get; init; } = 1.5f;
 
+    // ---------------------------------------------------------------- Ambient wind (it is never still)
+
+    /// <summary>Strength (m/s) of the passive wind that slowly swirls the miasma, at the peak of a gust. 0 = still.</summary>
+    public float AmbientWind { get; init; } = 0.3f;
+
+    /// <summary>Seconds between gusts.</summary>
+    public float AmbientGustPeriod { get; init; } = 40f;
+
+    /// <summary>Share of the wind that blows between gusts (0..1).</summary>
+    public float AmbientCalm { get; init; } = 0.3f;
+
     // ---------------------------------------------------------------- Player forces
 
     /// <summary>Time constant (s) with which forces written into the wind field fade.</summary>

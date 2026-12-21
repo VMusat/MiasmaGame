@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using MiasmaGame.Simulation;
@@ -22,12 +24,16 @@ public partial class MiasmaSystem : Node
     private static readonly StringName MonitorStep = "miasma/step_ms";
     private static readonly float[] TimeScales = [1f, 4f, 16f];
 
+    /// <summary>Seconds of game between simulation steps (20 Hz). How much miasma time a step advances is the
+    /// settings' Dt (see <see cref="MiasmaTuning.TimeRate"/>).</summary>
+    public const float StepInterval = 0.05f;
+
     /// <summary>The tunable values (edit in the inspector, also while running).</summary>
     [Export] public MiasmaTuning? Tuning;
     /// <summary>Where the release key drops miasma (the player).</summary>
     [Export] public Node3D? ReleaseAt;
     [Export] public float ReleaseRadius = 5f;
-    [Export] public float ReleaseThickness = 1.2f;
+    [Export] public float ReleaseThickness = 2f;
     /// <summary>Most steps taken in one physics tick (so a slow frame does not snowball).</summary>
     [Export] public int MaxStepsPerTick = 24;
     /// <summary>Time multiplier at start: 0 = ×1, 1 = ×4, 2 = ×16 (the capture scene runs fast).</summary>
@@ -81,11 +87,12 @@ public partial class MiasmaSystem : Node
         if (Simulation is null) return;
         ApplyTuningChanges(delta);
         _accumulator += delta * TimeScale;
-        double dt = Simulation.Settings.Dt;
+        double dt = StepInterval;
         int steps = 0;
         _watch.Restart();
         while (_accumulator >= dt && steps < MaxStepsPerTick)
         {
+            ApplyForces();
             Simulation.Step();
             _accumulator -= dt;
             steps++;
@@ -113,9 +120,38 @@ public partial class MiasmaSystem : Node
         return Simulation.Release(new System.Numerics.Vector2(p.X, p.Z), ReleaseRadius, ReleaseThickness);
     }
 
+    /// <summary>
+    /// Starts a Cut along a world segment: the wind that opens the corridor is applied on every step for
+    /// <paramref name="seconds"/> of game time, then the miasma closes in again by itself.
+    /// </summary>
+    public void StartCut(Vector3 from, Vector3 to, float halfWidth, float speed, float seconds)
+    {
+        _cuts.Add(new ActiveCut(new System.Numerics.Vector2(from.X, from.Z), new System.Numerics.Vector2(to.X, to.Z),
+            halfWidth, speed, Mathf.CeilToInt(seconds / StepInterval)));
+    }
+
+    /// <summary>Cuts still being applied.</summary>
+    public int ActiveCuts => _cuts.Count;
+
+    private void ApplyForces()
+    {
+        for (int k = _cuts.Count - 1; k >= 0; k--)
+        {
+            ActiveCut cut = _cuts[k];
+            Simulation!.Cut(cut.From, cut.To, cut.HalfWidth, cut.Speed);
+            if (cut.StepsLeft <= 1) _cuts.RemoveAt(k);
+            else _cuts[k] = cut with { StepsLeft = cut.StepsLeft - 1 };
+        }
+    }
+
+    private readonly record struct ActiveCut(System.Numerics.Vector2 From, System.Numerics.Vector2 To, float HalfWidth, float Speed, int StepsLeft);
+
+    private readonly List<ActiveCut> _cuts = [];
+
     public void ResetToZones()
     {
         Simulation?.Reset(_zones);
+        _cuts.Clear();
         _accumulator = 0;
     }
 

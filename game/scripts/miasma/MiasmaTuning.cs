@@ -12,6 +12,19 @@ public partial class MiasmaTuning : Resource
 {
     private static readonly MiasmaSettings D = MiasmaSettings.Default;
 
+    [ExportGroup("Pace")]
+    /// <summary>
+    /// How fast the miasma's time runs compared with the game's (1 = as simulated; 0.35 = about three times slower).
+    /// Valentin (2026-12-21): its movements must leave time to react.
+    /// </summary>
+    [Export] public float TimeRate = 0.35f;
+    /// <summary>Strength (m/s) of the passive wind that keeps it slowly swirling, at the peak of a gust.</summary>
+    [Export] public float AmbientWind = D.AmbientWind;
+    /// <summary>Seconds (of miasma time) between gusts.</summary>
+    [Export] public float AmbientGustPeriod = D.AmbientGustPeriod;
+    /// <summary>Share of the wind that blows between gusts (0..1).</summary>
+    [Export] public float AmbientCalm = D.AmbientCalm;
+
     [ExportGroup("Flow")]
     /// <summary>How heavy it is: how fast it runs downhill.</summary>
     [Export] public float Gravity = D.Gravity;
@@ -48,6 +61,11 @@ public partial class MiasmaTuning : Resource
     /// <summary>The simulation's settings with these values (grid-building values keep their defaults).</summary>
     public MiasmaSettings ToSettings() => D with
     {
+        // The simulation still steps 20 times per second of game; each step advances less miasma time.
+        Dt = MiasmaSystem.StepInterval * Mathf.Clamp(TimeRate, 0.05f, 2f),
+        AmbientWind = AmbientWind,
+        AmbientGustPeriod = AmbientGustPeriod,
+        AmbientCalm = AmbientCalm,
         Gravity = Gravity,
         Drag = Drag,
         Pressure = Pressure,

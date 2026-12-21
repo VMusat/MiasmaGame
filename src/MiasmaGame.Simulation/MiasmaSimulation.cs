@@ -23,6 +23,9 @@ public sealed class MiasmaSimulation
 {
     private readonly float[] _scale;
     private readonly float[] _surface;
+    // Ambient wind: per mode, sines and cosines along X and Z for this step (see UpdateAmbient).
+    private readonly float[][] _ambientSinX, _ambientCosX, _ambientSinZ, _ambientCosZ;
+    private float _ambientStrength;
     private MiasmaSettings _settings;
     private float _windFadeFactor;
     private float _thinFadeFactor;
@@ -39,8 +42,19 @@ public sealed class MiasmaSimulation
         WindZ = new float[count];
         _scale = new float[count];
         _surface = new float[count];
+        _ambientSinX = NewModes(grid.Size);
+        _ambientCosX = NewModes(grid.Size);
+        _ambientSinZ = NewModes(grid.Size);
+        _ambientCosZ = NewModes(grid.Size);
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         UpdateFactors();
+    }
+
+    private static float[][] NewModes(int size)
+    {
+        var modes = new float[AmbientModes][];
+        for (int m = 0; m < AmbientModes; m++) modes[m] = new float[size];
+        return modes;
     }
 
     public MiasmaGrid Grid { get; }
@@ -79,6 +93,9 @@ public sealed class MiasmaSimulation
     /// <summary>Steps taken.</summary>
     public long StepCount { get; private set; }
 
+    /// <summary>Simulated time (s) since the last reset. Drives the ambient wind, so it is part of the state.</summary>
+    public double Time { get; private set; }
+
     /// <summary>Miasma created by growth so far (m³).</summary>
     public double Grown { get; private set; }
 
@@ -116,6 +133,7 @@ public sealed class MiasmaSimulation
         Array.Clear(WindX);
         Array.Clear(WindZ);
         StepCount = 0;
+        Time = 0;
         Grown = 0;
         Released = 0;
         Dissipated = 0;
@@ -133,6 +151,7 @@ public sealed class MiasmaSimulation
         Array.Copy(WindZ, target.WindZ, WindZ.Length);
         target.Settings = _settings;
         target.StepCount = StepCount;
+        target.Time = Time;
         target.Grown = Grown;
         target.Released = Released;
         target.Dissipated = Dissipated;
@@ -183,7 +202,9 @@ public sealed class MiasmaSimulation
         h = HashArray(h, FluxEast);
         h = HashArray(h, FluxSouth);
         h = HashArray(h, WindX);
-        return HashArray(h, WindZ);
+        h = HashArray(h, WindZ);
+        h ^= (ulong)BitConverter.DoubleToInt64Bits(Time);
+        return h * 1099511628211UL;
     }
 
     private static ulong HashArray(ulong h, float[] values)
@@ -201,6 +222,7 @@ public sealed class MiasmaSimulation
     /// <summary>Advances one fixed step: transport, growth, then the wind fades.</summary>
     public void Step()
     {
+        UpdateAmbient();
         ComputeFluxes();
         LimitOutflow();
         ScaleFluxes();
@@ -209,6 +231,45 @@ public sealed class MiasmaSimulation
         if (_settings.ThinThreshold > 0f) DissipateThin();
         FadeWind();
         StepCount++;
+        Time += _settings.Dt;
+    }
+
+    // Ambient wind (Valentin, 2026-12-21): the miasma is never still. Two slowly drifting patterns of swirls (a
+    // divergence-free wind from the stream function sin(kx + a(t)) × sin(kz + b(t))), stronger in gusts. A pure
+    // function of the simulated time: deterministic, and Read sees it coming.
+    private const int AmbientModes = 2;
+    private static readonly float[] AmbientWavelength = [48f, 27f];
+    private static readonly float[] AmbientShare = [0.65f, 0.35f];
+    private static readonly float[] AmbientDriftX = [0.031f, -0.047f];
+    private static readonly float[] AmbientDriftZ = [-0.023f, 0.039f];
+
+    private void UpdateAmbient()
+    {
+        MiasmaSettings s = _settings;
+        if (s.AmbientWind <= 0f)
+        {
+            _ambientStrength = 0f;
+            return;
+        }
+        float t = (float)Time;
+        float gust = MathF.Max(0f, MathF.Sin(MathF.Tau * t / s.AmbientGustPeriod));
+        _ambientStrength = s.AmbientWind * (s.AmbientCalm + (1f - s.AmbientCalm) * gust * gust);
+        int n = Grid.Size;
+        for (int m = 0; m < AmbientModes; m++)
+        {
+            float k = MathF.Tau / AmbientWavelength[m], phaseX = AmbientDriftX[m] * t, phaseZ = AmbientDriftZ[m] * t + 1.7f * m;
+            float[] sinX = _ambientSinX[m], cosX = _ambientCosX[m], sinZ = _ambientSinZ[m], cosZ = _ambientCosZ[m];
+            float share = AmbientShare[m];
+            for (int i = 0; i < n; i++)
+            {
+                (float sx, float cx) = MathF.SinCos(k * (i + 0.5f) + phaseX);
+                (float sz, float cz) = MathF.SinCos(k * (i + 0.5f) + phaseZ);
+                sinX[i] = sx * share;
+                cosX[i] = cx * share;
+                sinZ[i] = sz;
+                cosZ[i] = cz;
+            }
+        }
     }
 
     /// <summary>Advances several steps.</summary>
@@ -229,12 +290,17 @@ public sealed class MiasmaSimulation
         for (int i = 0; i < level.Length; i++) level[i] = Surface(ground[i], h[i], d[i], forest[i], c, beta, alpha, thick);
         float[] mobilityEast = Grid.MobilityEast, mobilitySouth = Grid.MobilitySouth, wx = WindX, wz = WindZ;
         float[] qe = FluxEast, qs = FluxSouth;
+        float ambient = _ambientStrength;
+        float[] sinX0 = _ambientSinX[0], cosX0 = _ambientCosX[0], sinX1 = _ambientSinX[1], cosX1 = _ambientCosX[1];
         for (int z = 0; z < n; z++)
         {
+            float sinZ0 = _ambientSinZ[0][z], cosZ0 = _ambientCosZ[0][z], sinZ1 = _ambientSinZ[1][z], cosZ1 = _ambientCosZ[1][z];
             for (int x = 0; x < n; x++)
             {
                 int i = z * n + x;
                 float surface = level[i];
+                float ambientX = ambient * (sinX0[x] * cosZ0 + sinX1[x] * cosZ1);
+                float ambientZ = -ambient * (cosX0[x] * sinZ0 + cosX1[x] * sinZ1);
 
                 float k = mobilityEast[i];
                 if (k > 0f)
@@ -242,7 +308,7 @@ public sealed class MiasmaSimulation
                     int j = i + 1;
                     float edge = 0.5f * (h[i] + h[j]);
                     float other = level[j];
-                    float wind = 0.5f * (wx[i] + wx[j]);
+                    float wind = 0.5f * (wx[i] + wx[j]) + ambientX;
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestEast[i], edge);
                     qe[i] = edge > 0f ? (qe[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
                 }
@@ -254,7 +320,7 @@ public sealed class MiasmaSimulation
                     int j = i + n;
                     float edge = 0.5f * (h[i] + h[j]);
                     float other = level[j];
-                    float wind = 0.5f * (wz[i] + wz[j]);
+                    float wind = 0.5f * (wz[i] + wz[j]) + ambientZ;
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestSouth[i], edge);
                     qs[i] = edge > 0f ? (qs[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
                 }

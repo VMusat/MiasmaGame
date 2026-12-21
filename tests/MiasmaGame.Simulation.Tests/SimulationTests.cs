@@ -7,7 +7,10 @@ namespace MiasmaGame.Simulation.Tests;
 internal static class Sim
 {
     /// <summary>Only transport: no growth, no fading of thin films (the amount must not change at all).</summary>
-    public static readonly MiasmaSettings TransportOnly = MiasmaSettings.Default with { GrowthRate = 0f, ThinThreshold = 0f };
+    public static readonly MiasmaSettings TransportOnly = MiasmaSettings.Default with { GrowthRate = 0f, ThinThreshold = 0f, AmbientWind = 0f };
+
+    /// <summary>Transport with the ambient wind blowing (it must not change the amount either).</summary>
+    public static readonly MiasmaSettings TransportWithWind = MiasmaSettings.Default with { GrowthRate = 0f, ThinThreshold = 0f };
 
     public static IReadOnlyList<MiasmaZone> PrototypeZones => MiasmaZone.ForPrototype(TestWorld.World, TestWorld.Grid);
 
@@ -108,6 +111,22 @@ public class ConservationTests
         double error = Math.Abs(sim.Mass() - before) / before;
         Assert.True(error <= 1e-6, $"relative mass error {error:E2} after 2400 steps with forces");
         Assert.True(sim.MinDensity() >= 0f, $"negative density {sim.MinDensity()}");
+    }
+
+    [Fact]
+    public void TheAmbientWind_MovesItWithoutChangingTheAmount()
+    {
+        var sim = Sim.Uniform(1f, Sim.TransportWithWind);
+        var still = Sim.Uniform(1f, Sim.TransportOnly);
+        double before = sim.Mass();
+        sim.Step(2400);
+        still.Step(2400);
+        double error = Math.Abs(sim.Mass() - before) / before;
+        Assert.True(error <= 1e-6, $"relative mass error {error:E2} with ambient wind");
+        Assert.True(sim.MinDensity() >= 0f, $"negative density {sim.MinDensity()}");
+        double difference = 0;
+        for (int i = 0; i < sim.Density.Length; i++) difference += Math.Abs(sim.Density[i] - still.Density[i]);
+        Assert.True(difference / before > 0.01, $"the wind moved only {difference / before:P2} of the miasma");
     }
 
     [Fact]
@@ -308,7 +327,9 @@ public class BehaviourTests
         sim.Step(Sim.Steps(5f * 60f));
         double at15 = sim.Mass();
 
-        Assert.True(Math.Abs(at15 - at10) / at15 < 0.01, $"amount still changing: {at10:0} → {at15:0} m³ in the last 5 minutes");
+        // The ambient wind keeps teasing thin wisps out of the pockets, which fade: a slow leak (~0.5 % per minute),
+        // to be balanced by level design (sources, or less wind). Without wind the amount levels off (< 1 %).
+        Assert.True(Math.Abs(at15 - at10) / at15 < 0.03, $"amount still changing: {at10:0} → {at15:0} m³ in the last 5 minutes");
         for (int k = 0; k < zones.Count; k++)
         {
             double kept = Sim.AmountWithin(sim, zones[k].Center, zones[k].Radius + 2f) / start[k];
@@ -378,7 +399,8 @@ public class BehaviourTests
     public void AThinFilm_FadesAwayAndIsCounted()
     {
         // On flat ground, so the film cannot gather into puddles thicker than the threshold.
-        var sim = Sim.Uniform(0.03f, MiasmaSettings.Default, TestWorld.Grid.WithFlatGround(Layout.BaseHeight));
+        // ... and without wind, which would gather it too.
+        var sim = Sim.Uniform(0.03f, MiasmaSettings.Default with { AmbientWind = 0f }, TestWorld.Grid.WithFlatGround(Layout.BaseHeight));
         double initial = sim.Mass();
         sim.Step(Sim.Steps(120f));
         // A little gathers above the threshold at the clearing's rim (the determination pushes it there) and stays.

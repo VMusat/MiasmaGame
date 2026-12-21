@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using GdUnit4;
+using Godot;
+using MiasmaGame.Abilities;
+using MiasmaGame.Miasma;
+using MiasmaGame.Tests.Mobility;
+
+namespace MiasmaGame.Tests.AbilityTests;
+
+/// <summary>Concentration (hold F), strokes and Cut in the forest scene.</summary>
+[TestSuite]
+public class ConcentrationTests
+{
+    private const string Forest = "res://scenes/world/Forest.tscn";
+
+    private static List<Vector2> Line(Vector2 from, Vector2 to, int points = 20, float wobble = 0f)
+    {
+        var list = new List<Vector2>();
+        Vector2 normal = (to - from).Orthogonal().Normalized();
+        for (int i = 0; i <= points; i++)
+        {
+            float t = i / (float)points;
+            list.Add(from.Lerp(to, t) + normal * (wobble * Mathf.Sin(t * Mathf.Pi)));
+        }
+        return list;
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task Strokes_AStraightLineIsACut_OtherShapesAreNothing()
+    {
+        await Task.CompletedTask;
+        Check.Equal(StrokeKind.Line, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 340f))));
+        Check.Equal(StrokeKind.Line, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 300f), wobble: 20f)));
+        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(130f, 300f))));
+        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 300f), wobble: 150f)));
+
+        var circle = new List<Vector2>();
+        for (int i = 0; i <= 30; i++) circle.Add(new Vector2(300f, 300f) + Vector2.Right.Rotated(i * Mathf.Tau / 34f) * 100f);
+        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(circle));
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task HoldingF_SlowsTime_AndReleasingRestoresIt()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(2);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        try
+        {
+            runner.SimulateKeyPress(Key.F);
+            await runner.SimulateFrames(2);
+            Check.True(concentration.Active, "F did not start concentrating");
+            CheckExtra.Near(concentration.SlowTimeScale, (float)Engine.TimeScale, 1e-4f, "game speed while concentrating");
+
+            runner.SimulateKeyRelease(Key.F);
+            await runner.SimulateFrames(2);
+            Check.True(!concentration.Active, "releasing F did not stop concentrating");
+            CheckExtra.Near(1f, (float)Engine.TimeScale, 1e-4f, "game speed after concentrating");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task AStraightStroke_CutsTheMiasmaOnTheGroundUnderIt()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(5);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var miasma = runner.Scene().GetNode<MiasmaSystem>("Miasma");
+        try
+        {
+            concentration.Begin();
+            Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
+            // A horizontal stroke across the lower half of the screen: on the ground in front of the camera.
+            var from = new Vector2(size.X * 0.3f, size.Y * 0.75f);
+            var to = new Vector2(size.X * 0.7f, size.Y * 0.75f);
+            Check.Equal(StrokeKind.Line, concentration.ApplyStroke(Line(from, to)));
+            Check.Equal(1, miasma.ActiveCuts);
+
+            var (a, b) = concentration.LastCut;
+            float length = new Vector2(b.X - a.X, b.Z - a.Z).Length();
+            CheckExtra.Above(1f, length, "length of the cut on the ground (m)");
+            CheckExtra.Below(concentration.MaxCutLength + 0.01f, length, "length of the cut on the ground (m)");
+
+            concentration.End();
+            await runner.SimulateFrames(10);
+            // The cut blows the miasma away from the line: wind beside its middle, pointing away from it.
+            var sim = miasma.Simulation!;
+            Vector3 middle = (a + b) * 0.5f;
+            Vector3 side = new Vector3(-(b.Z - a.Z), 0f, b.X - a.X).Normalized();
+            Vector3 probe = middle + side * 1.2f;
+            int cell = sim.Grid.Index((int)probe.X, (int)probe.Z);
+            var wind = new Vector3(sim.WindX[cell], 0f, sim.WindZ[cell]);
+            CheckExtra.Above(1f, wind.Length(), "wind beside the cut line (m/s)");
+            CheckExtra.Above(0f, wind.Dot(side), "the wind beside the line points away from it");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task AScribble_DoesNothing()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(5);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var miasma = runner.Scene().GetNode<MiasmaSystem>("Miasma");
+        try
+        {
+            concentration.Begin();
+            Check.Equal(StrokeKind.None, concentration.ApplyStroke(Line(new Vector2(300f, 400f), new Vector2(700f, 400f), wobble: 200f)));
+            Check.Equal(0, miasma.ActiveCuts);
+            concentration.End();
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+}

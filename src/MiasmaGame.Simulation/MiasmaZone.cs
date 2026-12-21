@@ -23,9 +23,9 @@ public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radi
         Vector2 second = DeepestForest(grid, c => FarFromLandmarks(c, l) && Vector2.Distance(c, first) > 35f);
         return
         [
-            new("hollow", l.HollowCenter, 12f, 1.2f),
-            new("deep forest 1", first, 10f, 1.2f),
-            new("deep forest 2", second, 10f, 1.2f),
+            new("hollow", l.HollowCenter, 12f, 2f),
+            new("deep forest 1", first, 10f, 2f),
+            new("deep forest 2", second, 10f, 2f),
         ];
     }
 
