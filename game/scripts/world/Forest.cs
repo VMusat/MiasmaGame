@@ -1,24 +1,28 @@
 using Godot;
 using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
+using MiasmaGame.Miasma;
 using MiasmaGame.World;
 
 namespace MiasmaGame.WorldView;
 
 /// <summary>
-/// Root of Forest.tscn, the Milestone 1 test forest: generates the world data, builds it, and puts the player
-/// in the clearing with the shoulder camera.
+/// Root of Forest.tscn, the test forest: generates the world data, builds it, starts the miasma on the same data
+/// and puts the player in the clearing with the shoulder camera.
 /// </summary>
 public partial class Forest : Node3D
 {
     public WorldData World { get; private set; } = null!;
     public MobilityCharacter Player { get; private set; } = null!;
     public ThirdPersonCamera CameraRig { get; private set; } = null!;
+    public MiasmaSystem Miasma { get; private set; } = null!;
 
     public override void _Ready()
     {
         World = WorldGenerator.Generate(new WorldLayout());
         GetNode<WorldBuilder>("World").Build(World);
+        Miasma = GetNode<MiasmaSystem>("Miasma");
+        Miasma.Start(World);
 
         Player = GetNode<MobilityCharacter>("Player");
         CameraRig = GetNode<ThirdPersonCamera>("CameraRig");

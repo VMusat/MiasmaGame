@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
+using MiasmaGame.Miasma;
 
 namespace MiasmaGame.DebugTools;
 
@@ -15,6 +16,7 @@ public partial class DebugHud : CanvasLayer
 
     [Export] public MobilityCharacter? Character;
     [Export] public ThirdPersonCamera? CameraRig;
+    [Export] public MiasmaSystem? Miasma;
     /// <summary>Seconds between text updates (the text itself allocates, so not every frame).</summary>
     [Export] public float RefreshSeconds = 0.1f;
 
@@ -80,7 +82,14 @@ public partial class DebugHud : CanvasLayer
             if (CameraRig.HeadOccluded) _text.Append("   HIDDEN");
             _text.Append('\n');
         }
-        _text.Append("F1 hide   F2 camera candidate   Q shoulder   Wheel zoom   Shift run   Esc free mouse");
+        if (Miasma?.Simulation is { } sim)
+        {
+            float here = Character is null ? 0f : Miasma.DensityAt(Character.GlobalPosition);
+            _text.Append($"Miasma {sim.Mass():0} m³  max {sim.MaxDensity():0.00} m  here {here:0.00} m   " +
+                         $"step {Miasma.StepMilliseconds:0.00} ms   time ×{Miasma.TimeScale:0}\n");
+        }
+        _text.Append("F1 hide   F2 camera candidate   Q shoulder   Wheel zoom   Shift run   Esc free mouse\n" +
+                     "F3 miasma map   F4 miasma time   F6 release miasma   F7 reset miasma   F8 miasma layer");
         _label.Text = _text.ToString();
     }
 }
