@@ -88,10 +88,13 @@ public partial class WorldBuilder : Node3D
 
     /// <summary>
     /// Frost the miasma leaves, drawn over the world's materials as their next pass (shaders/miasma_frost.gdshader,
-    /// fed by MiasmaFogView through a global shader texture). Shared by all of them.
+    /// fed by MiasmaFogView through a global shader texture). Shared by all of them while a world is built; released
+    /// when the builder leaves the tree (a static Godot resource that is never released leaks at exit).
     /// </summary>
     private static ShaderMaterial Frost => _frost ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/miasma_frost.gdshader") };
     private static ShaderMaterial? _frost;
+
+    public override void _ExitTree() => _frost = null;
 
     /// <summary>Placeholder colours that make the terrain readable: clearing, slopes, steep faces, hollow.</summary>
     private static Color TerrainColor(WorldData world, int ix, int iz, Vector3 normal)

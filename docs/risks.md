@@ -60,3 +60,4 @@ Everything we don't know yet that could sink a milestone or the project. Each en
 | A3 | Dense, varied forest with erratic trees: generation or variation of tree models, and instancing performance with volumetric fog | High | Spike: hundreds of tree instances + fog, measure | Later | Open |
 | A4 | Licences of AI generators and asset sources for a commercial game | Medium | Check terms of each tool chosen in A1 | Later | Open |
 | A5 | Blender automation from Claude (Blender MCP or scripts) | Medium | Research + small test | Later | Open |
+| A6 | No sound yet, and no way to make it: the dissolution's echoes (muffling, whispers) are procedural noise for now (`MiasmaAmbience`) | Low | Research sound sources (libraries, generators) with the asset pipeline (A1) | Later | Open |

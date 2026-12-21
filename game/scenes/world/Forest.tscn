@@ -14,6 +14,9 @@
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaFogView.cs" id="12_fog"]
 [ext_resource type="Script" path="res://scripts/miasma/MiasmaLook.cs" id="13_look"]
 [ext_resource type="Script" path="res://scripts/miasma/FogSilhouette.cs" id="14_silhouette"]
+[ext_resource type="Script" path="res://scripts/survival/DissolutionMeter.cs" id="15_dissolution"]
+[ext_resource type="Script" path="res://scripts/survival/DissolutionOverlay.cs" id="16_overlay"]
+[ext_resource type="Script" path="res://scripts/survival/MiasmaAmbience.cs" id="17_ambience"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -100,3 +103,17 @@ Miasma = NodePath("../Miasma")
 CameraRig = NodePath("../CameraRig")
 Player = NodePath("../Player")
 Power = NodePath("../AspectPower")
+
+[node name="Dissolution" type="Node" parent="." node_paths=PackedStringArray("Miasma", "Player")]
+script = ExtResource("15_dissolution")
+Miasma = NodePath("../Miasma")
+Player = NodePath("../Player")
+
+[node name="DissolutionOverlay" type="CanvasLayer" parent="." node_paths=PackedStringArray("Meter", "Power")]
+script = ExtResource("16_overlay")
+Meter = NodePath("../Dissolution")
+Power = NodePath("../AspectPower")
+
+[node name="Ambience" type="Node" parent="." node_paths=PackedStringArray("Meter")]
+script = ExtResource("17_ambience")
+Meter = NodePath("../Dissolution")

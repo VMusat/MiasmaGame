@@ -2,6 +2,7 @@ using Godot;
 using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
+using MiasmaGame.Survival;
 using MiasmaGame.World;
 
 namespace MiasmaGame.WorldView;
@@ -27,7 +28,9 @@ public partial class Forest : Node3D
         Player = GetNode<MobilityCharacter>("Player");
         CameraRig = GetNode<ThirdPersonCamera>("CameraRig");
         System.Numerics.Vector2 start = World.Layout.ClearingCenter;
-        Player.Teleport(new Vector3(start.X, World.Terrain.SampleHeight(start.X, start.Y) + 0.05f, start.Y));
+        var startPoint = new Vector3(start.X, World.Terrain.SampleHeight(start.X, start.Y) + 0.05f, start.Y);
+        Player.Teleport(startPoint);
+        if (GetNodeOrNull<DissolutionMeter>("Dissolution") is { } dissolution) dissolution.RespawnPoint = startPoint;
         Player.ReadDeviceInput = true;
         Player.MovementReference = CameraRig;
     }

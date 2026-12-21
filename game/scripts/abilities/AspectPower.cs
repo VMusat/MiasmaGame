@@ -27,6 +27,19 @@ public partial class AspectPower : CanvasLayer
     /// <summary>True while the player stands where it refills.</summary>
     public bool InSafePlace { get; private set; }
 
+    /// <summary>
+    /// How unreliable the bar is (0..1). Dissolution level 2, losing track of time (vault): the interface flickers and
+    /// now and then shows a false value. Set by the dissolution overlay.
+    /// </summary>
+    public float Unreliability { get; set; }
+
+    /// <summary>True while the bar shows a false value.</summary>
+    public bool Lying { get; private set; }
+
+    private float _shown;
+    private double _untilNextLie;
+    private readonly RandomNumberGenerator _random = new() { Seed = 7 };
+
     public override void _Ready()
     {
         Layer = 85;
@@ -63,6 +76,7 @@ public partial class AspectPower : CanvasLayer
     {
         InSafePlace = IsSafeHere();
         if (InSafePlace && Current < Max) Refill(RefillPerSecond * (float)delta);
+        UpdateLies(delta);
         Vector2 screen = GetViewport().GetVisibleRect().Size;
         _bar.Position = new Vector2(16f, screen.Y - 30f);
         _bar.Size = new Vector2(220f, 14f);
@@ -78,10 +92,27 @@ public partial class AspectPower : CanvasLayer
         return sim.Grid.Contains(x, z) && sim.Grid.Determination[sim.Grid.Index(x, z)] >= SafeDetermination;
     }
 
+    /// <summary>Every 0.3–1.2 s, with a chance that grows with <see cref="Unreliability"/>, shows a false value and flickers.</summary>
+    private void UpdateLies(double delta)
+    {
+        _untilNextLie -= delta;
+        if (_untilNextLie > 0) return;
+        _untilNextLie = _random.RandfRange(0.3f, 1.2f);
+        Lying = Unreliability > 0f && _random.Randf() < Unreliability;
+        _shown = Lying ? Mathf.Clamp(Current + _random.RandfRange(-40f, 40f) * Unreliability, 0f, Max) : Current;
+        if (_bar is not null)
+        {
+            float alpha = Lying && _random.Randf() < 0.5f ? 0.35f : 1f;
+            _bar.Modulate = _label.Modulate = new Color(1f, 1f, 1f, alpha);
+        }
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (_bar is null) return;
-        _bar.Value = Current;
-        _label.Text = InSafePlace ? $"Aspect {Current:0}/{Max:0}  (refilling)" : $"Aspect {Current:0}/{Max:0}";
+        float shown = Lying ? _shown : Current;
+        _bar.Value = shown;
+        _label.Text = InSafePlace ? $"Aspect {shown:0}/{Max:0}  (refilling)" : $"Aspect {shown:0}/{Max:0}";
     }
 }

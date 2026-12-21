@@ -186,6 +186,8 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 | Movie Maker capture ignores `camera=N` after `--` | With `--write-movie` the user arguments did not reach `OS.GetCmdlineUserArgs()` | Pass options through an environment variable (`MIASMA_CAMERA`) |
 | Camera ends under the terrain | A point under a surface (heightmap) touches nothing, so a sphere test says "free" | Also cast a ray down from 30 m above; the first world hit must be below the point |
 | Test run fails at exit with thousands of *Leaked unsafe reference PhysicsRayQueryParameters3D* | A new query object created every frame | Create query objects once and reuse them |
+| *WARNING: 2 ObjectDB instances were leaked at exit* (capture.ps1 then fails) | A Godot resource kept in a C# `static` field (a `ShaderMaterial` and its `Shader`) is never released | Clear the static field in `_ExitTree`, or keep resources in instance fields (2026-12-21) |
+| Same warning only in Movie Maker: *Leaked instance: AudioStreamGenerator / AudioStreamGeneratorPlayback* (`--verbose`) | Movie Maker's audio driver keeps the generator's playback even after `Stop()` and disposing it; a normal run exits clean | Don't start generated audio when `Engine.GetWriteMoviePath()` is not empty (captures record no sound) (2026-12-21) |
 | GdUnit4Net: *You must return a &lt;Task&gt; for an asynchronously specified method* | Expression-bodied test `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
 
 ### Working pitfalls (how not to waste Valentin's time)
