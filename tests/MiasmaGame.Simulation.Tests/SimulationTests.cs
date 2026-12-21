@@ -335,9 +335,43 @@ public class BehaviourTests
             sim.Step(Sim.Steps(10f * 60f));
             return Sim.AmountWithin(sim, pocket.Center, pocket.Radius + 2f) / start;
         }
-        double held = Kept(MiasmaSettings.Default), free = Kept(MiasmaSettings.Default with { ForestYield = 0f });
+        double held = Kept(MiasmaSettings.Default);
+        double free = Kept(MiasmaSettings.Default with { ForestYield = 0f, ForestAttraction = 0f, ForestThickening = 0f });
         Assert.True(held > 0.5, $"held pocket kept {held:P0}");
-        Assert.True(free < 0.2, $"without the forest's hold it kept {free:P0}");
+        Assert.True(free < 0.2, $"without the forest's hold, pull and thickening it kept {free:P0}");
+    }
+
+    /// <summary>
+    /// Valentin (2026-12-21): in the forest it gathers in dense pockets, on open ground it spreads thin. The same blob
+    /// on flat ground, two minutes later: thicker and more compact among trees than in the open.
+    /// </summary>
+    [Fact]
+    public void InTheForest_ItGathersDense_InTheOpen_ItSpreadsThin()
+    {
+        MiasmaGrid flat = TestWorld.Grid.WithFlatGround(Layout.BaseHeight);
+        (float Peak, int Area) Blob(Vector2 at)
+        {
+            var sim = new MiasmaSimulation(flat, MiasmaSettings.Default);
+            sim.Release(at, 6f, 1.2f);
+            sim.Step(Sim.Steps(120f));
+            float peak = 0f;
+            int area = 0;
+            for (int z = 0; z < flat.Size; z++)
+            {
+                for (int x = 0; x < flat.Size; x++)
+                {
+                    if (Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), at) >= 15f) continue;
+                    float h = sim.Density[flat.Index(x, z)];
+                    peak = MathF.Max(peak, h);
+                    if (h > 0.05f) area++;
+                }
+            }
+            return (peak, area);
+        }
+        var forest = Blob(DeepestForest(flat));
+        var open = Blob(MostOpen(flat));
+        Assert.True(forest.Peak > 2f * open.Peak, $"peak: forest {forest.Peak:0.00} m, open {open.Peak:0.00} m");
+        Assert.True(forest.Area < open.Area, $"area above 5 cm: forest {forest.Area}, open {open.Area} cells");
     }
 
     [Fact]

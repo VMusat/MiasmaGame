@@ -45,6 +45,18 @@ public sealed record MiasmaSettings
     /// </summary>
     public float ForestYield { get; init; } = 0.2f;
 
+    /// <summary>
+    /// The forest draws the miasma in: an invisible hollow this deep (m) where the forest is densest, the opposite of
+    /// determination's hill. Pockets gather among the trees; open ground has none. 0 = no pull (Valentin, 2026-12-21).
+    /// </summary>
+    public float ForestAttraction { get; init; } = 1f;
+
+    /// <summary>
+    /// How much thicker it piles up in the densest forest before spreading (0 = like open ground, 0.5 = its own
+    /// thickness counts half). Makes forest pockets dense and open ground thin (Valentin, 2026-12-21).
+    /// </summary>
+    public float ForestThickening { get; init; } = 0.5f;
+
     // ---------------------------------------------------------------- Thin films fade (Valentin, 2026-12-21)
 
     /// <summary>Miasma thinner than this (m) slowly fades away, so pockets stay pockets. 0 = never.</summary>

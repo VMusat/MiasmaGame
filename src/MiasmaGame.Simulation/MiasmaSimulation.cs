@@ -221,6 +221,8 @@ public sealed class MiasmaSimulation
         int n = Grid.Size;
         MiasmaSettings s = _settings;
         float dt = s.Dt, g = s.Gravity, drag = s.Drag, c = s.Pressure, beta = s.DeterminationHeight, yield = s.ForestYield;
+        float alpha = s.ForestAttraction, thick = s.ForestThickening;
+        float[] forest = Grid.Forest;
         float[] h = Density, ground = Grid.Ground, d = Grid.Determination, forestEast = Grid.ForestEast, forestSouth = Grid.ForestSouth;
         float[] mobilityEast = Grid.MobilityEast, mobilitySouth = Grid.MobilitySouth, wx = WindX, wz = WindZ;
         float[] qe = FluxEast, qs = FluxSouth;
@@ -229,14 +231,14 @@ public sealed class MiasmaSimulation
             for (int x = 0; x < n; x++)
             {
                 int i = z * n + x;
-                float surface = ground[i] + c * h[i] + beta * d[i];
+                float surface = Surface(ground[i], h[i], d[i], forest[i], c, beta, alpha, thick);
 
                 float k = mobilityEast[i];
                 if (k > 0f)
                 {
                     int j = i + 1;
                     float edge = 0.5f * (h[i] + h[j]);
-                    float other = ground[j] + c * h[j] + beta * d[j];
+                    float other = Surface(ground[j], h[j], d[j], forest[j], c, beta, alpha, thick);
                     float wind = 0.5f * (wx[i] + wx[j]);
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestEast[i], edge);
                     qe[i] = edge > 0f ? (qe[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
@@ -248,7 +250,7 @@ public sealed class MiasmaSimulation
                 {
                     int j = i + n;
                     float edge = 0.5f * (h[i] + h[j]);
-                    float other = ground[j] + c * h[j] + beta * d[j];
+                    float other = Surface(ground[j], h[j], d[j], forest[j], c, beta, alpha, thick);
                     float wind = 0.5f * (wz[i] + wz[j]);
                     float push = Yield(g * (surface - other) + drag * wind, yield * forestSouth[i], edge);
                     qs[i] = edge > 0f ? (qs[i] + dt * edge * push) / (1f + dt * drag / k) : 0f;
@@ -263,6 +265,15 @@ public sealed class MiasmaSimulation
     /// move it; a stronger one moves it with the threshold taken off. The threshold is a stress, so it falls with the
     /// thickness: thick miasma runs downhill through the trees, thin miasma clings to them. Open ground has none.
     /// </summary>
+    /// <summary>
+    /// The level the miasma flows down: ground, plus its own thickness (less in the forest, where it piles up thicker),
+    /// plus an invisible hill of determination, minus an invisible hollow where the forest is dense (the forest draws it
+    /// in and holds it, as in the lore).
+    /// </summary>
+    private static float Surface(float ground, float thickness, float determination, float forest,
+        float pressure, float determinationHeight, float attraction, float thickening) =>
+        ground + pressure * (1f - thickening * forest) * thickness + determinationHeight * determination - attraction * forest;
+
     private const float MinYieldThickness = 0.1f;
 
     private static float Yield(float push, float stress, float thickness)
