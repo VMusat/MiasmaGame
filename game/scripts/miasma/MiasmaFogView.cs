@@ -10,7 +10,8 @@ namespace MiasmaGame.Miasma;
 /// <see cref="FogVolume"/> box over the whole map whose fog shader (shaders/miasma_fog.gdshader) works out the
 /// density of each froxel from three float textures: ground height, base-layer thickness and the high ambient
 /// layer's top (<see cref="AmbientLayer"/>). Thickness is uploaded every simulation step (20 Hz, 64 KB), the high
-/// layer every second step. Needs Environment.VolumetricFogEnabled (Forward+ only).
+/// layer and the frost it leaves (global shader texture miasma_frost, read by shaders/miasma_frost.gdshader) every
+/// second step. Needs Environment.VolumetricFogEnabled (Forward+ only).
 /// miasma_layer (F8) swaps it for the provisional layer of Milestone 2, for debugging.
 /// </summary>
 public partial class MiasmaFogView : Node3D
@@ -29,9 +30,11 @@ public partial class MiasmaFogView : Node3D
     private FogVolume? _volume;
     private ShaderMaterial? _material;
     private AmbientLayer? _ambient;
-    private Image? _thicknessImage, _highImage;
-    private ImageTexture? _thicknessTexture, _highTexture;
-    private byte[] _bytes = [];
+    private static readonly StringName FrostGlobal = "miasma_frost";
+    private Image? _thicknessImage, _highImage, _frostImage;
+    private ImageTexture? _thicknessTexture, _highTexture, _frostTexture;
+    private byte[] _bytes = [], _frostBytes = [];
+    private float[] _frostPairs = [];
     private int _steps;
     private double _sinceLookApplied;
 
@@ -76,8 +79,14 @@ public partial class MiasmaFogView : Node3D
         ApplyEnvironment();
     }
 
+    private static readonly StringName CameraPosition = "camera_position";
+
     public override void _Process(double delta)
     {
+        if (_material is not null && GetViewport().GetCamera3D() is { } camera)
+        {
+            _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
+        }
         _sinceLookApplied += delta;
         if (_sinceLookApplied < 1.0 || _material is null) return;
         _sinceLookApplied = 0;
@@ -105,6 +114,7 @@ public partial class MiasmaFogView : Node3D
         {
             _ambient!.Update(sim);
             Upload(_highImage!, _highTexture!, _ambient.Top, sim.Grid.Size);
+            UploadFrost(sim.Grid.Size);
         }
         UploadMilliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
@@ -114,6 +124,20 @@ public partial class MiasmaFogView : Node3D
         Buffer.BlockCopy(values, 0, _bytes, 0, _bytes.Length);
         image.SetData(n, n, false, Image.Format.Rf, _bytes);
         texture.Update(image);
+    }
+
+    /// <summary>Frost amount and height, interleaved (RG), into the global texture the frost shader reads.</summary>
+    private void UploadFrost(int n)
+    {
+        float[] frost = _ambient!.Frost, top = _ambient.FrostTop;
+        for (int i = 0; i < frost.Length; i++)
+        {
+            _frostPairs[2 * i] = frost[i];
+            _frostPairs[2 * i + 1] = top[i];
+        }
+        Buffer.BlockCopy(_frostPairs, 0, _frostBytes, 0, _frostBytes.Length);
+        _frostImage!.SetData(n, n, false, Image.Format.Rgf, _frostBytes);
+        _frostTexture!.Update(_frostImage);
     }
 
     private void Build(MiasmaSimulation sim)
@@ -132,6 +156,12 @@ public partial class MiasmaFogView : Node3D
         _highImage = Image.CreateEmpty(n, n, false, Image.Format.Rf);
         _highTexture = ImageTexture.CreateFromImage(_highImage);
         Upload(_highImage, _highTexture, _ambient.Top, n);
+        _frostPairs = new float[2 * n * n];
+        _frostBytes = new byte[_frostPairs.Length * sizeof(float)];
+        _frostImage = Image.CreateEmpty(n, n, false, Image.Format.Rgf);
+        _frostTexture = ImageTexture.CreateFromImage(_frostImage);
+        UploadFrost(n);
+        RenderingServer.GlobalShaderParameterSet(FrostGlobal, _frostTexture);
 
         _material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
         _material.SetShaderParameter("ground_height", ground);

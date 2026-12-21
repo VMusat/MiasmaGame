@@ -80,10 +80,18 @@ public partial class WorldBuilder : Node3D
             VertexColorIsSrgb = true,
             Roughness = 1f,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            NextPass = Frost,
         });
         body.AddChild(new MeshInstance3D { Name = "Mesh", Mesh = mesh });
         return body;
     }
+
+    /// <summary>
+    /// Frost the miasma leaves, drawn over the world's materials as their next pass (shaders/miasma_frost.gdshader,
+    /// fed by MiasmaFogView through a global shader texture). Shared by all of them.
+    /// </summary>
+    private static ShaderMaterial Frost => _frost ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/miasma_frost.gdshader") };
+    private static ShaderMaterial? _frost;
 
     /// <summary>Placeholder colours that make the terrain readable: clearing, slopes, steep faces, hollow.</summary>
     private static Color TerrainColor(WorldData world, int ix, int iz, Vector3 normal)
@@ -122,7 +130,7 @@ public partial class WorldBuilder : Node3D
             var basis = Basis.Identity.Scaled(new Vector3(t.Radius, t.Height, t.Radius));
             multimesh.SetInstanceTransform(i, new Transform3D(basis, ToGodot(t.Base) + new Vector3(0f, t.Height * 0.5f, 0f)));
         }
-        var trunkMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.26f, 0.20f), Roughness = 1f };
+        var trunkMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.26f, 0.20f), Roughness = 1f, NextPass = Frost };
         root.AddChild(new MultiMeshInstance3D { Name = "TrunkMeshes", Multimesh = multimesh, MaterialOverride = trunkMaterial });
 
         // Collision: one static body with a cylinder shape per trunk, on the "trees" layer.
@@ -144,14 +152,15 @@ public partial class WorldBuilder : Node3D
     private static Node3D BuildObstacles(IReadOnlyList<Obstacle> obstacles)
     {
         var root = new Node3D { Name = "Obstacles" };
-        var rockMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.54f, 0.52f), Roughness = 1f };
+        var rockMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.54f, 0.52f), Roughness = 1f, NextPass = Frost };
         var rampMaterial = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.62f, 0.56f, 0.44f),
             Roughness = 1f,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            NextPass = Frost,
         };
-        var logMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.20f), Roughness = 1f };
+        var logMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.20f), Roughness = 1f, NextPass = Frost };
 
         foreach (Obstacle o in obstacles)
         {

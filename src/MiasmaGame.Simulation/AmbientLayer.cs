@@ -7,13 +7,19 @@ namespace MiasmaGame.Simulation;
 /// <param name="CoverFull">Base thickness (m) from which the high layer reaches its full height.</param>
 /// <param name="BlurRadius">Smoothing radius in cells: the high layer is a soft hood, not the base's shape.</param>
 /// <param name="Lag">Share of the gap to the goal closed per update (0..1): it drifts after the base, slowly.</param>
+/// <param name="FrostFrom">Base thickness (m) from which the miasma leaves frost (vault: frost on the edges).</param>
+/// <param name="FrostFull">Base thickness (m) that leaves full frost.</param>
+/// <param name="FrostFade">Share of the frost that melts per update once the miasma has gone (0.005 at 10 Hz ≈ 20 s).</param>
 public sealed record AmbientLayerSettings(
     float OpenHeight = 3f,
     float ForestHeight = 10f,
     float CoverFrom = 0.05f,
     float CoverFull = 1f,
     int BlurRadius = 4,
-    float Lag = 0.06f)
+    float Lag = 0.06f,
+    float FrostFrom = 0.03f,
+    float FrostFull = 0.4f,
+    float FrostFade = 0.005f)
 {
     public static readonly AmbientLayerSettings Default = new();
 }
@@ -21,7 +27,9 @@ public sealed record AmbientLayerSettings(
 /// <summary>
 /// The high ambient layer over the miasma (vault, "Altura: capa base y capa alta"): purely visual, it never touches
 /// the simulation. Per cell it keeps the world height of its top: the base layer's top plus a height that grows with
-/// how much miasma there is and with the forest, smoothed and lagged, and never below the base. No allocation per update.
+/// how much miasma there is and with the forest, smoothed and lagged, and never below the base. It also keeps the
+/// <b>frost</b> the miasma leaves: where it is or has just been (how much, and up to what height), melting slowly after
+/// it goes; the embryo of the vault's temperature field. No allocation per update.
 /// </summary>
 public sealed class AmbientLayer
 {
@@ -35,6 +43,8 @@ public sealed class AmbientLayer
         _settings = settings ?? AmbientLayerSettings.Default;
         int count = grid.Size * grid.Size;
         Top = new float[count];
+        Frost = new float[count];
+        FrostTop = new float[count];
         _goal = new float[count];
         _scratch = new float[count];
     }
@@ -42,11 +52,28 @@ public sealed class AmbientLayer
     /// <summary>World height (m) of the high layer's top, per cell (same indexing as the grid).</summary>
     public float[] Top { get; }
 
-    /// <summary>Puts the top on the base layer's top (no high layer yet).</summary>
+    /// <summary>Frost left by the miasma per cell (0..1).</summary>
+    public float[] Frost { get; }
+
+    /// <summary>World height (m) up to which the frost reaches, per cell (the recent top of the base layer).</summary>
+    public float[] FrostTop { get; }
+
+    /// <summary>Puts the top on the base layer's top (no high layer yet) and the frost where the miasma lies now.</summary>
     public void Reset(MiasmaSimulation sim)
     {
         float[] ground = _grid.Ground, h = sim.Density;
-        for (int i = 0; i < Top.Length; i++) Top[i] = ground[i] + h[i];
+        for (int i = 0; i < Top.Length; i++)
+        {
+            Top[i] = ground[i] + h[i];
+            Frost[i] = FrostCover(h[i]);
+            FrostTop[i] = ground[i] + h[i];
+        }
+    }
+
+    private float FrostCover(float thickness)
+    {
+        float c = Math.Clamp((thickness - _settings.FrostFrom) / MathF.Max(_settings.FrostFull - _settings.FrostFrom, 1e-4f), 0f, 1f);
+        return c * c * (3f - 2f * c);
     }
 
     /// <summary>One update: moves the top a share (<see cref="AmbientLayerSettings.Lag"/>) towards its goal.</summary>
@@ -67,6 +94,13 @@ public sealed class AmbientLayer
             float baseTop = ground[i] + h[i];
             float goal = baseTop + _goal[i];
             Top[i] = MathF.Max(baseTop, Top[i] + (goal - Top[i]) * s.Lag);
+
+            // Frost: set at once where the miasma is, melts slowly after; its height follows the highest recent top.
+            float melted = Frost[i] * (1f - s.FrostFade);
+            float frost = FrostCover(h[i]);
+            Frost[i] = MathF.Max(melted, frost);
+            float fallen = FrostTop[i] - (FrostTop[i] - ground[i]) * s.FrostFade;
+            FrostTop[i] = frost > 0f ? MathF.Max(fallen, baseTop) : fallen;
         }
     }
 

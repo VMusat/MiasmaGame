@@ -20,10 +20,13 @@ public partial class MiasmaLook : Resource
     /// <summary>Half-height (m) of the soft top of the layer.</summary>
     [Export] public float SoftTop = 0.2f;
     [Export] public Color BaseColor = new(0.74f, 0.76f, 0.8f);
+    /// <summary>Strength of the iridescent sheen on the dense miasma's top and edges, and the thickness (m) it starts at.</summary>
+    [Export] public float Iridescence = 0.25f;
+    [Export] public float IridescenceFrom = 1f;
 
     [ExportGroup("High layer")]
     /// <summary>Extinction per metre of the high ambient haze, densest just over the base.</summary>
-    [Export] public float HighDensity = 0.06f;
+    [Export] public float HighDensity = 0.15f;
     [Export] public Color HighColor = new(0.6f, 0.63f, 0.68f);
     /// <summary>Height (m) it rises over a full base layer in the open, and among trees.</summary>
     [Export] public float HighOpen = A.OpenHeight;
@@ -48,6 +51,8 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("thin_share", ThinShare);
         material.SetShaderParameter("soft_top", SoftTop);
         material.SetShaderParameter("base_albedo", BaseColor);
+        material.SetShaderParameter("iridescence", Iridescence);
+        material.SetShaderParameter("iridescence_from", IridescenceFrom);
         material.SetShaderParameter("high_density", HighDensity);
         material.SetShaderParameter("high_albedo", HighColor);
     }

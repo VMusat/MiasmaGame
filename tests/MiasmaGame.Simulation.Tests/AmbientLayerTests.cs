@@ -77,6 +77,27 @@ public class AmbientLayerTests
     }
 
     [Fact]
+    public void FrostStaysWhereTheMiasmaWasThenMelts()
+    {
+        var sim = Sim.Uniform(0f, Sim.TransportOnly);
+        int cell = sim.Grid.Index(70, 70), elsewhere = sim.Grid.Index(20, 20);
+        sim.Density[cell] = 1f;
+        var layer = new AmbientLayer(sim.Grid);
+        layer.Reset(sim);
+        layer.Update(sim);
+        Assert.Equal(1f, layer.Frost[cell], 3);
+        Assert.Equal(0f, layer.Frost[elsewhere]);
+        Assert.Equal(sim.Grid.Ground[cell] + 1f, layer.FrostTop[cell], 3);
+
+        sim.Density[cell] = 0f; // the miasma moves away
+        for (int k = 0; k < 50; k++) layer.Update(sim); // 5 s
+        Assert.True(layer.Frost[cell] > 0.7f, $"frost melted too fast: {layer.Frost[cell]:0.00} after 5 s");
+        for (int k = 0; k < 1500; k++) layer.Update(sim); // 2.5 min
+        Assert.True(layer.Frost[cell] < 0.01f, $"frost never melts: {layer.Frost[cell]:0.00}");
+        Assert.True(layer.FrostTop[cell] - sim.Grid.Ground[cell] < 0.01f, "the frost's height did not come down");
+    }
+
+    [Fact]
     [Trait("Category", TestCategories.Determinism)]
     public void SameBaseGivesTheSameBits()
     {
@@ -88,7 +109,7 @@ public class AmbientLayerTests
                 sim.Step(2);
                 layer.Update(sim);
             }
-            return (float[])layer.Top.Clone();
+            return [.. layer.Top, .. layer.Frost, .. layer.FrostTop];
         }
         Assert.Equal(Run(), Run());
     }

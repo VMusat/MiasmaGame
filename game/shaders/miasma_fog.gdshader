@@ -18,6 +18,14 @@ uniform float soft_top = 0.2;
 // The high layer is a faint haze, densest just over the base.
 uniform float high_density = 0.06;
 uniform vec3 base_albedo : source_color = vec3(0.74, 0.76, 0.8);
+// Iridescent sheen (vault: grey, with iridescent edges where it is dense): only from this thickness (m), near the
+// top of the layer and where its thickness changes (its edges). The body stays grey.
+uniform float iridescence = 0.25;
+uniform float iridescence_from = 1.0;
+// It is seen from outside: it fades out within a few metres of the camera (set every frame by MiasmaFogView).
+uniform vec3 camera_position = vec3(0.0);
+uniform float iridescence_near = 2.0;
+uniform float iridescence_far = 7.0;
 uniform vec3 high_albedo : source_color = vec3(0.6, 0.63, 0.68);
 
 void fog() {
@@ -37,6 +45,17 @@ void fog() {
 	float in_high = step(top, y) * step(y, high) * (1.0 - above) * smoothstep(0.3, 1.0, high - top);
 	float haze = high_density * in_high;
 
+	float cell = 1.0 / grid_size;
+	float tx = texture(thickness, uv + vec2(cell, 0.0)).r - texture(thickness, uv - vec2(cell, 0.0)).r;
+	float tz = texture(thickness, uv + vec2(0.0, cell)).r - texture(thickness, uv - vec2(0.0, cell)).r;
+	float edge = clamp(length(vec2(tx, tz)) * 0.8, 0.0, 1.0);
+	float rim = max(1.0 - smoothstep(0.0, 0.35, abs(top - y)), edge);
+	float seen = smoothstep(iridescence_near, iridescence_far, distance(WORLD_POSITION, camera_position));
+	float dense = smoothstep(iridescence_from, iridescence_from + 1.0, t);
+	float hue = fract(dot(WORLD_POSITION.xz, vec2(0.061, 0.043)) + y * 0.12 + TIME * 0.03);
+	vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67)));
+
 	DENSITY = base + haze;
+	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
 	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }
