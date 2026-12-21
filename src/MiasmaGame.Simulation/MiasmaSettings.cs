@@ -2,7 +2,7 @@ namespace MiasmaGame.Simulation;
 
 /// <summary>
 /// Every tunable value of the miasma, with the starting values chosen in the model comparison
-/// (experiments/miasma-models/REPORT.md). Density is the thickness of the miasma layer in metres: bruma ~0.3,
+/// (experiments/miasma-models/REPORT.md) and in Milestone 2 (forest hold, thin films fading, no growth). Density is the thickness of the miasma layer in metres: bruma ~0.3,
 /// niebla ~1, corazón 3+.
 /// </summary>
 public sealed record MiasmaSettings
@@ -38,10 +38,28 @@ public sealed record MiasmaSettings
     /// <summary>Mobility under a fallen log lying on the ground.</summary>
     public float LogMobility { get; init; } = 0.3f;
 
+    /// <summary>
+    /// How strongly the forest holds it in place, as a yield stress (m²/s²) in the densest forest: the push needed to
+    /// start moving it is this divided by the thickness, so thin miasma clings to the trees and thick miasma still runs
+    /// downhill. Pockets placed in the forest settle into gentle mounds instead of draining away. 0 = no hold.
+    /// </summary>
+    public float ForestYield { get; init; } = 0.2f;
+
+    // ---------------------------------------------------------------- Thin films fade (Valentin, 2026-12-21)
+
+    /// <summary>Miasma thinner than this (m) slowly fades away, so pockets stay pockets. 0 = never.</summary>
+    public float ThinThreshold { get; init; } = 0.05f;
+
+    /// <summary>Time constant (s) of the fading of thin films.</summary>
+    public float ThinFadeTime { get; init; } = 20f;
+
     // ---------------------------------------------------------------- Growth (the only rule that creates miasma)
 
-    /// <summary>Logistic growth rate (1/s) in deep forest where determination is 0. 0 = no growth.</summary>
-    public float GrowthRate { get; init; } = 0.01f;
+    /// <summary>
+    /// Logistic growth rate (1/s) in deep forest where determination is 0. 0 = no growth: in the prototype the miasma
+    /// does not grow by itself; level design places it (Valentin, 2026-12-21). Kept for events later.
+    /// </summary>
+    public float GrowthRate { get; init; }
 
     /// <summary>Thickness (m) at which growth stops.</summary>
     public float GrowthCap { get; init; } = 1.5f;
@@ -50,14 +68,6 @@ public sealed record MiasmaSettings
 
     /// <summary>Time constant (s) with which forces written into the wind field fade.</summary>
     public float WindFade { get; init; } = 0.35f;
-
-    // ---------------------------------------------------------------- Start
-
-    /// <summary>Thickness (m) of the mist laid at the start where the forest is deep and determination is 0.</summary>
-    public float InitialThickness { get; init; } = 0.4f;
-
-    /// <summary>Forest density above which a cell counts as deep forest for the initial mist.</summary>
-    public float InitialForestThreshold { get; init; } = 0.5f;
 
     /// <summary>The values chosen in the model comparison.</summary>
     public static MiasmaSettings Default { get; } = new();

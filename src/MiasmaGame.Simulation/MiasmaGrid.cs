@@ -19,6 +19,8 @@ public sealed class MiasmaGrid
         Determination = new float[count];
         MobilityEast = new float[count];
         MobilitySouth = new float[count];
+        ForestEast = new float[count];
+        ForestSouth = new float[count];
     }
 
     /// <summary>Cells per side.</summary>
@@ -43,6 +45,12 @@ public sealed class MiasmaGrid
 
     /// <summary>Mobility of the edge between a cell and its south neighbour (harmonic mean; 0 at the border: closed).</summary>
     public float[] MobilitySouth { get; }
+
+    /// <summary>Forest density on the edge to the east neighbour (mean of the two cells; 0 at the border).</summary>
+    public float[] ForestEast { get; }
+
+    /// <summary>Forest density on the edge to the south neighbour (mean of the two cells; 0 at the border).</summary>
+    public float[] ForestSouth { get; }
 
     public int Index(int x, int z) => z * Size + x;
 
@@ -84,6 +92,18 @@ public sealed class MiasmaGrid
                 grid.Determination[target] = Determination[source];
             }
         }
+        grid.BuildEdges();
+        return grid;
+    }
+
+    /// <summary>A copy with the ground flat at one height (to compare forest and open ground without slopes).</summary>
+    public MiasmaGrid WithFlatGround(float height)
+    {
+        var grid = new MiasmaGrid(Size);
+        Array.Fill(grid.Ground, height);
+        Array.Copy(Forest, grid.Forest, Count);
+        Array.Copy(Mobility, grid.Mobility, Count);
+        Array.Copy(Determination, grid.Determination, Count);
         grid.BuildEdges();
         return grid;
     }
@@ -191,6 +211,8 @@ public sealed class MiasmaGrid
                 int i = Index(x, z);
                 MobilityEast[i] = x < Size - 1 ? Harmonic(Mobility[i], Mobility[i + 1]) : 0f;
                 MobilitySouth[i] = z < Size - 1 ? Harmonic(Mobility[i], Mobility[i + Size]) : 0f;
+                ForestEast[i] = x < Size - 1 ? 0.5f * (Forest[i] + Forest[i + 1]) : 0f;
+                ForestSouth[i] = z < Size - 1 ? 0.5f * (Forest[i] + Forest[i + Size]) : 0f;
             }
         }
     }
