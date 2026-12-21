@@ -20,12 +20,12 @@ uniform float high_density = 0.06;
 uniform vec3 base_albedo : source_color = vec3(0.74, 0.76, 0.8);
 // Iridescent sheen (vault: grey, with iridescent edges where it is dense): only from this thickness (m), near the
 // top of the layer and where its thickness changes (its edges). The body stays grey.
-uniform float iridescence = 0.25;
+uniform float iridescence = 0.1;
 uniform float iridescence_from = 1.0;
 // It is seen from outside: it fades out within a few metres of the camera (set every frame by MiasmaFogView).
 uniform vec3 camera_position = vec3(0.0);
-uniform float iridescence_near = 2.0;
-uniform float iridescence_far = 7.0;
+uniform float iridescence_near = 4.0;
+uniform float iridescence_far = 12.0;
 uniform vec3 high_albedo : source_color = vec3(0.6, 0.63, 0.68);
 
 void fog() {

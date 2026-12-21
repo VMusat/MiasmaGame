@@ -64,4 +64,25 @@ public class FogTests
         await runner.SimulateFrames(2);
         Check.True(fog.Visible && !layer.Visible && env.VolumetricFogEnabled, "F8 did not swap back to the fog");
     }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task Outline_ShowsTheCharacterOnlyInsideTheMiasma()
+    {
+        for (int load = 0; load < 2; load++) // twice: the body's pass chain must not grow between loads
+        {
+            using var runner = ISceneRunner.Load(Forest, true);
+            await runner.SimulateFrames(30);
+            var outline = runner.Scene().GetNode<FogSilhouette>("FogSilhouette");
+            var body = runner.Scene().GetNode<MeshInstance3D>("Player/Visual/Body");
+            int passes = 0;
+            for (Material? m = body.GetSurfaceOverrideMaterial(0); m is not null; m = m.NextPass) passes++;
+            Check.Equal(3, passes); // body, occluded silhouette, outline through the fog
+            CheckExtra.Below(0.05f, outline.Current, "outline strength in the clearing");
+
+            var player = runner.Scene().GetNode<Characters.MobilityCharacter>("Player");
+            player.Teleport(new Vector3(76f, 4.1f, 51.5f)); // the middle of a forest pocket
+            await runner.SimulateFrames(120);
+            CheckExtra.Above(0.3f, outline.Current, "outline strength inside the pocket");
+        }
+    }
 }

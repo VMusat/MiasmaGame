@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/RouteDriver.cs" id="2_route"]
+
+[node name="FogWalk" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="Route" type="Node" parent="."]
+script = ExtResource("2_route")
+Stops = [Vector2(58, 52.5), Vector2(76, 51.5), Vector2(95, 51.5)]
+Sprint = false
+StartAtFirstStop = true
+CameraYawDegrees = -90.0

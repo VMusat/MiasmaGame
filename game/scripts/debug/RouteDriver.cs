@@ -23,6 +23,10 @@ public partial class RouteDriver : Node
     /// <summary>Camera candidate to use (index in CameraTuning.Candidates), or -1 to keep the default.
     /// Can also be given on the command line after "--": camera=N.</summary>
     [Export] public int CameraCandidate = -1;
+    /// <summary>Start at the first stop instead of walking there from wherever the player is.</summary>
+    [Export] public bool StartAtFirstStop;
+    /// <summary>Fixed camera yaw in degrees at start (NaN = leave it).</summary>
+    [Export] public float CameraYawDegrees = float.NaN;
 
     private Forest _forest = null!;
     private readonly List<Vector2> _path = new();
@@ -46,6 +50,12 @@ public partial class RouteDriver : Node
             }
         }
         _forest.CameraRig.Pitch = Mathf.DegToRad(CameraPitchDegrees);
+        if (!float.IsNaN(CameraYawDegrees)) _forest.CameraRig.Yaw = Mathf.DegToRad(CameraYawDegrees);
+        if (StartAtFirstStop && Stops.Length > 0)
+        {
+            Vector2 s0 = Stops[0];
+            _forest.Player.Teleport(new Vector3(s0.X, _forest.World.Terrain.SampleHeight(s0.X, s0.Y) + 0.05f, s0.Y));
+        }
         _forest.GetNode<CanvasLayer>("DebugHud").Visible = ShowHud;
         // Also from the environment: with --write-movie, Godot did not pass the user arguments after "--" (2026-12-20).
         foreach (string arg in OS.GetCmdlineUserArgs())
@@ -57,7 +67,7 @@ public partial class RouteDriver : Node
         {
             _forest.CameraRig.Tuning = CameraRig.CameraTuning.Candidates[CameraCandidate];
         }
-        GD.Print($"RouteDriver: camera candidate {CameraCandidate}, tuning {_forest.CameraRig.Tuning.Name}");
+        GD.Print($"RouteDriver: camera candidate {CameraCandidate}, tuning {_forest.CameraRig.Tuning.Name}, path {_path.Count} points");
     }
 
     public override void _PhysicsProcess(double delta)

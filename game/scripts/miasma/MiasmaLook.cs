@@ -21,7 +21,7 @@ public partial class MiasmaLook : Resource
     [Export] public float SoftTop = 0.2f;
     [Export] public Color BaseColor = new(0.74f, 0.76f, 0.8f);
     /// <summary>Strength of the iridescent sheen on the dense miasma's top and edges, and the thickness (m) it starts at.</summary>
-    [Export] public float Iridescence = 0.25f;
+    [Export] public float Iridescence = 0.1f;
     [Export] public float IridescenceFrom = 1f;
 
     [ExportGroup("High layer")]

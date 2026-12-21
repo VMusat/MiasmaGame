@@ -292,6 +292,27 @@ public sealed class MiasmaSimulation
     }
 
     /// <summary>
+    /// Metres of a straight segment (world positions, Y up) that run inside the base layer: under ground + thickness of
+    /// the cell they cross. Sampled at <paramref name="samples"/> points (midpoint rule). For lines of sight through the
+    /// miasma (the character's silhouette; later, creatures and companions). No allocation.
+    /// </summary>
+    public float MetresInside(Vector3 from, Vector3 to, int samples = 16)
+    {
+        float length = Vector3.Distance(from, to);
+        if (length <= 0f || samples <= 0) return 0f;
+        float step = length / samples, inside = 0f;
+        for (int k = 0; k < samples; k++)
+        {
+            Vector3 p = Vector3.Lerp(from, to, (k + 0.5f) / samples);
+            var (x, z) = MiasmaGrid.CellOf(new Vector2(p.X, p.Z));
+            if (!Grid.Contains(x, z)) continue;
+            int i = Grid.Index(x, z);
+            if (Density[i] > 0f && p.Y < Grid.Ground[i] + Density[i]) inside += step;
+        }
+        return inside;
+    }
+
+    /// <summary>
     /// FNV-1a hash over the bits of the whole state (density, fluxes, wind, clock, step count and the amount counters):
     /// equal hashes = same state. The step count matters: the torn Cut's noise is driven by it.
     /// </summary>

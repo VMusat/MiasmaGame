@@ -8,7 +8,7 @@ render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
 global uniform sampler2D miasma_frost;
 uniform float grid_size = 128.0;
 uniform vec3 frost_color : source_color = vec3(0.86, 0.92, 1.0);
-uniform float max_alpha = 0.7;
+uniform float max_alpha = 0.45;
 // How far (m) above the miasma's recent top the frost still creeps.
 uniform float creep = 0.5;
 

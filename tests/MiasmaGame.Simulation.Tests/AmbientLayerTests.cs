@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 
 namespace MiasmaGame.Simulation.Tests;
 
@@ -132,5 +133,26 @@ public class AmbientLayerTests
 #if !DEBUG
         Assert.True(ms <= 0.2, $"{ms:0.000} ms per update at 128² (budget 0.2 ms)");
 #endif
+    }
+}
+
+/// <summary>Lines of sight through the base layer (the character's silhouette in the fog).</summary>
+public class LineOfSightTests
+{
+    [Fact]
+    public void MetresInside_CountsOnlyThePartUnderTheLayersTop()
+    {
+        var sim = Sim.Uniform(0f, Sim.TransportOnly, TestWorld.Grid.WithFlatGround(0f));
+        for (int x = 40; x < 60; x++)
+        {
+            for (int z = 0; z < 128; z++) sim.Density[sim.Grid.Index(x, z)] = 2f; // a 20 m wide, 2 m deep band
+        }
+        // Along the ground at 1 m, crossing the band: 20 m inside.
+        Assert.Equal(20f, sim.MetresInside(new Vector3(30f, 1f, 64f), new Vector3(70f, 1f, 64f), 400), 0.2f);
+        // Above the band's top: nothing.
+        Assert.Equal(0f, sim.MetresInside(new Vector3(30f, 3f, 64f), new Vector3(70f, 3f, 64f), 400));
+        // Outside the band: nothing.
+        Assert.Equal(0f, sim.MetresInside(new Vector3(10f, 1f, 64f), new Vector3(30f, 1f, 64f)));
+        Assert.Equal(0f, sim.MetresInside(new Vector3(10f, 1f, 64f), new Vector3(10f, 1f, 64f)));
     }
 }
