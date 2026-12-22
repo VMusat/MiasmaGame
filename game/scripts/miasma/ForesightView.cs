@@ -63,9 +63,11 @@ public partial class ForesightView : Node3D
         _strength = Mathf.MoveToward(_strength, known ? 1f : 0f, real * (known ? 2.5f : 5f));
         if (_mesh is null) return;
         _mesh.Visible = _strength > 0f;
-        _material.SetShaderParameter("strength", _strength);
-        if (Reader is not null) _material.SetShaderParameter("reader", Reader.GlobalPosition);
+        _material.SetShaderParameter(StrengthUniform, _strength);
+        if (Reader is not null) _material.SetShaderParameter(ReaderUniform, Reader.GlobalPosition);
     }
+
+    private static readonly StringName StrengthUniform = "strength", ReaderUniform = "reader";
 
     private bool Refresh(float real)
     {

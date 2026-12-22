@@ -36,6 +36,8 @@ public partial class PerfRun : Node
     private ulong _logicFrom, _drawFrom, _drawTo;
     private int _cuts, _together, _hitches, _unfocused;
     private Concentration _concentration = null!;
+    private MemoryWatch? _memory;
+    private bool _collected;
 
     public override void _Ready()
     {
@@ -47,6 +49,7 @@ public partial class PerfRun : Node
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         _cutting = OS.GetEnvironment("PERF_SCENE") == "cut";
         if (_cutting) StandBeforeWall();
+        if (OS.GetEnvironment("PERF_MEMORY") == "1") _memory = new MemoryWatch();
         _lastTicks = Time.GetTicksUsec();
     }
 
@@ -114,11 +117,21 @@ public partial class PerfRun : Node
             _logicFrom = logicFrom;
             _gcBefore = GC.GetTotalPauseDuration();
             _allocated = GC.GetTotalAllocatedBytes();
+            _memory?.Forget();
             return;
         }
 
         _frameMs.Add(frameMs);
-        if (frameMs > 8.0 && _hitches++ < 5) GD.Print($"PERF hitch {frameMs:0.0} ms at {_elapsed:0.00} s, after {_cuts} cuts, {(!_cutting ? "on the route" : _concentration.Active ? _drawing ? "drawing" : "reading" : "free")} {_phase:0.00} s, focused {DisplayServer.WindowIsFocused()}: logic {(_drawFrom - _logicFrom) / 1000.0:0.0}, draw {(_drawTo - _drawFrom) / 1000.0:0.0}, gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()):0.0}, rest {(now - _drawTo) / 1000.0:0.0}, gc {(GC.GetTotalPauseDuration() - _gcBefore).TotalMilliseconds:0.0} ({GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)})");
+        if (frameMs > 8.0 && _hitches++ < (_memory is null ? 5 : 40)) GD.Print($"PERF hitch {frameMs:0.0} ms at {_elapsed:0.00} s, after {_cuts} cuts, {(!_cutting ? "on the route" : _concentration.Active ? _drawing ? "drawing" : "reading" : "free")} {_phase:0.00} s, focused {DisplayServer.WindowIsFocused()}: logic {(_drawFrom - _logicFrom) / 1000.0:0.0}, draw {(_drawTo - _drawFrom) / 1000.0:0.0}, gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()):0.0}, rest {(now - _drawTo) / 1000.0:0.0}, gc {(GC.GetTotalPauseDuration() - _gcBefore).TotalMilliseconds:0.0} ({GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)})");
+        // Once .NET rarely collects on its own, the pause of a collection has to be asked for to be seen.
+        if (_memory is not null && !_collected && _elapsed > WarmupSeconds + MeasureSeconds * 0.6f)
+        {
+            _collected = true;
+            TimeSpan before = GC.GetTotalPauseDuration();
+            GC.Collect(1, GCCollectionMode.Forced, blocking: true);
+            GD.Print($"PERF memory collection asked for at {_elapsed:0.00} s: {(GC.GetTotalPauseDuration() - before).TotalMilliseconds:0.0} ms");
+        }
+        if (_memory is not null) foreach (string line in _memory.News()) GD.Print($"PERF memory {_elapsed:0.00} s: {line}");
         if (!DisplayServer.WindowIsFocused()) _unfocused++;
         _gcBefore = GC.GetTotalPauseDuration();
         _logicFrom = logicFrom;
@@ -136,6 +149,8 @@ public partial class PerfRun : Node
                  (_cutting ? $"cuts={_cuts} frames_with_all={(double)_together / sorted.Length:P0} " : "") +
                  $"hitches={_hitches} gc_pause_ms={GC.GetTotalPauseDuration().TotalMilliseconds:0} collections={GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} mb_per_s={(GC.GetTotalAllocatedBytes() - _allocated) / 1048576.0 / MeasureSeconds:0.0} unfocused={(double)_unfocused / sorted.Length:P0} max_draw_calls={_maxDrawCalls} trees={_forest.World.Trees.Count} route={_route.Progress:P0} " +
                  $"gpu={RenderingServer.GetVideoAdapterName()}");
+        if (_memory is not null) GD.Print($"PERF memory by type (MB): {_memory.Top(25)}");
+        _memory?.Dispose();
         GetTree().Quit();
     }
 }

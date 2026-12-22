@@ -219,3 +219,12 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - **Rule:** a scene with C# resources that is loaded more than once is kept loaded. Do not create and drop C# resources during play.
 - Side effect: a warning about 2 leaked `ObjectDB` instances at exit.
 - **A different one, when Godot closes:** `FATAL: Condition "csharp_lang && !csharp_lang->script_bindings.is_empty()"` with a list of *Leaked unsafe reference to object: CylinderShape3D*. Over a thousand resources made in C# (one shape per trunk) still had their C# reference when the engine shut down, in a run too short for the garbage collector to have passed. Fix: `using var shape = ...` when a resource is handed to a node: the node keeps it alive, the C# side lets go at once (`WorldBuilder`). After it, 1 crash in 14 short runs whose log was lost (cause unknown), then 12 clean; `test.ps1` now keeps the log of every crash (`%TEMP%\miasma-crash-*.log`).
+
+## Engine wrappers and memory pauses (2026-12-22, risk G19)
+- **Symptom:** every ~15 s one frame of 10-19 ms and a few slow ones after it. **Cause:** each `Dictionary`, `Array`, `StringName` or `Variant` holding a list or a string that C# receives or builds is an object with a finalizer, plus a weak reference in Godot's own table. At a few per frame they pile up by tens of thousands and the collector stops the game to go through them.
+- **Measured** (`scripts/perf.ps1 -Memory`, class `MemoryWatch`: .NET events, types that fill the memory, objects waiting for the finalizer): 64 118 waiting before; 507 after disposing of them at once (`using`), but the pause stayed at 8.6 ms because the weak references remain; 446 and 2.8-4.1 ms after **not creating them**.
+- **Rules for code that runs every frame:**
+  - ask physics with `RayCast3D` / `ShapeCast3D` nodes (`TopLevel`, `Enabled = false`, `Force…Update()`), not `IntersectRay`, `IntersectShape` or `GetRestInfo`. `CastMotion` only returns a `float[]`: fine;
+  - keep names and dictionary keys in `static readonly StringName` / `Variant`;
+  - lists for shaders: `using Variant v = list;` and no more often than needed (60 Hz for the fog);
+  - for the rare query, `using var hit = ...`. `Array<T>` is not `IDisposable`: cast it to `Godot.Collections.Array`.

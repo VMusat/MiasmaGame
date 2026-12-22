@@ -91,6 +91,7 @@ public partial class MiasmaFogView : Node3D
 
     private static readonly StringName CameraPosition = "camera_position";
     private static readonly StringName WakeUniform = "wake", TearLines = "tear_line", TearStates = "tear_state";
+    private static readonly StringName FocusUniform = "focus";
 
     /// <summary>Somebody is concentrating: the harmful layer stands out and the haze steps back.</summary>
     public bool Focused { get; set; }
@@ -166,10 +167,9 @@ public partial class MiasmaFogView : Node3D
         _focus = Mathf.MoveToward(_focus, Focused ? 1f : 0f, (float)(delta / Mathf.Max(Engine.TimeScale, 0.01)) * 4f);
         if (_material is not null)
         {
-            _material.SetShaderParameter("focus", _focus);
-            _material.SetShaderParameter(TearLines, Tears.Lines);
-            _material.SetShaderParameter(TearStates, Tears.States);
-            _material.SetShaderParameter(WakeUniform, _wake);
+            _material.SetShaderParameter(FocusUniform, _focus);
+            _sinceLists += delta / Mathf.Max(Engine.TimeScale, 0.01);
+            if (_sinceLists >= ListsEvery) SendLists(_material);
             if (GetViewport().GetCamera3D() is { } camera) _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
         }
         _sinceLookApplied += delta;
@@ -177,6 +177,19 @@ public partial class MiasmaFogView : Node3D
         _sinceLookApplied = 0;
         Look.ApplyTo(_material);
         if (Visible) ApplyEnvironment();
+    }
+
+    // Each list handed to the engine is a copy that .NET must clean up later, and the fog is too soft to show more.
+    private const double ListsEvery = 1.0 / 60.0;
+    private double _sinceLists = ListsEvery;
+
+    private void SendLists(ShaderMaterial material)
+    {
+        _sinceLists = 0;
+        using Variant lines = Tears.Lines, states = Tears.States, wake = _wake;
+        material.SetShaderParameter(TearLines, lines);
+        material.SetShaderParameter(TearStates, states);
+        material.SetShaderParameter(WakeUniform, wake);
     }
 
     private void ApplyEnvironment()

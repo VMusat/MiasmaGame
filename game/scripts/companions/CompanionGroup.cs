@@ -379,8 +379,8 @@ public partial class CompanionGroup : Node3D
         Camera3D? camera = CameraRig?.Camera ?? GetViewport().GetCamera3D();
         if (camera is null || Leader is null) return false;
         Vector3 origin = camera.GlobalPosition, direction = -camera.GlobalBasis.Z, anchor = Leader.GlobalPosition;
-        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
-        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
+        using var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
         float seen = hit.Count > 0 ? origin.DistanceTo((Vector3)hit["position"]) : 400f;
         if (hit.Count > 0) point = (Vector3)hit["position"];
         bool onTop = hit.Count > 0 && Surfaces!.RaisedAt(Core(point)) >= 0;

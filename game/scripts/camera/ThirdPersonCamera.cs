@@ -86,7 +86,10 @@ public partial class ThirdPersonCamera : Node3D
     private Godot.Collections.Array<Rid> _exclude = new();
     private readonly SphereShape3D _sphere = new();
     private readonly PhysicsShapeQueryParameters3D _cast = new();
-    private readonly PhysicsRayQueryParameters3D _groundRay = new() { CollisionMask = PhysicsLayers.World };
+    // Nodes and not queries of the space: a query answers with a new dictionary or array every time, and at several per
+    // frame .NET's collector had to stop the game to go through them (risk G19).
+    private ShapeCast3D _touch = null!;
+    private RayCast3D _groundRay = null!;
     private readonly SphereShape3D _sightSphere = new();
 
     private readonly PhysicsShapeQueryParameters3D _sightCast = new();
@@ -156,6 +159,19 @@ public partial class ThirdPersonCamera : Node3D
         if (TargetBody is not null) _exclude = new Godot.Collections.Array<Rid> { TargetBody.GetRid() };
         _cast.Exclude = _exclude;
         _sightCast.Exclude = _exclude;
+        _touch = new ShapeCast3D
+        {
+            Name = "Touch", Shape = _sphere, CollisionMask = CameraMask, MaxResults = 1, TargetPosition = Vector3.Zero,
+            TopLevel = true, Enabled = false, ExcludeParent = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off,
+        };
+        if (TargetBody is not null) _touch.AddException(TargetBody);
+        AddChild(_touch, false, InternalMode.Front);
+        _groundRay = new RayCast3D
+        {
+            Name = "GroundRay", CollisionMask = PhysicsLayers.World, TargetPosition = new Vector3(0f, -GroundRayHeight, 0f),
+            TopLevel = true, Enabled = false, ExcludeParent = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off,
+        };
+        AddChild(_groundRay, false, InternalMode.Front);
 
         Camera = new Camera3D { Name = "Camera", Current = true };
         AddChild(Camera);
@@ -318,7 +334,7 @@ public partial class ThirdPersonCamera : Node3D
         {
             cameraPosition = SlideFollow(space, nominal, arm, head, t, dt);
         }
-        else if (IsFree(space, nominal))
+        else if (IsFree(nominal))
         {
             cameraPosition = nominal;
             Placement = "free";
@@ -377,7 +393,7 @@ public partial class ThirdPersonCamera : Node3D
         float desired = sweep;
         // Stay behind: no room in front of the character, but the full-length point is free -> stay there.
         if (t.StayBehind && sweep < full - 0.01f && (sweep < t.StayBehindGap || sweep < minLength)
-            && IsFree(space, shoulder + back * full))
+            && IsFree(shoulder + back * full))
         {
             desired = full;
         }
@@ -396,7 +412,7 @@ public partial class ThirdPersonCamera : Node3D
             {
                 float swing = (side == 0 ? preferred : -preferred) * Mathf.DegToRad(degrees);
                 Arm a = MakeArm(space, pivot, _yaw + swing, head, t);
-                if (a.Visible && IsFree(space, a.Shoulder + a.Back * a.Desired))
+                if (a.Visible && IsFree(a.Shoulder + a.Back * a.Desired))
                 {
                     _swingTarget = swing;
                     _clearTime = 0f;
@@ -450,7 +466,7 @@ public partial class ThirdPersonCamera : Node3D
     /// </summary>
     private Vector3 SlideFollow(PhysicsDirectSpaceState3D space, Vector3 nominal, Arm arm, Vector3 head, CameraTuning t, float dt)
     {
-        if (!_hasCamera || !IsFree(space, _camera)) return Jump(space, arm, t, ref nominal);
+        if (!_hasCamera || !IsFree(_camera)) return Jump(space, arm, t, ref nominal);
 
         float targetMoved = _lastNominal.DistanceTo(nominal);
         Vector3 step = nominal - _camera;
@@ -491,7 +507,7 @@ public partial class ThirdPersonCamera : Node3D
 
     private Vector3 Jump(PhysicsDirectSpaceState3D space, Arm arm, CameraTuning t, ref Vector3 nominal)
     {
-        if (IsFree(space, nominal))
+        if (IsFree(nominal))
         {
             Placement = "jump";
             return nominal;
@@ -519,10 +535,8 @@ public partial class ThirdPersonCamera : Node3D
             }
             position += motion * result[0];
             // The surface touched: its normal at the first unsafe point.
-            _cast.Transform = new Transform3D(Basis.Identity, position + motion * (result[1] - result[0]));
-            var info = space.GetRestInfo(_cast);
-            if (info.Count == 0) break;
-            var normal = (Vector3)info["normal"];
+            if (!Touches(position + motion * (result[1] - result[0]))) break;
+            Vector3 normal = _touch.GetCollisionNormal(0);
             Vector3 remaining = motion * (1f - result[0]);
             float into = remaining.Dot(normal);
             motion = into < 0f ? remaining - normal * into : remaining;
@@ -535,7 +549,7 @@ public partial class ThirdPersonCamera : Node3D
     {
         for (float l = from + 0.1f; l <= max + 0.001f; l += 0.1f)
         {
-            if (IsFree(space, arm.Shoulder + arm.Back * l)) return l;
+            if (IsFree(arm.Shoulder + arm.Back * l)) return l;
         }
         return -1f;
     }
@@ -545,15 +559,22 @@ public partial class ThirdPersonCamera : Node3D
     /// terrain touches nothing (the terrain is a surface), so a ray from above must reach it without hitting the
     /// world layer first (found 2026-12-20: "stay behind" put the camera under the terrain).
     /// </summary>
-    private bool IsFree(PhysicsDirectSpaceState3D space, Vector3 point)
+    private bool IsFree(Vector3 point)
     {
-        _cast.Transform = new Transform3D(Basis.Identity, point);
-        _cast.Motion = Vector3.Zero;
-        if (space.IntersectShape(_cast, 1).Count > 0) return false;
-        _groundRay.From = point + new Vector3(0f, 30f, 0f);
-        _groundRay.To = point;
-        var hit = space.IntersectRay(_groundRay);
-        return hit.Count == 0 || ((Vector3)hit["position"]).Y < point.Y + CameraRadius;
+        if (Touches(point)) return false;
+        _groundRay.GlobalPosition = point + new Vector3(0f, GroundRayHeight, 0f);
+        _groundRay.ForceRaycastUpdate();
+        return !_groundRay.IsColliding() || _groundRay.GetCollisionPoint().Y < point.Y + CameraRadius;
+    }
+
+    private const float GroundRayHeight = 30f;
+
+    /// <summary>Does the camera's sphere touch geometry at this point?</summary>
+    private bool Touches(Vector3 point)
+    {
+        _touch.GlobalPosition = point;
+        _touch.ForceShapecastUpdate();
+        return _touch.IsColliding();
     }
 
     /// <summary>Fraction (0..1) of a motion the camera sphere can travel from <paramref name="from"/> without touching geometry.</summary>

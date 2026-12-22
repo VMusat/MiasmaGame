@@ -16,6 +16,7 @@ param(
     [string[]]$Resolutions = @('1280x720', '1920x1080'),
     [ValidateSet('route', 'cut')][string]$Scene = 'route',
     [int]$TimeoutSeconds = 120,
+    [switch]$Memory,   # also what fills .NET's memory and when it is collected (slower: do not compare its times)
     [switch]$NoBuild
 )
 
@@ -29,6 +30,7 @@ if (-not $NoBuild) {
 }
 
 $env:PERF_SCENE = $Scene
+$env:PERF_MEMORY = if ($Memory) { '1' } else { '' }
 foreach ($resolution in $Resolutions) {
     Write-Step "Measuring at $resolution"
     $out = [IO.Path]::GetTempFileName()
@@ -43,4 +45,4 @@ foreach ($resolution in $Resolutions) {
         Remove-Item $out, $err -ErrorAction SilentlyContinue
     }
 }
-Remove-Item Env:PERF_SCENE -ErrorAction SilentlyContinue
+Remove-Item Env:PERF_SCENE, Env:PERF_MEMORY -ErrorAction SilentlyContinue

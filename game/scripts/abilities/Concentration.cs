@@ -190,7 +190,7 @@ public partial class Concentration : CanvasLayer
         {
             _failTime -= real;
             float t = (float)Mathf.Clamp(_failTime / FailFlashSeconds, 0.0, 1.0);
-            ((ShaderMaterial)_failFlash.Material).SetShaderParameter("strength", t);
+            ((ShaderMaterial)_failFlash.Material).SetShaderParameter(StrengthUniform, t);
             if (_failTime <= 0)
             {
                 _failFlash.Visible = false;
@@ -217,7 +217,7 @@ void fragment() {
         Say(why);
         _failTime = FailFlashSeconds;
         _failFlash.Visible = true;
-        ((ShaderMaterial)_failFlash.Material).SetShaderParameter("strength", 1f);
+        ((ShaderMaterial)_failFlash.Material).SetShaderParameter(StrengthUniform, 1f);
         if (!Active) Engine.TimeScale = FailTimeScale;
     }
 
@@ -566,11 +566,13 @@ void fragment() {
         _ray ??= new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World };
         _ray.From = origin;
         _ray.To = origin + direction * 80f;
-        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        float solid = hit.Count > 0 ? origin.DistanceTo((Vector3)hit["position"]) : float.MaxValue;
+        using var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        float solid = hit.Count > 0 ? origin.DistanceTo((Vector3)hit[HitPosition]) : float.MaxValue;
         return aim.Touch(origin.ToNumerics(), direction.ToNumerics(), (Player?.GlobalPosition ?? origin).ToNumerics(), solid);
     }
 
+    private static readonly Variant HitPosition = "position";
+    private static readonly StringName StrengthUniform = "strength";
     private PhysicsRayQueryParameters3D? _ray;
 
     private Vector3 OnGround(System.Numerics.Vector2 at)
