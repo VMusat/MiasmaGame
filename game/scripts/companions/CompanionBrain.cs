@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using MiasmaGame.Characters;
 using MiasmaGame.Simulation;
+using MiasmaGame.World;
 using NVector2 = System.Numerics.Vector2;
 
 namespace MiasmaGame.Companions;
@@ -34,18 +35,21 @@ public partial class CompanionBrain : Node
     /// <summary>What makes this one different from the others.</summary>
     [Export] public ulong Seed = 1;
 
-    private const float ArriveAt = 0.35f, WaypointAt = 0.5f, StuckCheck = 2f, StuckMoved = 0.5f;
+    private const float ArriveAt = 0.35f, WaypointAt = 0.5f, TakeOffAt = 0.3f, LinkPatience = 2.5f, StuckCheck = 2f, StuckMoved = 0.5f;
 
     private readonly RandomNumberGenerator _random = new();
-    private readonly List<NVector2> _path = new(64);
+    private readonly List<PathStep> _path = new(64);
     private CompanionGroup? _group;
     private int _next;
     private float _side = 1f, _pace = 1f, _reaction, _swayRate, _swayPhase;
     private float _whimAngle, _whimDistance, _whimLeft, _lookYaw, _lookLeft;
     private float _untilPath, _wait, _time;
     private bool _moving;
-    private NVector2 _goal, _orderPoint, _stuckFrom, _detour;
+    private NVector2 _stuckFrom, _detour;
+    private Vector3 _orderPoint;
     private float _stuckTime, _detourLeft;
+    private float _stopShort, _linkTime, _jumpAgain, _noWayFor;
+    private int _raisedAt = -1;
 
     public CompanionOrder Order { get; private set; } = CompanionOrder.Free;
 
@@ -54,6 +58,15 @@ public partial class CompanionBrain : Node
 
     /// <summary>Free and with the player inside the miasma: it is waiting outside.</summary>
     public bool WaitingOutside { get; private set; }
+
+    /// <summary>Its own paths: what it can do is not what the others can.</summary>
+    public CompanionPathfinder? Finder { get; private set; }
+
+    /// <summary>It stands on a log or a rock.</summary>
+    public bool Raised => _raisedAt >= 0;
+
+    /// <summary>It cannot get to the player and waits where the way ends.</summary>
+    public bool NoWay { get; private set; }
 
     /// <summary>Times it had to get itself unstuck.</summary>
     public int StuckCount { get; private set; }
@@ -85,19 +98,24 @@ public partial class CompanionBrain : Node
     public void Join(CompanionGroup group, int index)
     {
         _group = group;
+        SetAbility(WalkerAbility.Full);
         _side = index % 2 == 0 ? 1f : -1f;
         _reaction = _random.RandfRange(group.Tuning.ReactionMin, group.Tuning.ReactionMax);
         NewWhim();
         _untilPath = index * 0.13f; // searches take turns
     }
 
+    /// <summary>What it can get over: from now on its paths take it into account.</summary>
+    public void SetAbility(WalkerAbility ability) => Finder = new CompanionPathfinder(_group!.Surfaces!, ability);
+
     /// <summary>Gives an order. It reacts after its own reaction time, with a small nod.</summary>
-    public void Obey(CompanionOrder order, NVector2 point = default)
+    public void Obey(CompanionOrder order, Vector3 point = default)
     {
         Order = order;
         _orderPoint = point;
         Arrived = false;
-        WaitingOutside = false;
+        WaitingOutside = NoWay = false;
+        _noWayFor = 0f;
         _detourLeft = 0f;
         _wait = _reaction;
         _untilPath = 0f;
@@ -109,6 +127,9 @@ public partial class CompanionBrain : Node
     {
         Body!.Teleport(feet);
         _path.Clear();
+        _raisedAt = -1;
+        NoWay = false;
+        _noWayFor = _linkTime = 0f;
         _moving = false;
         _untilPath = 0f;
         _detourLeft = 0f;
@@ -117,7 +138,7 @@ public partial class CompanionBrain : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Body is null || _group?.Leader is null || _group.Finder is null) return;
+        if (Body is null || _group?.Leader is null || Finder is null) return;
         if (!Active)
         {
             Body.Command = default;
@@ -126,6 +147,8 @@ public partial class CompanionBrain : Node
         float dt = (float)delta;
         _time += dt;
         NVector2 here = Position2D;
+        bool grounded = Body.State == MobilityState.Grounded;
+        if (grounded) _raisedAt = _group.Surfaces!.RaisedAt(CompanionGroup.Core(Body.GlobalPosition));
         if (_wait > 0f)
         {
             // It has heard: looks at the player for a moment, then acts.
@@ -138,11 +161,13 @@ public partial class CompanionBrain : Node
         if (_whimLeft <= 0f) NewWhim();
         _detourLeft -= dt;
         _untilPath -= dt;
-        if (_untilPath <= 0f)
+        // Half way up or down it finishes that first.
+        if (_untilPath <= 0f && grounded && _linkTime <= 0f)
         {
             _untilPath = _group.Tuning.PathInterval;
             ChooseGoal(here);
         }
+        UpdateNoWay(dt, here);
 
         NVector2 along = FollowPath(here, out float remaining);
         UpdateMoving(remaining);
@@ -156,9 +181,14 @@ public partial class CompanionBrain : Node
             float top = sprint ? Body.RunSpeed : Body.MoveSpeed;
             // Slows down on arrival, but never below the player's own speed while following.
             amount = Mathf.Clamp(Mathf.Max(remaining / 1.2f, leaderSpeed / top), 0.35f, 1f) * (remaining > 3f ? 1f : _pace);
-            along = Sway(here, along, remaining);
+            if (OnNarrow || NextIsNarrow) sprint = false;
+            if (_linkTime <= 0f) along = Sway(here, along, remaining);
         }
-        NVector2 move = along * amount + KeepRoom(here);
+        bool jump = TakeLink(here, dt, grounded, ref along, ref amount, ref sprint);
+        NVector2 room = _linkTime > 0f ? NVector2.Zero : KeepRoom(here);
+        // On a log there is no stepping aside: only forwards or back.
+        if (OnNarrow) room = Along * NVector2.Dot(room, Along) * 0.5f;
+        NVector2 move = along * amount + room;
         if (move.Length() > 1f) move = NVector2.Normalize(move);
         if (move.Length() < 0.08f) move = NVector2.Zero;
         WatchForStuck(here, dt, amount > 0.3f);
@@ -166,6 +196,7 @@ public partial class CompanionBrain : Node
         {
             Move = new Vector3(move.X, 0f, move.Y),
             Sprint = sprint,
+            JumpPressed = jump,
             Look = amount > 0f ? Vector3.Zero : LookAround(here, dt),
         };
     }
@@ -176,7 +207,8 @@ public partial class CompanionBrain : Node
     {
         CompanionGroup g = _group!;
         CompanionTuning t = g.Tuning;
-        CompanionPathfinder finder = g.Finder!;
+        CompanionPathfinder finder = Finder!;
+        _stopShort = 0f;
         WaitingOutside = false;
         MiasmaAversion aversion = Order switch
         {
@@ -188,26 +220,142 @@ public partial class CompanionBrain : Node
         // A little ahead of where the player is now, so that following does not mean stop and go.
         NVector2 lead = g.LeaderPosition + g.LeaderVelocity * 0.5f;
         NVector2 goal;
+        Vector3? exact = null;
+        bool follows = false;
         if (WantsOut && g.NearestClear(here, out NVector2 clear)) goal = clear;
         else if (_detourLeft > 0f) goal = _detour;
+        else if (Order == CompanionOrder.GoThere)
+        {
+            goal = default;
+            exact = _orderPoint;
+        }
+        else if (g.LeaderRaisedAt >= 0)
+        {
+            // The player is up on something: behind them, one after the other, wherever the path then runs.
+            goal = default;
+            exact = g.LeaderFeet;
+            follows = true;
+            _stopShort = QueueGap(t);
+        }
         else
         {
+            follows = true;
             goal = Order switch
             {
-                CompanionOrder.GoThere => _orderPoint,
                 CompanionOrder.Close => lead + Turn(g.LeaderHeading, _side * 125f) * t.CloseDistance,
                 CompanionOrder.KeepDistance => lead + Turn(g.LeaderHeading, _side * 160f) * t.KeepDistance,
                 _ => FreePlace(here, lead, aversion),
             };
         }
-        if (!finder.NearestReachable(here, goal, out _goal) || !finder.Find(here, _goal, g.Thickness, aversion, _path))
+        System.Numerics.Vector3 feet = CompanionGroup.Core(Body!.GlobalPosition), to = CompanionGroup.Core(exact ?? g.OnGround(goal));
+        if (exact is null && finder.NearestReachable(feet, to, out System.Numerics.Vector3 near)) to = near;
+        // With no way to the player it stays put, even if the miasma opens for a moment: it would be caught half way.
+        if (follows && NoWay && NVector2.Distance(g.LeaderPosition, _noWayLeader) < 4f)
         {
-            _untilPath = 1f; // no way: do not search the whole map again at once
+            if (g.ThicknessAt(here) <= MiasmaAversion.Careful.Tolerated)
+            {
+                _path.Clear();
+                return;
+            }
+            if (g.NearestClear(here, out NVector2 back))
+            {
+                to = CompanionGroup.Core(g.OnGround(back));
+                follows = false;
+                _stopShort = 0f;
+            }
+        }
+        // Following, it does not go off on a detour that leaves the player alone; sent somewhere, it does.
+        Leash leash = follows
+            ? new Leash(g.LeaderPosition, Mathf.Max(t.DetourUpTo, NVector2.Distance(here, g.LeaderPosition) + 2f))
+            : default;
+        PathResult result = finder.Find(feet, to, g.Thickness, aversion, _path, leash);
+        _partial = result != PathResult.Full || (NoWay && !follows && Order != CompanionOrder.GoThere);
+        if (_partial) _stopShort = 0f;
+        if (result == PathResult.None)
+        {
+            _untilPath = 1f; // do not search the whole map again at once
             return;
         }
-        // The first point is the centre of the cell it is in: turning back to it would look odd.
-        _next = _path.Count > 1 && finder.IsClear(here, _path[1]) ? 1 : 0;
-        _path[^1] = _goal;
+        // The first point is the middle of the cell it is in: turning back to it would look odd.
+        bool skip = _path.Count > 1 && (_path[0].Raised
+            ? _path[1].Kind == StepKind.Walk
+            : !_path[1].Raised && finder.IsClear(here, _path[1].Flat));
+        _next = skip ? 1 : 0;
+        // Its exact place, unless it is up on something (the points there are where one stands).
+        if (!_partial && !_path[^1].Raised) _path[^1] = _path[^1] with { Position = to };
+    }
+
+    private bool _partial;
+    private NVector2 _noWayLeader;
+
+    /// <summary>How far behind the player it keeps on a log: one after the other.</summary>
+    private float QueueGap(CompanionTuning t)
+    {
+        float first = Order == CompanionOrder.KeepDistance ? t.KeepDistance * 0.7f : t.CloseDistance;
+        return first + (_side > 0f ? 0f : 1.6f);
+    }
+
+    /// <summary>Notices, after a moment, that it cannot follow; and that it can again.</summary>
+    private void UpdateNoWay(float dt, NVector2 here)
+    {
+        if (NoWay && NVector2.Distance(_group!.LeaderPosition, _noWayLeader) >= 4f && !_partial) _noWayFor = 0f;
+        bool cannot = _partial && Order != CompanionOrder.GoThere && !WantsOut && !_moving
+            && NVector2.Distance(here, _group!.LeaderPosition) > _group.Tuning.FreeFar + 1f;
+        _noWayFor = cannot ? _noWayFor + dt : _partial ? _noWayFor : 0f;
+        bool now = _noWayFor > 1.2f;
+        if (now == NoWay) return;
+        NoWay = now;
+        _noWayLeader = _group!.LeaderPosition;
+        if (now) _group.OnNoWay(this);
+    }
+
+    // ---- Up onto things, along them and down again.
+
+    private bool OnNarrow => _raisedAt >= 0 && _group!.Surfaces!.Points[_raisedAt].Narrow;
+
+    private NVector2 Along => _group!.Surfaces!.Points[_raisedAt].Along;
+
+    private bool NextIsNarrow => _next < _path.Count && _path[_next].Narrow;
+
+    /// <summary>
+    /// The next point is up or down from here: goes straight at it, jumps when it is near enough, and does nothing else
+    /// until it is there. True on the tick it jumps.
+    /// </summary>
+    private bool TakeLink(NVector2 here, float dt, bool grounded, ref NVector2 along, ref float amount, ref bool sprint)
+    {
+        if (_next >= _path.Count || _path[_next].Kind == StepKind.Walk || (_linkTime <= 0f && !_moving))
+        {
+            _linkTime = 0f;
+            return false;
+        }
+        PathStep step = _path[_next];
+        NVector2 to = step.Flat - here;
+        float off = to.Length();
+        bool there = grounded && off < 0.45f && Mathf.Abs(Body!.GlobalPosition.Y - step.Position.Y) < 0.5f;
+        _linkTime += dt;
+        if (there || _linkTime > LinkPatience)
+        {
+            if (!there)
+            {
+                StuckCount++;
+                Finder!.Discourage(step.Position);
+            }
+            else if (_next < _path.Count - 1) _next++;
+            _linkTime = 0f;
+            _untilPath = 0f;
+            _jumpAgain = 0f;
+            ResetStuck();
+            return false;
+        }
+        sprint = false;
+        along = off > 1e-3f ? to / off : NVector2.Zero;
+        // In the air over it: slows down, or it would fly past a log.
+        amount = grounded || Body!.State == MobilityState.Climbing ? 1f : Mathf.Clamp(off / 0.6f, 0f, 1f);
+        _jumpAgain -= dt;
+        if (step.Kind != StepKind.Up || !grounded || _jumpAgain > 0f || off > 1.45f) return false;
+        if (step.Position.Y - Body!.GlobalPosition.Y < WalkSurfaces.StepHeight) return false;
+        _jumpAgain = 0.7f;
+        return true;
     }
 
     /// <summary>
@@ -261,11 +409,18 @@ public partial class CompanionBrain : Node
     {
         remaining = 0f;
         if (_path.Count == 0) return NVector2.Zero;
-        while (_next < _path.Count - 1 && NVector2.Distance(here, _path[_next]) < WaypointAt) _next++;
-        NVector2 to = _path[_next] - here;
+        while (_next < _path.Count - 1 && _path[_next].Kind == StepKind.Walk)
+        {
+            // Before a jump it lines up properly.
+            float at = _path[_next + 1].Kind == StepKind.Up ? TakeOffAt : WaypointAt;
+            if (NVector2.Distance(here, _path[_next].Flat) >= at) break;
+            _next++;
+        }
+        NVector2 to = _path[_next].Flat - here;
         remaining = to.Length();
         NVector2 along = remaining > 1e-3f ? to / remaining : NVector2.Zero;
-        for (int k = _next + 1; k < _path.Count; k++) remaining += NVector2.Distance(_path[k - 1], _path[k]);
+        for (int k = _next + 1; k < _path.Count; k++) remaining += NVector2.Distance(_path[k - 1].Flat, _path[k].Flat);
+        remaining = Mathf.Max(0f, remaining - _stopShort);
         return along;
     }
 
@@ -302,9 +457,9 @@ public partial class CompanionBrain : Node
     /// <summary>A slight weave of its own, only with room to spare: nobody walks along a ruler.</summary>
     private NVector2 Sway(NVector2 here, NVector2 along, float remaining)
     {
-        if (remaining < 1.5f) return along;
+        if (remaining < 1.5f || Raised || (_next < _path.Count && _path[_next].Raised)) return along;
         NVector2 swayed = Turn(along, 11f * Mathf.Sin(_swayPhase + _time * _swayRate * Mathf.Tau));
-        return _group!.Finder!.IsClear(here, here + swayed * 1.2f) ? swayed : along;
+        return Finder!.IsClear(here, here + swayed * 1.2f) ? swayed : along;
     }
 
     /// <summary>Keeps its distance to the player and the others, and steps aside when the player walks at it.</summary>
@@ -357,10 +512,11 @@ public partial class CompanionBrain : Node
         if (!stuck) return;
         StuckCount++;
         _untilPath = 0f;
+        if (Raised) return; // no wandering about up there
         for (int k = 0; k < 6; k++)
         {
             NVector2 near = here + Turn(NVector2.UnitX, _random.RandfRange(0f, 360f)) * _random.RandfRange(1.2f, 2.5f);
-            if (!_group!.Finder!.IsClear(near, near)) continue;
+            if (!Finder!.IsClear(near, near)) continue;
             _detour = near;
             _detourLeft = 1.2f;
             return;

@@ -27,6 +27,10 @@ public partial class CompanionTuning : Resource
     /// <summary>Distance to the player at which it stops waiting and comes anyway.</summary>
     [Export] public float FreeWaitsUpTo = 14f;
 
+    [ExportGroup("Way round")]
+    /// <summary>Following, how far from the player a detour may lead before it rather waits and says so.</summary>
+    [Export] public float DetourUpTo = 15f;
+
     [ExportGroup("Go there")]
     [Export] public float GoRange = 40f;
 

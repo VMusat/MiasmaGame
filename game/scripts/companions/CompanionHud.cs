@@ -64,6 +64,7 @@ public partial class CompanionHud : CanvasLayer
         if (Group is null) return;
         Group.Ordered += OnOrdered;
         Group.StateChanged += OnStateChanged;
+        Group.LostTheWay += OnLostTheWay;
     }
 
     public override void _ExitTree()
@@ -71,6 +72,7 @@ public partial class CompanionHud : CanvasLayer
         if (Group is null) return;
         Group.Ordered -= OnOrdered;
         Group.StateChanged -= OnStateChanged;
+        Group.LostTheWay -= OnLostTheWay;
     }
 
     private Label NewLabel(string name, int size)
@@ -81,6 +83,17 @@ public partial class CompanionHud : CanvasLayer
         label.AddThemeConstantOverride("outline_size", 4);
         AddChild(label);
         return label;
+    }
+
+    private void OnLostTheWay(CompanionBrain who) => Say($"{who.DisplayName}: I see no way across", Amber);
+
+    /// <summary>The last thing said (for tests).</summary>
+    public string News => _newsLeft > 0 ? _news.Text : "";
+
+    private void Say(string text, Color color)
+    {
+        (_news.Text, _news.Modulate) = (text, color);
+        _newsLeft = 3.5;
     }
 
     private void OnStateChanged(CompanionCondition who, CompanionState before)
@@ -153,7 +166,11 @@ public partial class CompanionHud : CanvasLayer
         _order.Text = !anyone ? "No companions left" : _refused ? "No way there" : "Companions: " + Describe(Group.Order);
         _order.Modulate = _refused ? new Color(1f, 0.5f, 0.4f) : Colors.White.Lerp(Amber, (float)(_flash / 0.6));
         _mark.Visible = anyone && Group.Order == CompanionOrder.GoThere;
-        if (_mark.Visible) _mark.GlobalPosition = Group.OrderPoint + Vector3.Up * 0.1f;
+        if (_mark.Visible)
+        {
+            _mark.GlobalPosition = Group.OrderPoint + Vector3.Up * 0.1f;
+            _mark.Scale = Vector3.One * (Group.OrderPointIsNarrow ? 0.5f : 1f);
+        }
 
         Vector2 screen = GetViewport().GetVisibleRect().Size;
         _order.Position = new Vector2(screen.X - 516f, screen.Y - 62f);

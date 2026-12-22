@@ -46,6 +46,15 @@ public partial class CompanionGroup : Node3D
     /// <summary>Raised when one falls, starts to scar, is lost or gets up: who, and how it was before.</summary>
     public event Action<CompanionCondition, CompanionState>? StateChanged;
 
+    /// <summary>Raised when one finds no way to follow the player.</summary>
+    public event Action<CompanionBrain>? LostTheWay;
+
+    internal void OnNoWay(CompanionBrain who)
+    {
+        GD.Print($"Companions: {who.DisplayName} sees no way to the player");
+        LostTheWay?.Invoke(who);
+    }
+
     internal void OnStateChanged(CompanionCondition who, CompanionState before)
     {
         if (who.Fate.State == CompanionState.Lost) who.Brain!.Gone = true;
@@ -75,13 +84,24 @@ public partial class CompanionGroup : Node3D
         GatherAroundLeader();
     }
 
-    /// <summary>Shared by all: they search in turns, on the physics thread.</summary>
+    /// <summary>For the group's own questions, with the player's abilities; each companion has another with its own.</summary>
     public CompanionPathfinder? Finder { get; private set; }
+
+    /// <summary>The ground and the tops of logs and rocks, shared by all.</summary>
+    public WalkSurfaces? Surfaces { get; private set; }
+
+    /// <summary>The log or rock the player stands on (index in <see cref="WalkSurfaces.Points"/>), or -1.</summary>
+    public int LeaderRaisedAt { get; private set; } = -1;
+
+    public Vector3 LeaderFeet => Leader?.GlobalPosition ?? default;
 
     public CompanionOrder Order { get; private set; } = CompanionOrder.Free;
 
     /// <summary>Where they were last sent (world), with <see cref="CompanionOrder.GoThere"/>.</summary>
     public Vector3 OrderPoint { get; private set; }
+
+    /// <summary>They were sent onto a log: there is little room.</summary>
+    public bool OrderPointIsNarrow { get; private set; }
 
     /// <summary>Raised after an order: the order, and whether it can be done.</summary>
     public event Action<CompanionOrder, bool>? Ordered;
@@ -101,7 +121,8 @@ public partial class CompanionGroup : Node3D
     {
         _world = world;
         // The body is 0.35 m in radius: the rest is margin, because paths go from cell to cell.
-        Finder = new CompanionPathfinder(new WalkabilityMap(world, characterRadius: 0.6f));
+        Surfaces = new WalkSurfaces(world, new WalkabilityMap(world, characterRadius: 0.6f));
+        Finder = new CompanionPathfinder(Surfaces, WalkerAbility.Full);
         _noMiasma = new float[Finder.Map.Cells * Finder.Map.Cells];
         foreach (Node child in GetChildren())
         {
@@ -125,10 +146,15 @@ public partial class CompanionGroup : Node3D
         {
             if (!_members[k].Active) continue;
             float side = k % 2 == 0 ? 1f : -1f;
-            Finder.NearestReachable(LeaderPosition, LeaderPosition + new NVector2(side * 2f, 2f + k), out NVector2 at);
-            _members[k].PlaceAt(OnGround(at));
+            NVector2 beside = LeaderPosition + new NVector2(side * 2f, 2f + k);
+            Finder.NearestReachable(Core(OnGround(LeaderPosition)), Core(OnGround(beside)), out System.Numerics.Vector3 at);
+            _members[k].PlaceAt(OnGround(new NVector2(at.X, at.Z)));
         }
     }
+
+    /// <summary>To the core's own vectors, and back.</summary>
+    public static System.Numerics.Vector3 Core(Vector3 v) => new(v.X, v.Y, v.Z);
+    public static Vector3 Scene(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
     public Vector3 OnGround(NVector2 p) => new(p.X, (_world?.Terrain.SampleHeight(p.X, p.Y) ?? 0f) + 0.05f, p.Y);
 
@@ -164,6 +190,8 @@ public partial class CompanionGroup : Node3D
     public override void _PhysicsProcess(double delta)
     {
         UpdateHelp();
+        // In the air (jumping about on the log) the last answer stands.
+        if (Surfaces is not null && Leader?.State == MobilityState.Grounded) LeaderRaisedAt = Surfaces.RaisedAt(Core(LeaderFeet));
         NVector2 v = LeaderVelocity;
         if (v.Length() < 0.5f) return;
         NVector2 blended = _heading + (NVector2.Normalize(v) - _heading) * Mathf.Min(1f, 2.5f * (float)delta);
@@ -211,30 +239,40 @@ public partial class CompanionGroup : Node3D
     public bool SendTo(Vector3 point)
     {
         if (Finder is null) return false;
+        int raised = Surfaces!.RaisedAt(Core(point));
+        bool narrow = raised >= 0 && Surfaces.Points[raised].Narrow;
+        if (raised < 0) point = OnGround(new NVector2(point.X, point.Z)); // the side of a rock or a trunk: its foot
         var at = new NVector2(point.X, point.Z);
         NVector2 way = at - LeaderPosition;
         NVector2 across = way.Length() > 0.1f ? new NVector2(-way.Y, way.X) / way.Length() : NVector2.UnitX;
+        // On a log there is only room one behind the other.
+        if (narrow) across = Surfaces.Points[raised].Along;
         bool anyone = false;
         for (int k = 0; k < _members.Count; k++)
         {
             CompanionBrain member = _members[k];
-            if (!member.Active) continue;
+            if (!member.Active || member.Finder is null) continue;
             float side = _members.Count == 1 ? 0f : (k % 2 == 0 ? 1f : -1f) * 0.9f;
-            if (!Finder.NearestReachable(member.Position2D, at + across * side, out NVector2 place)) continue;
-            if (NVector2.Distance(place, at) > SendTolerance) continue; // that is somewhere else
-            member.Obey(CompanionOrder.GoThere, place);
+            NVector2 own = at + across * side;
+            var place = new Vector3(own.X, raised >= 0 ? point.Y : OnGround(own).Y, own.Y);
+            if (!member.Finder.NearestReachable(Core(member.Body!.GlobalPosition), Core(place), out System.Numerics.Vector3 best)) continue;
+            Vector3 spot = Scene(best);
+            // Somewhere else: too far, or under the log it was sent onto.
+            if (new Vector2(spot.X - at.X, spot.Z - at.Y).Length() > SendTolerance || (raised >= 0 && spot.Y < point.Y - 0.7f)) continue;
+            member.Obey(CompanionOrder.GoThere, spot);
             anyone = true;
         }
         if (anyone)
         {
             Order = CompanionOrder.GoThere;
-            OrderPoint = OnGround(at);
+            OrderPointIsNarrow = narrow;
+            OrderPoint = raised >= 0 ? Scene(Surfaces.Points[raised].Position) : point;
         }
         Ordered?.Invoke(CompanionOrder.GoThere, anyone);
         return anyone;
     }
 
-    /// <summary>The ground in the middle of the view; beyond the range (or at the sky), the furthest place that way.</summary>
+    /// <summary>The ground, or the top of a log or rock, in the middle of the view; beyond the range (or at the sky), the furthest place that way.</summary>
     private bool PointedAt(out Vector3 point)
     {
         point = default;
@@ -243,9 +281,13 @@ public partial class CompanionGroup : Node3D
         Vector3 origin = camera.GlobalPosition, direction = -camera.GlobalBasis.Z, anchor = Leader.GlobalPosition;
         var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
         var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0)
+        float seen = hit.Count > 0 ? origin.DistanceTo((Vector3)hit["position"]) : 400f;
+        if (hit.Count > 0) point = (Vector3)hit["position"];
+        bool onTop = hit.Count > 0 && Surfaces!.RaisedAt(Core(point)) >= 0;
+        // A log from afar is a thin thing to aim at: passing close to its top, in front of whatever was hit, will do.
+        if (!onTop && NearTop(origin, direction, seen + 1f, out Vector3 top)) (point, seen) = (top, 0f);
+        if (hit.Count > 0 || seen == 0f)
         {
-            point = (Vector3)hit["position"];
             if (new Vector2(point.X - anchor.X, point.Z - anchor.Z).Length() <= Tuning.GoRange) return true;
         }
         var flat = new Vector2(direction.X, direction.Z);
@@ -254,5 +296,24 @@ public partial class CompanionGroup : Node3D
         float edge = (Finder?.Map.Cells ?? 1) - 0.5f;
         point = OnGround(new NVector2(Mathf.Clamp(anchor.X + flat.X, 0.5f, edge), Mathf.Clamp(anchor.Z + flat.Y, 0.5f, edge)));
         return true;
+    }
+
+    /// <summary>The top of a log the line of sight passes within half a metre of (more from afar), the nearest to it.</summary>
+    private bool NearTop(Vector3 origin, Vector3 direction, float upTo, out Vector3 top)
+    {
+        top = default;
+        float best = 1f;
+        foreach (RaisedPoint p in Surfaces!.Points)
+        {
+            if (!p.Narrow) continue;
+            Vector3 at = Scene(p.Position);
+            float along = (at - origin).Dot(direction);
+            if (along < 1f || along > upTo) continue;
+            float off = at.DistanceTo(origin + direction * along) / (0.55f + 0.015f * along);
+            if (off >= best) continue;
+            best = off;
+            top = at;
+        }
+        return best < 1f;
     }
 }
