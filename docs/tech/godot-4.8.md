@@ -208,3 +208,10 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 - Fog: https://docs.godotengine.org/en/stable/tutorials/3d/volumetric_fog.html, https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/fog_shader.html, https://docs.godotengine.org/en/stable/classes/class_fogvolume.html, https://docs.godotengine.org/en/stable/classes/class_imagetexture3d.html
 - Export: https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html
 - Godot 4.6 release notes (Jolt default, `load_steps`): https://godotengine.org/releases/4.6/
+
+## C# resources and the garbage collector (2026-12-22)
+- **Symptom:** Godot dies with `FATAL: Condition "gchandle.is_released()" is true` at `mono_object_disposed_baseref`, from `GodotObject.Finalize`, while a scene is being freed or loaded.
+- **Reading of it (hypothesis, no upstream report found):** a race between the finaliser thread and the main thread over a resource **with a C# script** (tuning, profiles) that is losing its last reference. More such resources per scene, more chances: it became repeatable when the companions' profiles were added.
+- **What avoids it (verified):** the scene stays loaded in a static field (`Forest._keptLoaded`), so its resources are never freed. The same run that crashed at the same point twice then passed. 60 reloads with only the usual resources did not reproduce it.
+- **Rule:** a scene with C# resources that is loaded more than once is kept loaded. Do not create and drop C# resources during play.
+- Side effect: a warning about 2 leaked `ObjectDB` instances at exit.

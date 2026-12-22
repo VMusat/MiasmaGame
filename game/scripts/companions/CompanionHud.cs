@@ -17,7 +17,7 @@ public partial class CompanionHud : CanvasLayer
     private const float Margin = 70f;
     private static readonly Color Alarm = new(1f, 0.45f, 0.4f);
     private readonly List<Label> _fallen = [];
-    private Label _order = null!, _keys = null!, _help = null!, _news = null!;
+    private Label _order = null!, _keys = null!, _help = null!, _news = null!, _people = null!;
     private double _newsLeft;
     private MeshInstance3D _mark = null!;
     private double _flash;
@@ -42,6 +42,8 @@ public partial class CompanionHud : CanvasLayer
         _keys = NewLabel("Keys", 13);
         _keys.Text = "1 Close   2 Keep distance   3 Go there   4 Free";
         _keys.Modulate = new Color(1f, 1f, 1f, 0.6f);
+        _people = NewLabel("People", 15);
+        _people.VerticalAlignment = VerticalAlignment.Bottom;
         _help = NewLabel("Help", 22);
         _news = NewLabel("News", 26);
         _help.HorizontalAlignment = _news.HorizontalAlignment = HorizontalAlignment.Center;
@@ -65,6 +67,10 @@ public partial class CompanionHud : CanvasLayer
         Group.Ordered += OnOrdered;
         Group.StateChanged += OnStateChanged;
         Group.LostTheWay += OnLostTheWay;
+        Group.QuirkFound += OnQuirkFound;
+        Group.Warned += OnWarned;
+        Group.PeopleChanged += ShowPeople;
+        ShowPeople();
     }
 
     public override void _ExitTree()
@@ -73,6 +79,9 @@ public partial class CompanionHud : CanvasLayer
         Group.Ordered -= OnOrdered;
         Group.StateChanged -= OnStateChanged;
         Group.LostTheWay -= OnLostTheWay;
+        Group.QuirkFound -= OnQuirkFound;
+        Group.Warned -= OnWarned;
+        Group.PeopleChanged -= ShowPeople;
     }
 
     private Label NewLabel(string name, int size)
@@ -87,13 +96,38 @@ public partial class CompanionHud : CanvasLayer
 
     private void OnLostTheWay(CompanionBrain who) => Say($"{who.DisplayName}: I see no way across", Amber);
 
-    /// <summary>The last thing said (for tests).</summary>
-    public string News => _newsLeft > 0 ? _news.Text : "";
+    private void OnQuirkFound(CompanionBrain who) => Say($"{who.DisplayName}: {CompanionSheet.Describe(who.Sheet.Quirk)}", Colors.White);
 
+    /// <summary>"The miasma is coming from the left": as the camera sees it.</summary>
+    private void OnWarned(CompanionBrain who, System.Numerics.Vector2 from)
+    {
+        if (GetViewport().GetCamera3D() is not { } camera) return;
+        Vector3 local = camera.GlobalBasis.Inverse() * new Vector3(from.X, 0f, from.Y);
+        string where = Mathf.Abs(local.X) > Mathf.Abs(local.Z) ? (local.X > 0f ? "on the right" : "on the left") : local.Z > 0f ? "behind us" : "ahead";
+        Say($"{who.DisplayName}: miasma coming, {where}!", Amber);
+    }
+
+    /// <summary>Things said wait for the one before; what happens to somebody (<see cref="OnStateChanged"/>) does not.</summary>
     private void Say(string text, Color color)
     {
-        (_news.Text, _news.Modulate) = (text, color);
-        _newsLeft = 3.5;
+        if (_said.Count < 4) _said.Enqueue((text, color));
+    }
+
+    private readonly Queue<(string Text, Color Color)> _said = [];
+
+    /// <summary>Who they are, in a few words (for tests).</summary>
+    public string PeopleText => _people.Text;
+
+    /// <summary>One line each: name, trade and what stands out. Provisional: later the player will talk to them.</summary>
+    private void ShowPeople()
+    {
+        var lines = new List<string>();
+        foreach (CompanionBrain m in Group!.Members)
+        {
+            if (m.Sheet.Trade == CompanionTrade.None) continue;
+            lines.Add($"{m.DisplayName} \u00b7 {m.Sheet.Trade} \u00b7 {string.Join(", ", m.Sheet.Words(m.QuirkKnown))}");
+        }
+        _people.Text = string.Join("\n", lines);
     }
 
     private void OnStateChanged(CompanionCondition who, CompanionState before)
@@ -107,6 +141,7 @@ public partial class CompanionHud : CanvasLayer
             _ => ($"{name} is up again", Colors.White),
         };
         _newsLeft = 3.5;
+        _said.Clear();
     }
 
     /// <summary>Over each fallen one, or at the edge of the screen on its side: name and seconds left.</summary>
@@ -175,11 +210,18 @@ public partial class CompanionHud : CanvasLayer
         Vector2 screen = GetViewport().GetVisibleRect().Size;
         _order.Position = new Vector2(screen.X - 516f, screen.Y - 62f);
         _keys.Position = new Vector2(screen.X - 516f, screen.Y - 32f);
+        _people.Position = new Vector2(screen.X - 616f, screen.Y - 116f);
+        _people.Size = new Vector2(600f, 48f);
         _order.Size = _keys.Size = new Vector2(500f, 24f);
 
         ShowFallen(screen);
         ShowHelp(screen);
         _newsLeft -= delta;
+        if (_newsLeft <= 0 && _said.TryDequeue(out (string Text, Color Color) next))
+        {
+            (_news.Text, _news.Modulate) = next;
+            _newsLeft = 3.0;
+        }
         _news.Visible = _newsLeft > 0;
         _news.Position = new Vector2(screen.X * 0.5f - 300f, screen.Y * 0.16f);
         _news.Size = new Vector2(600f, 36f);

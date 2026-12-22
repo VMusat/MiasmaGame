@@ -86,7 +86,7 @@ public sealed class CompanionPathfinder
     private readonly float[] _cost, _priority;
     // Which connected area each node belongs to (-1 = not walkable): gaps closed off by trunks lead nowhere.
     private readonly int[] _area;
-    // Per area: another one that can be dropped down to, or -1.
+    // Per area with no ground of its own (a top with no way back up): the biggest one it can be dropped down to, or -1.
     private int[] _below = [];
     private readonly int[] _parent, _seen, _closed, _heap, _heapSlot, _chain;
     private readonly StepKind[] _via;
@@ -179,10 +179,16 @@ public sealed class CompanionPathfinder
         }
         _below = new int[areas];
         Array.Fill(_below, -1);
+        var ground = new int[areas];
+        for (int i = 0; i < _ground; i++)
+        {
+            if (_area[i] >= 0) ground[_area[i]]++;
+        }
         foreach (WalkLink link in _links)
         {
             int from = _area[link.From], to = _area[link.To];
-            if (from != to && _below[from] < 0) _below[from] = to;
+            if (from == to || ground[from] > 0) continue;
+            if (_below[from] < 0 || ground[to] > ground[_below[from]]) _below[from] = to;
         }
     }
 
@@ -274,8 +280,8 @@ public sealed class CompanionPathfinder
     private int GroundGoal(int start, Vector3 p)
     {
         int area = _area[start];
-        // From a top there may be no way back up to, the ground is another area.
-        if (start >= _ground && _below[area] >= 0) area = _below[area];
+        // Up on a top it could not get back onto: the ground is another area.
+        if (_below[area] >= 0) area = _below[area];
         return NearestWalkableCell(new Vector2(p.X, p.Z), area);
     }
 

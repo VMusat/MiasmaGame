@@ -19,8 +19,16 @@ public partial class Forest : Node3D
     public ThirdPersonCamera CameraRig { get; private set; } = null!;
     public MiasmaSystem Miasma { get; private set; } = null!;
 
+    /// <summary>
+    /// The scene file stays loaded once used. Its settings are C# resources, and Godot 4.8 can crash when the garbage
+    /// collector finalises one just as the scene is being freed ("gchandle.is_released()", docs/tech/godot-4.8.md);
+    /// kept loaded they are never freed. Loading the level again is also quicker.
+    /// </summary>
+    private static PackedScene? _keptLoaded;
+
     public override void _Ready()
     {
+        if (SceneFilePath.Length > 0) _keptLoaded ??= GD.Load<PackedScene>(SceneFilePath);
         World = WorldGenerator.Generate(new WorldLayout());
         GetNode<WorldBuilder>("World").Build(World);
         Miasma = GetNode<MiasmaSystem>("Miasma");

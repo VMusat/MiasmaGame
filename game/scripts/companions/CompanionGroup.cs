@@ -19,12 +19,14 @@ namespace MiasmaGame.Companions;
 public partial class CompanionGroup : Node3D
 {
     private static readonly StringName ActionClose = "order_close", ActionDistance = "order_distance",
-        ActionGo = "order_go", ActionFree = "order_free", ActionRescue = "rescue", ActionReset = "miasma_reset";
+        ActionGo = "order_go", ActionFree = "order_free", ActionRescue = "rescue", ActionReset = "miasma_reset", ActionOthers = "companions_others";
 
     [Export] public MobilityCharacter? Leader;
     [Export] public ThirdPersonCamera? CameraRig;
     [Export] public MiasmaSystem? Miasma;
     [Export] public CompanionTuning Tuning = new();
+    /// <summary>Who turns up in the places left to chance. The debug key (F9) goes on to the next number.</summary>
+    [Export] public ulong Chance = 1;
 
     // How far (m) from the point asked for they may end up: in a dense forest the exact spot is often a trunk.
     private const float SendTolerance = 3.5f;
@@ -135,8 +137,56 @@ public partial class CompanionGroup : Node3D
         }
         for (int k = 0; k < _members.Count; k++) _members[k].Join(this, k);
         foreach (CompanionCondition condition in _conditions) condition.Join(this);
+        List<CompanionSheet> anybody = CompanionRoster.Draw(Chance, _members.Count);
+        for (int k = 0; k < _members.Count; k++)
+        {
+            if (_members[k].Profile is { } profile) Cast(k, profile.Random ? anybody[k] : profile.ToSheet());
+        }
         GatherAroundLeader();
     }
+
+    /// <summary>Somebody takes the place of a member, as fresh as they come.</summary>
+    public void Cast(int member, CompanionSheet sheet)
+    {
+        CompanionBrain brain = _members[member];
+        brain.Become(sheet);
+        brain.Gone = false;
+        brain.Active = true;
+        foreach (CompanionCondition condition in _conditions)
+        {
+            if (condition.Brain == brain) condition.Join(this);
+        }
+        GD.Print($"Companions: {sheet.Name}, {sheet.Trade}, {sheet.Quirk}{(sheet.QuirkHidden ? " (hidden)" : "")}");
+        PeopleChanged?.Invoke();
+    }
+
+    /// <summary>Other people by chance in every place (debug).</summary>
+    public void CastByChance(ulong chance)
+    {
+        Chance = chance;
+        GD.Print($"Companions by chance, number {chance}");
+        List<CompanionSheet> people = CompanionRoster.Draw(chance, _members.Count);
+        for (int k = 0; k < _members.Count; k++) Cast(k, people[k]);
+        GatherAroundLeader();
+        Give(CompanionOrder.Free);
+    }
+
+    /// <summary>Raised when somebody else takes a place, or more is known about one.</summary>
+    public event Action? PeopleChanged;
+
+    /// <summary>Raised when a hidden quirk comes out.</summary>
+    public event Action<CompanionBrain>? QuirkFound;
+
+    /// <summary>Raised when a watchful one sees the miasma coming: who, and from where (world, from the player).</summary>
+    public event Action<CompanionBrain, NVector2>? Warned;
+
+    internal void OnQuirkFound(CompanionBrain who)
+    {
+        QuirkFound?.Invoke(who);
+        PeopleChanged?.Invoke();
+    }
+
+    private readonly CompanionLookout _lookout = new();
 
     /// <summary>Puts every standing companion next to the player (level start, coming back after the end).</summary>
     public void GatherAroundLeader()
@@ -192,6 +242,11 @@ public partial class CompanionGroup : Node3D
         UpdateHelp();
         // In the air (jumping about on the log) the last answer stands.
         if (Surfaces is not null && Leader?.State == MobilityState.Grounded) LeaderRaisedAt = Surfaces.RaisedAt(Core(LeaderFeet));
+        if (Finder is not null && _lookout.Watch(this, (float)delta, out CompanionBrain who, out NVector2 from))
+        {
+            Warned?.Invoke(who, from);
+            who.ShowQuirk(CompanionQuirk.KeenEyed);
+        }
         NVector2 v = LeaderVelocity;
         if (v.Length() < 0.5f) return;
         NVector2 blended = _heading + (NVector2.Normalize(v) - _heading) * Mathf.Min(1f, 2.5f * (float)delta);
@@ -218,6 +273,7 @@ public partial class CompanionGroup : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event.IsActionPressed(ActionReset)) Restore();
+        if (@event.IsActionPressed(ActionOthers)) CastByChance(Chance + 1);
         if (@event.IsActionPressed(ActionClose)) Give(CompanionOrder.Close);
         else if (@event.IsActionPressed(ActionDistance)) Give(CompanionOrder.KeepDistance);
         else if (@event.IsActionPressed(ActionFree)) Give(CompanionOrder.Free);

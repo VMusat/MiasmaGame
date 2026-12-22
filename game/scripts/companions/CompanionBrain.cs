@@ -24,16 +24,29 @@ public enum CompanionOrder
 /// <summary>
 /// A companion's mind (Milestone 6): every physics tick decides where it wants to be and fills the
 /// <see cref="CharacterCommand"/> of its body, the same controller the player has. Paths come from
-/// <see cref="CompanionPathfinder"/>, which knows where the miasma is. Each companion has its own seed, which fixes
-/// its side, pace, reaction time, sway and whims: no two walk alike, and the same run always repeats.
+/// <see cref="CompanionPathfinder"/>, which knows where the miasma is. How it goes about it all depends on who it is
+/// (<see cref="CompanionSheet"/>).
 /// </summary>
 public partial class CompanionBrain : Node
 {
     [Export] public MobilityCharacter? Body;
-    [Export] public string DisplayName = "Companion";
-    [Export] public Color Color = new(0.2f, 0.65f, 0.6f);
-    /// <summary>What makes this one different from the others.</summary>
-    [Export] public ulong Seed = 1;
+    /// <summary>Who it is: made by hand or by chance. None: as plain as can be.</summary>
+    [Export] public CompanionProfile? Profile;
+
+    public CompanionSheet Sheet { get; private set; } = new("Companion", CompanionTrade.None, CompanionStats.Plain);
+
+    /// <summary>How it really is, quirk included.</summary>
+    public CompanionStats Stats { get; private set; } = CompanionStats.Plain;
+
+    public string DisplayName => Sheet.Name;
+
+    public Color Color => CompanionPalette.Of(Sheet.Look);
+
+    /// <summary>Does the player know about its quirk?</summary>
+    public bool QuirkKnown { get; private set; } = true;
+
+    /// <summary>It is somebody else now.</summary>
+    public event Action? Changed;
 
     private const float ArriveAt = 0.35f, WaypointAt = 0.5f, TakeOffAt = 0.3f, LinkPatience = 2.5f, StuckCheck = 2f, StuckMoved = 0.5f;
 
@@ -41,10 +54,11 @@ public partial class CompanionBrain : Node
     private readonly List<PathStep> _path = new(64);
     private CompanionGroup? _group;
     private int _next;
-    private float _side = 1f, _pace = 1f, _reaction, _swayRate, _swayPhase;
+    private float _side = 1f, _pace = 1f, _reaction, _slack = 1f, _balkedUntil, _onNarrowFor, _swayRate, _swayPhase;
     private float _whimAngle, _whimDistance, _whimLeft, _lookYaw, _lookLeft;
     private float _untilPath, _wait, _time;
     private bool _moving;
+    private int _orders;
     private NVector2 _stuckFrom, _detour;
     private Vector3 _orderPoint;
     private float _stuckTime, _detourLeft;
@@ -88,21 +102,50 @@ public partial class CompanionBrain : Node
     public override void _Ready()
     {
         ProcessPhysicsPriority = -1; // decides before its body moves
-        _random.Seed = Seed;
-        _pace = _random.RandfRange(0.94f, 1f);
-        _swayRate = _random.RandfRange(0.25f, 0.45f);
-        _swayPhase = _random.RandfRange(0f, Mathf.Tau);
     }
 
     /// <summary>Joins a group. <paramref name="index"/> gives it its side, so two never want the same place.</summary>
     public void Join(CompanionGroup group, int index)
     {
         _group = group;
-        SetAbility(WalkerAbility.Full);
         _side = index % 2 == 0 ? 1f : -1f;
-        _reaction = _random.RandfRange(group.Tuning.ReactionMin, group.Tuning.ReactionMax);
-        NewWhim();
+        Become(Sheet);
         _untilPath = index * 0.13f; // searches take turns
+    }
+
+    /// <summary>
+    /// Takes on somebody's character. Its seed fixes its pace, reaction time, sway and whims: no two walk alike, and the
+    /// same run always repeats.
+    /// </summary>
+    public void Become(CompanionSheet sheet)
+    {
+        Sheet = sheet;
+        Stats = sheet.Effective;
+        QuirkKnown = !sheet.QuirkHidden;
+        SetAbility(sheet.Ability);
+        Body!.MoveSpeed = Stats.Walk;
+        Body.RunSpeed = Stats.Run;
+        Body.JumpHeight = Stats.Jump;
+        Body.MaxLedgeHeight = Stats.Climb;
+        Body.LedgeClimbEnabled = Stats.Climb >= Body.MinLedgeHeight;
+        Body.ApplySettings();
+        _random.Seed = sheet.Seed;
+        _pace = _random.RandfRange(0.94f, 1f);
+        _swayRate = _random.RandfRange(0.25f, 0.45f);
+        _swayPhase = _random.RandfRange(0f, Mathf.Tau);
+        // From a quarter of the usual time (very disciplined) to four times as long.
+        _slack = Mathf.Pow(4f, 2f * (0.5f - Stats.Discipline));
+        _reaction = _slack * _random.RandfRange(_group!.Tuning.ReactionMin, _group.Tuning.ReactionMax);
+        NewWhim();
+        Changed?.Invoke();
+    }
+
+    /// <summary>The quirk has just mattered: from now on the player knows, if they did not.</summary>
+    public void ShowQuirk(CompanionQuirk quirk)
+    {
+        if (QuirkKnown || Sheet.Quirk != quirk) return;
+        QuirkKnown = true;
+        _group!.OnQuirkFound(this);
     }
 
     /// <summary>What it can get over: from now on its paths take it into account.</summary>
@@ -119,7 +162,11 @@ public partial class CompanionBrain : Node
         _detourLeft = 0f;
         _wait = _reaction;
         _untilPath = 0f;
-        if (Active) Heard?.Invoke();
+        if (!Active) return;
+        Heard?.Invoke();
+        if (_orders++ < 1) return; // the first time could be chance
+        ShowQuirk(CompanionQuirk.AbsentMinded);
+        ShowQuirk(CompanionQuirk.Steady);
     }
 
     /// <summary>Puts it somewhere (level start, coming back after the end), with nothing in mind.</summary>
@@ -168,6 +215,7 @@ public partial class CompanionBrain : Node
             ChooseGoal(here);
         }
         UpdateNoWay(dt, here);
+        if (OnNarrow && (_onNarrowFor += dt) > 2f) ShowQuirk(CompanionQuirk.SureFooted);
 
         NVector2 along = FollowPath(here, out float remaining);
         UpdateMoving(remaining);
@@ -176,12 +224,16 @@ public partial class CompanionBrain : Node
         if (_moving && along != NVector2.Zero)
         {
             float leaderSpeed = Order == CompanionOrder.GoThere || WantsOut ? 0f : _group.LeaderVelocity.Length();
-            sprint = WantsOut || remaining > _group.Tuning.RunFrom || leaderSpeed > Body.MoveSpeed + 0.5f
+            sprint = WantsOut || remaining > _group.Tuning.RunFrom || leaderSpeed > Body.MoveSpeed + 0.05f
                 || (Order == CompanionOrder.Close && remaining > 2.5f);
             float top = sprint ? Body.RunSpeed : Body.MoveSpeed;
             // Slows down on arrival, but never below the player's own speed while following.
             amount = Mathf.Clamp(Mathf.Max(remaining / 1.2f, leaderSpeed / top), 0.35f, 1f) * (remaining > 3f ? 1f : _pace);
-            if (OnNarrow || NextIsNarrow) sprint = false;
+            if (OnNarrow || NextIsNarrow)
+            {
+                sprint = false;
+                amount *= Mathf.Lerp(1f, 0.4f, Stats.Clumsiness);
+            }
             if (_linkTime <= 0f) along = Sway(here, along, remaining);
         }
         bool jump = TakeLink(here, dt, grounded, ref along, ref amount, ref sprint);
@@ -217,6 +269,7 @@ public partial class CompanionBrain : Node
             CompanionOrder.Free => FreeAversion(NVector2.Distance(here, g.LeaderPosition)),
             _ => MiasmaAversion.Careful,
         };
+        aversion = Sheet.Mind(aversion);
         // A little ahead of where the player is now, so that following does not mean stop and go.
         NVector2 lead = g.LeaderPosition + g.LeaderVelocity * 0.5f;
         NVector2 goal;
@@ -306,7 +359,11 @@ public partial class CompanionBrain : Node
         if (now == NoWay) return;
         NoWay = now;
         _noWayLeader = _group!.LeaderPosition;
-        if (now) _group.OnNoWay(this);
+        if (!now) return;
+        _group.OnNoWay(this);
+        if (_group.LeaderRaisedAt < 0) return;
+        ShowQuirk(CompanionQuirk.AfraidOfHeights);
+        ShowQuirk(CompanionQuirk.BadKnee);
     }
 
     // ---- Up onto things, along them and down again.
@@ -329,6 +386,14 @@ public partial class CompanionBrain : Node
             return false;
         }
         PathStep step = _path[_next];
+        if (step.Narrow && _linkTime <= 0f && Stats.Clumsiness > 0.3f && _time > _balkedUntil)
+        {
+            // Looks at the log for a while before getting on it.
+            _wait = 1.6f * Stats.Clumsiness;
+            _balkedUntil = _time + _wait + 8f;
+            amount = 0f;
+            return false;
+        }
         NVector2 to = step.Flat - here;
         float off = to.Length();
         bool there = grounded && off < 0.45f && Mathf.Abs(Body!.GlobalPosition.Y - step.Position.Y) < 0.5f;
@@ -398,9 +463,9 @@ public partial class CompanionBrain : Node
     {
         CompanionTuning t = _group!.Tuning;
         _whimLeft = _random.RandfRange(t.WhimMin, t.WhimMax);
-        _whimDistance = _random.RandfRange(t.FreeNear, t.FreeFar);
+        _whimDistance = _random.RandfRange(t.FreeNear, Mathf.Max(t.FreeNear + 0.5f, t.FreeFar * (0.6f + 0.8f * Stats.Curiosity)));
         // Mostly beside or behind on its own side; now and then a little ahead.
-        _whimAngle = _side * (_random.Randf() < 0.25f ? _random.RandfRange(25f, 60f) : _random.RandfRange(75f, 165f));
+        _whimAngle = _side * (_random.Randf() < 0.5f * Stats.Curiosity ? _random.RandfRange(25f, 60f) : _random.RandfRange(75f, 165f));
     }
 
     // ---- How to get there.
@@ -441,6 +506,8 @@ public partial class CompanionBrain : Node
             CompanionOrder.KeepDistance => 1f,
             _ => 0.7f,
         };
+        // The disciplined keep their place to the step.
+        if (Order != CompanionOrder.GoThere) from *= Mathf.Clamp(Mathf.Sqrt(_slack), 0.7f, 1.6f);
         if (WantsOut) from = ArriveAt;
         if (remaining <= from)
         {

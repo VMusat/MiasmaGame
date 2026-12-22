@@ -33,9 +33,11 @@ public sealed record CompanionFateSettings(
 /// there is a limited time to rescue it; then the scars of the miasma spread as it is assimilated, until it disappears
 /// for good. Scars never go away. Deterministic, no engine dependency.
 /// </summary>
-public sealed class CompanionFate(CompanionFateSettings? settings = null, DissolutionSettings? dissolution = null)
+/// <param name="scars">Scars it already comes with (0..1).</param>
+public sealed class CompanionFate(CompanionFateSettings? settings = null, DissolutionSettings? dissolution = null, float scars = 0f)
 {
     private readonly CompanionFateSettings _settings = settings ?? CompanionFateSettings.Default;
+    private readonly float _scarsAtFirst = scars;
     private float _down, _scarsBefore;
 
     public Dissolution Dissolution { get; } = new(dissolution);
@@ -43,7 +45,7 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
     public CompanionState State { get; private set; } = CompanionState.Standing;
 
     /// <summary>Share of the body (0..1) covered by scars.</summary>
-    public float Scars { get; private set; }
+    public float Scars { get; private set; } = scars;
 
     /// <summary>How far the rescue has got (0..1).</summary>
     public float Help { get; private set; }
@@ -93,11 +95,11 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
         if (share >= 1f) State = CompanionState.Lost;
     }
 
-    /// <summary>Back on its feet and untouched, scars too (level reset, debug).</summary>
+    /// <summary>Back on its feet and as it came, scars too (level reset, debug).</summary>
     public void Reset()
     {
         State = CompanionState.Standing;
-        Scars = 0f;
+        Scars = _scarsAtFirst;
         Help = 0f;
         _down = 0f;
         Dissolution.Reset();

@@ -59,7 +59,7 @@ public class LogCrossingTests
         ISceneRunner runner = ISceneRunner.Load(ForestScene, true);
         await runner.SimulateFrames(4);
         var forest = (Forest)runner.Scene();
-        var stage = new Stage(runner, forest, forest.GetNode<CompanionGroup>("Companions"), forest.GetNode<MobilityCharacter>("Player"),
+        var stage = new Stage(runner, forest, forest.GetNode<CompanionGroup>("Companions").Plain(), forest.GetNode<MobilityCharacter>("Player"),
             forest.World.Obstacle("log_bridge"));
         stage.Begin();
         return stage;
@@ -146,11 +146,60 @@ public class LogCrossingTests
             float x = s.Player.GlobalPosition.X;
             s.Player.Command = new CharacterCommand { Move = x < s.OnBridge(0.5f).X ? Vector3.Right : Vector3.Zero };
             await runner.SimulateFrames(6);
-            said |= hud.News == $"{weak.DisplayName}: I see no way across";
+            said |= hud.NewsText == $"{weak.DisplayName}: I see no way across";
             worst = Mathf.Max(worst, s.Group.ThicknessAt(weak.Position2D));
         }
-        Check.True(said && weak.NoWay && !weak.Raised, $"it did not say so: '{hud.News}'; {Where(s)}");
+        Check.True(said && weak.NoWay && !weak.Raised, $"it did not say so: '{hud.NewsText}'; {Where(s)}");
         CheckExtra.Below(0.3f, worst, "miasma it went into (m)");
         Check.True(s.Group.Members[0].Raised, "the other did not follow: " + Where(s));
+    }
+
+    // ---- With character.
+
+    [TestCase, RequireGodotRuntime]
+    public async Task AClumsyOneTakesItsTimeOnTheLog_ANimbleOneDoesNot()
+    {
+        Stage s = await Load();
+        using ISceneRunner runner = s.Runner;
+        s.Group.Cast(0, People.Typical(CompanionTrade.Hunter));
+        s.Group.Cast(1, People.Typical(CompanionTrade.Peddler));
+        s.Begin();
+        s.Group.Give(CompanionOrder.Close);
+        var across = new float[2];
+        long start = s.Player.TickCount;
+        for (int k = 0; k < 260 && across.Any(t => t == 0f); k++)
+        {
+            s.Player.Command = new CharacterCommand { Move = s.Player.GlobalPosition.X < s.Bridge.End.X + 5f ? Vector3.Right : Vector3.Zero };
+            await runner.SimulateFrames(6);
+            for (int m = 0; m < 2; m++)
+            {
+                if (across[m] == 0f && s.Group.Members[m].Position2D.X > s.Bridge.End.X - 3f) across[m] = (s.Player.TickCount - start) / 60f;
+            }
+            CheckExtra.Below(1.4f, s.Deepest(), "how far under the log's top somebody went (m)");
+        }
+        GD.Print($"    across the log: hunter {across[0]:0.0} s, peddler {across[1]:0.0} s");
+        Check.True(across.All(t => t > 0f), "not everybody got across: " + Where(s));
+        CheckExtra.Above(across[0] + 3f, across[1], "seconds the peddler took, against the hunter's");
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task AHiddenFear_ComesOutAtTheLog()
+    {
+        Stage s = await Load();
+        using ISceneRunner runner = s.Runner;
+        var hud = s.Forest.GetNode<CompanionHud>("CompanionHud");
+        s.Group.Cast(1, People.Typical(CompanionTrade.Woodcutter, CompanionQuirk.AfraidOfHeights, hidden: true));
+        s.Begin();
+        CompanionBrain afraid = s.Group.Members[1];
+        Check.True(!hud.PeopleText.Contains("afraid"), "the player is told from the start: " + hud.PeopleText);
+        bool said = false;
+        for (int k = 0; k < 110; k++)
+        {
+            s.Player.Command = new CharacterCommand { Move = s.Player.GlobalPosition.X < s.OnBridge(0.5f).X ? Vector3.Right : Vector3.Zero };
+            await runner.SimulateFrames(6);
+            said |= hud.NewsText == "Woodcutter: afraid of heights";
+        }
+        Check.True(said && afraid.QuirkKnown && !afraid.Raised, $"it did not come out: '{hud.NewsText}'; {Where(s)}");
+        Check.True(hud.PeopleText.Contains("afraid of heights"), hud.PeopleText);
     }
 }

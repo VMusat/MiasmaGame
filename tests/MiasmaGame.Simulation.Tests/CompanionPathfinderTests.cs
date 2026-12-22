@@ -289,6 +289,25 @@ public class CompanionPathfinderTests
         Assert.Equal(PathResult.Full, Search(heart, Ground(East), h, WalkerAbility.Full).Result);
     }
 
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(0.3f, 0.5f)]
+    [InlineData(1f, 1.9f)]
+    public void FromAnyTopThereIsAWayOff_WhateverOneCanClimb(float jump, float climb)
+    {
+        var finder = new CompanionPathfinder(Surfaces, new WalkerAbility(jump, climb));
+        var path = new List<PathStep>();
+        var trapped = new List<string>();
+        foreach (RaisedPoint p in Surfaces.Points)
+        {
+            // Without miasma; the clearing is within reach of everything one can get onto.
+            if (finder.Find(p.Position, Ground(West), new float[N * N], MiasmaAversion.Bold, path) == PathResult.Full
+                && Vector2.Distance(path[^1].Flat, West) < 2f) continue;
+            trapped.Add($"{TestWorld.World.Obstacles[p.Obstacle].Name} {p.Position}");
+        }
+        Assert.True(trapped.Count == 0, "no way off: " + string.Join("; ", trapped));
+    }
+
     [Fact]
     public void EveryLogRockAndRampOfTheCourseThatThePlayerGetsOnto_IsReached()
     {

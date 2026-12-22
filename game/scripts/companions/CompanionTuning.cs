@@ -25,7 +25,7 @@ public partial class CompanionTuning : Resource
     /// <summary>Thickness (m) a free companion will not follow the player into; it waits at the edge or goes round.</summary>
     [Export] public float FreeWaitsAt = 0.35f;
     /// <summary>Distance to the player at which it stops waiting and comes anyway.</summary>
-    [Export] public float FreeWaitsUpTo = 14f;
+    [Export] public float FreeWaitsUpTo = 11f;
 
     [ExportGroup("Way round")]
     /// <summary>Following, how far from the player a detour may lead before it rather waits and says so.</summary>

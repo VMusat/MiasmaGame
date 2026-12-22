@@ -37,7 +37,7 @@ public class RescueTests
         var runner = ISceneRunner.Load("res://scenes/world/Forest.tscn", true);
         await runner.SimulateFrames(4);
         Node s = runner.Scene();
-        return new Rig(runner, s.GetNode<CompanionGroup>("Companions"), s.GetNode<CompanionHud>("CompanionHud"),
+        return new Rig(runner, s.GetNode<CompanionGroup>("Companions").Plain(), s.GetNode<CompanionHud>("CompanionHud"),
             s.GetNode<MobilityCharacter>("Player"), s.GetNode<MiasmaSystem>("Miasma"));
     }
 

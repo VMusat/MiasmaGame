@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/companions/CompanionGroup.cs" id="19_group"]
 [ext_resource type="Script" path="res://scripts/companions/CompanionHud.cs" id="20_companion_hud"]
 [ext_resource type="Script" path="res://scripts/companions/CompanionTuning.cs" id="21_companion_tuning"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionProfile.cs" id="22_profile"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -43,6 +44,20 @@ volumetric_fog_density = 0.0
 
 [sub_resource type="Resource" id="Resource_companions"]
 script = ExtResource("21_companion_tuning")
+
+[sub_resource type="Resource" id="Resource_mara"]
+script = ExtResource("22_profile")
+DisplayName = "Mara"
+Trade = 1
+
+[sub_resource type="Resource" id="Resource_odo"]
+script = ExtResource("22_profile")
+DisplayName = "Odo"
+Trade = 2
+Quirk = 5
+QuirkHidden = true
+Look = 1
+Seed = 2
 
 [node name="Forest" type="Node3D"]
 script = ExtResource("1_forest")
@@ -132,21 +147,19 @@ CameraRig = NodePath("../CameraRig")
 Miasma = NodePath("../Miasma")
 Tuning = SubResource("Resource_companions")
 
-[node name="Teal" parent="Companions" instance=ExtResource("18_companion")]
+[node name="First" parent="Companions" instance=ExtResource("18_companion")]
 
-[node name="Brain" parent="Companions/Teal" index="2"]
-DisplayName = "Teal"
+[node name="Brain" parent="Companions/First" index="2"]
+Profile = SubResource("Resource_mara")
 
-[node name="Violet" parent="Companions" instance=ExtResource("18_companion")]
+[node name="Second" parent="Companions" instance=ExtResource("18_companion")]
 
-[node name="Brain" parent="Companions/Violet" index="2"]
-DisplayName = "Violet"
-Color = Color(0.55, 0.32, 0.8, 1)
-Seed = 2
+[node name="Brain" parent="Companions/Second" index="2"]
+Profile = SubResource("Resource_odo")
 
 [node name="CompanionHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group")]
 script = ExtResource("20_companion_hud")
 Group = NodePath("../Companions")
 
-[editable path="Companions/Teal"]
-[editable path="Companions/Violet"]
+[editable path="Companions/First"]
+[editable path="Companions/Second"]

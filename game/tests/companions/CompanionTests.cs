@@ -33,7 +33,7 @@ public class CompanionTests
         using var runner = ISceneRunner.Load(Escort, true);
         await runner.SimulateFrames(2);
         var forest = runner.Scene().GetNode<Forest>("Forest");
-        var group = forest.GetNode<CompanionGroup>("Companions");
+        var group = forest.GetNode<CompanionGroup>("Companions").Plain();
         var route = runner.Scene().GetNode<RouteDriver>("Route");
         // Only how they move: the route crosses miasma, and nobody must fall on the way.
         forest.GetNode("Dissolution").ProcessMode = Node.ProcessModeEnum.Disabled;
@@ -76,12 +76,42 @@ public class CompanionTests
         foreach (CompanionBrain m in group.Members) CheckExtra.Below(9f, Distance(m, group), $"{m.DisplayName}'s distance 4 s after arriving (m)");
     }
 
+    [TestCase(1ul), TestCase(4ul), TestCase(9ul), RequireGodotRuntime]
+    public async Task WhoeverTurnsUp_WalkingNobodyIsLeftBehind(ulong chance)
+    {
+        using var runner = ISceneRunner.Load(Escort, true);
+        await runner.SimulateFrames(2);
+        var forest = runner.Scene().GetNode<Forest>("Forest");
+        var group = forest.GetNode<CompanionGroup>("Companions");
+        var route = runner.Scene().GetNode<RouteDriver>("Route");
+        forest.GetNode("Dissolution").ProcessMode = Node.ProcessModeEnum.Disabled;
+        foreach (CompanionCondition condition in group.Conditions) condition.ProcessMode = Node.ProcessModeEnum.Disabled;
+        group.CastByChance(chance);
+        group.Give(CompanionOrder.Close);
+        var body = group.Members[0].Body!;
+        float far = 0f, longestFar = 0f;
+        long lastTick = body.TickCount;
+        for (int k = 0; k < 900 && !route.Finished; k++)
+        {
+            await runner.SimulateFrames(6);
+            float seconds = (body.TickCount - lastTick) / 60f;
+            lastTick = body.TickCount;
+            far = group.Members.Any(m => Distance(m, group) > 15f) ? far + seconds : 0f;
+            longestFar = Mathf.Max(longestFar, far);
+        }
+        string who = string.Join(", ", group.Members.Select(m => $"{m.Sheet.Trade} {m.Sheet.Quirk} stuck {m.StuckCount}"));
+        GD.Print($"Escort by chance {chance}: {who}; far {longestFar:0.0} s");
+        Check.True(route.Finished, "the player never finished the route");
+        CheckExtra.Below(6f, longestFar, $"{who}: longest time (s) more than 15 m behind");
+        Check.True(group.Members.All(m => m.StuckCount <= 2), who);
+    }
+
     [TestCase, RequireGodotRuntime]
     public async Task KeysGiveOrders_AndEachOrderKeepsItsDistance()
     {
         using var runner = ISceneRunner.Load(ForestScene, true);
         await runner.SimulateFrames(4);
-        var group = runner.Scene().GetNode<CompanionGroup>("Companions");
+        var group = runner.Scene().GetNode<CompanionGroup>("Companions").Plain();
         var hud = runner.Scene().GetNode<CompanionHud>("CompanionHud");
         Check.Equal(2, group.Members.Count);
         Check.Equal(CompanionOrder.Free, group.Order);
@@ -115,7 +145,7 @@ public class CompanionTests
     {
         using var runner = ISceneRunner.Load(ForestScene, true);
         await runner.SimulateFrames(4);
-        var group = runner.Scene().GetNode<CompanionGroup>("Companions");
+        var group = runner.Scene().GetNode<CompanionGroup>("Companions").Plain();
         var player = runner.Scene().GetNode<MobilityCharacter>("Player");
         var target = new NVector2(34f, 88f);
         Check.True(group.SendTo(group.OnGround(target)), "it cannot be reached");
@@ -134,7 +164,7 @@ public class CompanionTests
     {
         using var runner = ISceneRunner.Load(ForestScene, true);
         await runner.SimulateFrames(4);
-        var group = runner.Scene().GetNode<CompanionGroup>("Companions");
+        var group = runner.Scene().GetNode<CompanionGroup>("Companions").Plain();
         var hud = runner.Scene().GetNode<CompanionHud>("CompanionHud");
         group.Give(CompanionOrder.Close);
         Check.True(!group.SendTo(new Vector3(-20f, 0f, 60f)), "they were sent off the map");
@@ -148,7 +178,7 @@ public class CompanionTests
     {
         using var runner = ISceneRunner.Load(ForestScene, true);
         await runner.SimulateFrames(4);
-        var group = runner.Scene().GetNode<CompanionGroup>("Companions");
+        var group = runner.Scene().GetNode<CompanionGroup>("Companions").Plain();
         var player = runner.Scene().GetNode<MobilityCharacter>("Player");
         // The nearest clear places to the pocket's middle, then the player inside.
         player.Teleport(group.OnGround(Pocket));

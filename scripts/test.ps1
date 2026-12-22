@@ -62,7 +62,16 @@ $job = Start-Job -ArgumentList $SolutionPath, $testArgs, $Log {
     dotnet test $solution --nologo @arguments *> $log
     $LASTEXITCODE
 }
-$finished = Wait-Job $job -Timeout ([int]($TimeoutMinutes * 60))
+# When Godot itself crashes, GdUnit4Net goes on waiting for it until its own time limit (3 min): look for the crash in
+# the log every few seconds and stop at once (risk T8).
+$crashed = $false
+$deadline = $started.AddMinutes($TimeoutMinutes)
+do {
+    $finished = Wait-Job $job -Timeout 3
+    if (-not $finished -and (Test-Path $Log)) {
+        $crashed = [bool](Select-String -Path $Log -Pattern 'Godot /err: (Fatal error\.|ERROR: FATAL:|CrashHandlerException)' -Quiet -ErrorAction SilentlyContinue)
+    }
+} until ($finished -or $crashed -or (Get-Date) -ge $deadline)
 $timedOut = $null -eq $finished
 if ($timedOut) {
     # Stop only what this run started: Godot instances and test hosts launched after it began.
@@ -109,9 +118,10 @@ Write-Host ("  Time: {0:0.0} min. Full output: {1}" -f $minutes, $Log)
 if ($timedOut) {
     $last = $lines | Select-String -Pattern '^\s+(Correctas|Con error|Passed|Failed) (\S+)' | Select-Object -Last 1
     Write-Host ""
-    Write-Host "TIMED OUT after $TimeoutMinutes min: stopped and counted as a failure." -ForegroundColor Red
+    if ($crashed) { Write-Host "GODOT CRASHED: stopped and counted as a failure. Look for 'Fatal error' in the log." -ForegroundColor Red }
+    else { Write-Host "TIMED OUT after $TimeoutMinutes min: stopped and counted as a failure." -ForegroundColor Red }
     if ($last) { Write-Host "  Last test that finished: $($last.Matches[0].Groups[2].Value)" -ForegroundColor Red }
-    Write-Host "  A failing Godot test usually hangs the run (risk T8): run the Godot suites one by one with --filter." -ForegroundColor Red
+    Write-Host "  See risk T8 and docs/tech/gdunit4net.md. To narrow it down, run the Godot suites one by one with --filter." -ForegroundColor Red
     exit 1
 }
 if ($exitCode -ne 0 -or $failures -or $compileErrors) {
