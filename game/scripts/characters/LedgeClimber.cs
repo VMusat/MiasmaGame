@@ -48,6 +48,10 @@ public sealed class LedgeClimber
 
     public bool IsClimbing { get; private set; }
 
+    /// <summary>Middle of the edge being climbed, and the horizontal direction over it.</summary>
+    public Vector3 Edge { get; private set; }
+    public Vector3 Inward { get; private set; }
+
     /// <summary>
     /// Looks for a climbable ledge on the wall whose normal is <paramref name="wallNormal"/>.
     /// <paramref name="referenceFloorY"/> is the height the ledge is measured from (the floor last stood on).
@@ -91,6 +95,8 @@ public sealed class LedgeClimber
         _raised = raised;
         _end = t.Origin + _probe.Travel;
         LedgeTopY = ledge.Y;
+        Edge = (feet + inward * radius) with { Y = ledge.Y };
+        Inward = inward;
         return true;
     }
 

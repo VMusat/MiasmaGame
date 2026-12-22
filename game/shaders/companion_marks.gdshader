@@ -15,7 +15,8 @@ uniform float body_height = 1.8;
 varying vec3 local;
 
 void vertex() {
-	local = VERTEX;
+	// Standing position (BodyMesh), so the marks stay in place on a moving arm.
+	local = vec3(UV.x, UV.y - body_height * 0.5, UV2.x);
 }
 
 float hash(vec3 p) {

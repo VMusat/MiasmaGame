@@ -1,4 +1,6 @@
 using Godot;
+using MiasmaGame.Characters;
+using MiasmaGame.Simulation;
 
 namespace MiasmaGame.Companions;
 
@@ -12,14 +14,14 @@ public partial class CompanionLook : Node
     [Export] public CompanionBrain? Brain;
     [Export] public CompanionCondition? Condition;
     [Export] public MeshInstance3D? Body;
-    [Export] public MeshInstance3D? Visor;
+    [Export] public BodyRig? Rig;
 
-    private const float NodSeconds = 0.35f, FallSeconds = 0.7f, LostSeconds = 2.5f, LyingHeight = 0.35f;
-    private static readonly StringName Frost = "frost", Scars = "scars", Gone = "gone";
+    private const float NodSeconds = 0.35f, FallSeconds = 0.7f, LostSeconds = 2.5f, LyingHeight = 0.13f;
+    private static readonly StringName Frost = "frost", Scars = "scars", Gone = "gone", Tint = "tint";
 
-    private Transform3D _bodyBase, _visorBase;
+    private Transform3D _bodyBase;
     private ShaderMaterial? _marks;
-    private StandardMaterial3D? _material;
+    private ShaderMaterial? _material;
     private float _nod, _fallen, _gone;
 
     /// <summary>0 standing, 1 lying (for tests).</summary>
@@ -27,33 +29,43 @@ public partial class CompanionLook : Node
 
     public override void _Ready()
     {
-        if (Body is null || Visor is null || Brain is null) return;
+        if (Body is null || Brain is null) return;
         _bodyBase = Body.Transform;
-        _visorBase = Visor.Transform;
-        if (Body.GetSurfaceOverrideMaterial(0) is StandardMaterial3D material)
+        if (Body.GetSurfaceOverrideMaterial(0) is ShaderMaterial material)
         {
             _material = material;
-            FadeNearCamera(material);
+            // A companion right in front of the camera must not hide the way.
+            material.SetShaderParameter("fade_near", 0.6f);
+            material.SetShaderParameter("fade_far", 2.4f);
             Material last = material;
             while (last.NextPass is not null) last = last.NextPass;
             _marks = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/companion_marks.gdshader") };
             last.NextPass = _marks;
-            Recolour();
-        }
-        if (Visor.GetSurfaceOverrideMaterial(0)?.Duplicate() is StandardMaterial3D visor)
-        {
-            FadeNearCamera(visor);
-            Visor.SetSurfaceOverrideMaterial(0, visor);
+            Dress();
         }
         Brain.Heard += OnHeard;
-        Brain.Changed += Recolour;
+        Brain.Changed += Dress;
     }
 
-    /// <summary>The body and the outline seen through things, in its own colour.</summary>
-    private void Recolour()
+    /// <summary>
+    /// The body of its trade, and its own colour (also for the outline seen through things): who is who has to be
+    /// clear from afar.
+    /// </summary>
+    private void Dress()
     {
         if (_material is null) return;
-        _material.AlbedoColor = Brain!.Color;
+        CompanionSheet sheet = Brain!.Sheet;
+        var (height, build, extras) = sheet.Trade switch
+        {
+            CompanionTrade.Hunter => (1.77f, 0.92f, BodyExtras.Quiver | BodyExtras.Hood),
+            CompanionTrade.Peddler => (1.7f, 1.2f, BodyExtras.Pack | BodyExtras.Hat),
+            CompanionTrade.Healer => (1.7f, 0.95f, BodyExtras.Satchel | BodyExtras.Hood),
+            CompanionTrade.Woodcutter => (1.89f, 1.22f, BodyExtras.None),
+            CompanionTrade.Pilgrim => (1.72f, 0.97f, BodyExtras.Hat | BodyExtras.Satchel),
+            _ => (1.6f, 0.86f, BodyExtras.None),
+        };
+        Rig?.Shape(height * (0.98f + sheet.Seed % 5 * 0.01f), build, extras);
+        _material.SetShaderParameter(Tint, Brain.Color);
         for (Material? pass = _material; pass is not null; pass = pass.NextPass)
         {
             if (pass is not ShaderMaterial { Shader.ResourcePath: "res://shaders/occluded_silhouette.gdshader" } silhouette) continue;
@@ -66,37 +78,33 @@ public partial class CompanionLook : Node
     {
         if (Brain is null) return;
         Brain.Heard -= OnHeard;
-        Brain.Changed -= Recolour;
+        Brain.Changed -= Dress;
     }
 
     private void OnHeard() => _nod = NodSeconds;
 
-    /// <summary>A companion right in front of the camera must not hide the way.</summary>
-    private static void FadeNearCamera(StandardMaterial3D material)
-    {
-        material.DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelDither;
-        material.DistanceFadeMinDistance = 0.6f;
-        material.DistanceFadeMaxDistance = 2.4f;
-    }
-
     public override void _Process(double delta)
     {
-        if (Body is null || Visor is null || Condition is null) return;
+        if (Body is null || Condition is null) return;
         float dt = (float)delta;
         var fate = Condition.Fate;
-        bool lost = fate.State == Simulation.CompanionState.Lost;
+        bool lost = fate.State == CompanionState.Lost;
         _nod = Mathf.Max(0f, _nod - dt);
         _fallen = Mathf.MoveToward(_fallen, fate.IsDown || lost ? 1f : 0f, dt / FallSeconds);
         _gone = lost ? Mathf.Min(1f, _gone + dt / LostSeconds) : 0f;
 
         // Falls on its back: everything turns about the feet. Lost: it rises a little as it fades.
         float angle = Mathf.SmoothStep(0f, 1f, _fallen) * Mathf.Pi * 0.5f;
-        float up = LyingHeight * Mathf.Sin(angle) + 0.14f * Mathf.Sin(_nod / NodSeconds * Mathf.Pi) + 0.6f * _gone;
+        float up = LyingHeight * Mathf.Sin(angle) + 0.6f * _gone;
         var pose = new Transform3D(new Basis(Vector3.Right, angle), new Vector3(0f, up, 0f));
         Body.Transform = pose * _bodyBase;
-        Visor.Transform = pose * _visorBase;
-        Body.Transparency = Visor.Transparency = _gone;
-        Body.Visible = Visor.Visible = _gone < 1f;
+        _material?.SetShaderParameter(Gone, _gone);
+        Body.Visible = _gone < 1f;
+        if (Rig is not null)
+        {
+            Rig.Limp = fate.IsDown || lost;
+            Rig.Nod = _nod / NodSeconds;
+        }
         _marks?.SetShaderParameter(Frost, fate.IsDown || lost ? 1f : fate.Dissolution.Value);
         _marks?.SetShaderParameter(Scars, fate.Scars);
         _marks?.SetShaderParameter(Gone, _gone);

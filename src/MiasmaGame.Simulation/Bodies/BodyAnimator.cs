@@ -1,0 +1,381 @@
+using System.Numerics;
+
+namespace MiasmaGame.Simulation.Bodies;
+
+public enum BodyAction
+{
+    Ground,
+    Air,
+    /// <summary>Getting over an edge: <see cref="BodyInput.Edge"/> and <see cref="BodyInput.Inward"/> say where.</summary>
+    Climb,
+    /// <summary>No strength left: the limbs just lie there (somebody else lays the body down).</summary>
+    Limp,
+}
+
+/// <summary>What the arms are doing besides walking.</summary>
+public enum BodyGesture
+{
+    None,
+    /// <summary>Concentrating: one hand to the chest, the other held out towards <see cref="BodyInput.Aim"/>.</summary>
+    Reach,
+    /// <summary>Bent down over somebody at <see cref="BodyInput.Aim"/>, both hands on them.</summary>
+    Help,
+}
+
+/// <summary>All the animator needs to know, every frame. World space, metres and seconds.</summary>
+public struct BodyInput
+{
+    /// <summary>The feet's centre, as shown on screen.</summary>
+    public Vector3 Root { get; set; }
+    /// <summary>Facing (radians): 0 looks towards -Z.</summary>
+    public float Yaw { get; set; }
+    public Vector3 Velocity { get; set; }
+    public BodyAction Action { get; set; }
+    public BodyGesture Gesture { get; set; }
+    public Vector3 Aim { get; set; }
+    /// <summary>Point of the edge being climbed, and the horizontal direction over it.</summary>
+    public Vector3 Edge { get; set; }
+    public Vector3 Inward { get; set; }
+    /// <summary>How fast gestures start and end: over 1 while the game is slowed down.</summary>
+    public float GestureRate { get; set; }
+    /// <summary>0..1, a nod of the head.</summary>
+    public float Nod { get; set; }
+}
+
+/// <summary>
+/// Poses a body of rigid pieces by code: feet and hands go where they touch something, knees and elbows follow, and the
+/// trunk balances over them. Pure C#; the same inputs give the same pose. Nothing here moves the character.
+/// </summary>
+public sealed class BodyAnimator
+{
+    // What is worked out each frame before placing the pieces, relative to the body. Kept as a list so that a change of
+    // action starts from whatever was on screen: the difference fades away.
+    private enum Part { Pelvis, PelvisTurn, ChestTurn, HeadTurn, HandL, HandR, ElbowL, ElbowR, AnkleL, AnkleR, FootTurnL, FootTurnR, KneeL, KneeR }
+    private const int Parts = 14;
+
+    private readonly Vector3[] _want = new Vector3[Parts], _shown = new Vector3[Parts], _left = new Vector3[Parts];
+    private readonly Stride _stride;
+    private BodyAction _action;
+    private bool _started;
+    private Vector3 _velocity, _push;
+    private float _crouch, _crouchSpeed, _gesture, _airTime, _fall, _time, _drop;
+    private BodyGesture _lastGesture;
+
+    public BodyAnimator(BodyShape shape)
+    {
+        Shape = shape;
+        _stride = new Stride(shape);
+    }
+
+    public BodyShape Shape { get; }
+    public BodyPose Pose { get; } = new();
+    public Stride Steps => _stride;
+
+    /// <summary>Starts from scratch: placed somewhere else.</summary>
+    public void Reset()
+    {
+        _started = false;
+        _stride.Reset();
+    }
+
+    public void Update(float dt, in BodyInput input, IGroundProbe ground)
+    {
+        if (dt <= 0f) return;
+        _time += dt;
+        if (!_started)
+        {
+            _velocity = input.Velocity;
+            _push = Vector3.Zero;
+            _crouch = _crouchSpeed = _drop = 0f;
+        }
+        Vector3 local = ToLocal(input.Velocity, input.Yaw);
+        Vector3 gained = ToLocal(input.Velocity - _velocity, input.Yaw) / dt;
+        _velocity = input.Velocity;
+        gained.Y = 0f;
+        if (gained.Length() > 30f) gained *= 30f / gained.Length();
+        _push = Vector3.Lerp(_push, gained, 1f - MathF.Exp(-9f * dt));
+
+        BodyAction before = _action;
+        _action = input.Action;
+        if (_action == BodyAction.Air)
+        {
+            _airTime = before == BodyAction.Air ? _airTime + dt : 0f;
+            _fall = MathF.Max(0f, -input.Velocity.Y);
+        }
+        else if (before == BodyAction.Air && _action == BodyAction.Ground && _started && _airTime > 0.08f)
+        {
+            _crouchSpeed += MathF.Min(_fall * 0.55f, 4.5f); // the knees take the landing
+        }
+        // A damped spring: sinks and comes back up without bouncing.
+        _crouchSpeed += (-140f * _crouch - 22f * _crouchSpeed) * dt;
+        _crouch = Math.Clamp(_crouch + _crouchSpeed * dt, -0.03f, 0.42f);
+
+        if (input.Gesture != BodyGesture.None) _lastGesture = input.Gesture;
+        _gesture = Approach(_gesture, input.Gesture != BodyGesture.None ? 1f : 0f, dt * MathF.Max(1f, input.GestureRate) / 0.22f);
+
+        switch (_action)
+        {
+            case BodyAction.Air: InTheAir(local); break;
+            case BodyAction.Climb: Climbing(input); break;
+            case BodyAction.Limp: Lying(); break;
+            default:
+                if (before != BodyAction.Ground) _stride.Reset();
+                OnTheGround(dt, input, local, ground);
+                break;
+        }
+        if (_action != BodyAction.Limp && _gesture > 0f) Gesture(input);
+        Set(Part.HeadTurn, Get(Part.HeadTurn) + new Vector3(-0.5f * MathF.Sin(Math.Clamp(input.Nod, 0f, 1f) * MathF.PI), 0f, 0f));
+
+        // From one action to another without a jump.
+        float fade = MathF.Exp(-dt / 0.07f);
+        for (int k = 0; k < Parts; k++)
+        {
+            _left[k] = !_started ? Vector3.Zero : before != _action ? _shown[k] - _want[k] : _left[k] * fade;
+            _shown[k] = _want[k] + _left[k];
+        }
+        _started = true;
+        Place();
+    }
+
+    // ---------------------------------------------------------------- Actions
+
+    private void OnTheGround(float dt, in BodyInput input, Vector3 local, IGroundProbe ground)
+    {
+        _stride.Update(dt, input.Root, input.Yaw, input.Velocity, ground);
+        float speed = _stride.Speed, run = Smooth(3.5f, 6.5f, speed), moving = Smooth(0.2f, 1.5f, speed);
+        float turn = MathF.Tau * _stride.Phase;
+
+        // Feet: exactly where the steps say.
+        for (int k = 0; k < 2; k++)
+        {
+            ref Foot foot = ref _stride[k];
+            float yaw = Stride.Angle(foot.Yaw - input.Yaw);
+            Vector3 normal = ToLocal(foot.Normal, input.Yaw);
+            float slope = MathF.Atan2(normal.Z, normal.Y), side = -MathF.Atan2(normal.X, normal.Y);
+            float flat = foot.Swinging ? Smooth(0.5f, 1f, foot.Progress) : 1f;
+            var tilt = new Vector3(slope * flat - foot.Roll, yaw, side * flat);
+            // It turns over the ball of the foot or over the heel, whichever is down.
+            Vector3 pivot = new(0f, -Shape.AnkleHeight, foot.Roll > 0f ? -Shape.Toe : Shape.Heel);
+            Quaternion whole = Turn(tilt), resting = Turn(new Vector3(slope * flat, yaw, side * flat));
+            Vector3 sole = ToLocal(foot.Sole - input.Root, input.Yaw);
+            Vector3 ankle = sole + Vector3.Transform(new Vector3(0f, Shape.AnkleHeight, 0f), resting);
+            ankle += Vector3.Transform(pivot, resting) - Vector3.Transform(pivot, whole);
+            Set(Part.AnkleL + k, ankle);
+            Set(Part.FootTurnL + k, tilt);
+            Set(Part.KneeL + k, new Vector3((k == 0 ? -0.12f : 0.12f) - MathF.Sin(yaw) * 0.6f, 0.15f, -1f));
+        }
+
+        // Hips: up and down twice per stride, low enough for the foot on the ground to reach.
+        float bob = MathF.Cos(2f * turn - 2f * MathF.Tau * 0.5f * Stride.Ground(speed)) * (0.012f + 0.018f * run) * moving;
+        float hips = Shape.HipHeight - 0.02f * moving - 0.035f * run * moving + bob - _crouch;
+        float sway = MathF.Cos(turn - MathF.PI * Stride.Ground(speed)) * -0.022f * moving * (1f - 0.6f * run);
+        float reach = (Shape.Thigh + Shape.Shin) * 0.997f, lowest = hips;
+        for (int k = 0; k < 2; k++)
+        {
+            ref Foot foot = ref _stride[k];
+            if (foot.Swinging) continue;
+            Vector3 ankle = Get(Part.AnkleL + k);
+            float dx = ankle.X - (k == 0 ? -Shape.HipSide : Shape.HipSide) - sway, dz = ankle.Z;
+            float can = ankle.Y + MathF.Sqrt(MathF.Max(0.05f, reach * reach - dx * dx - dz * dz));
+            lowest = MathF.Min(lowest, can);
+        }
+        float drop = MathF.Max(0f, hips - lowest);
+        _drop = drop > _drop ? drop : _drop + (drop - _drop) * (1f - MathF.Exp(-9f * dt));
+        hips -= _drop;
+        Vector3 lean = _push * 0.012f;
+        float forward = 0.03f + 0.018f * speed * moving + Math.Clamp(-lean.Z, -0.25f, 0.25f) + _crouch * 1.1f;
+        float aside = Math.Clamp(-lean.X, -0.2f, 0.2f);
+        float twist = MathF.Cos(turn) * (0.1f + 0.08f * run) * moving;
+        float breath = MathF.Sin(_time * 1.7f) * (1f - moving);
+        Set(Part.Pelvis, new Vector3(sway, hips, 0.05f * _crouch));
+        Set(Part.PelvisTurn, new Vector3(-forward * 0.4f, -twist * 0.7f, aside * 0.5f + sway * 0.8f));
+        Set(Part.ChestTurn, new Vector3(-forward + 0.012f * breath, twist, aside));
+        Set(Part.HeadTurn, new Vector3(-forward * 0.15f, 0f, aside * 0.3f));
+
+        // Arms: each against the leg of its side.
+        for (int k = 0; k < 2; k++)
+        {
+            float leg = MathF.Cos(turn + MathF.PI * k);
+            float swing = -leg * (0.32f + 0.05f * speed) * moving + 0.05f;
+            float bend = 0.2f + moving * (0.15f + 0.17f * speed) + MathF.Max(0f, swing) * 0.4f;
+            ArmAt(k, swing - 0.12f * run, MathF.Min(bend, 1.65f), 0.1f + 0.06f * run + 0.012f * breath + _crouch * 0.7f);
+        }
+    }
+
+    private void InTheAir(Vector3 local)
+    {
+        float up = Smooth(-2.5f, 3f, local.Y), falling = Smooth(-2f, -8f, local.Y);
+        float ahead = Math.Clamp(-local.Z / 7f, -1f, 1f);
+        // The leg in front keeps the knee high; falling, both look for the ground.
+        bool left = _stride.Phase is < 0.25f or >= 0.75f;
+        for (int k = 0; k < 2; k++)
+        {
+            bool front = left == (k == 0);
+            float side = (k == 0 ? -1f : 1f) * Shape.HipSide * (1f + 0.5f * falling);
+            float high = front ? 0.36f * up + 0.16f : 0.12f + 0.06f * up;
+            float z = (front ? -0.3f : 0.28f) * (0.35f + 0.65f * MathF.Abs(ahead)) * (1f - 0.5f * falling);
+            Set(Part.AnkleL + k, new Vector3(side, Shape.AnkleHeight + high, z));
+            Set(Part.FootTurnL + k, new Vector3(front ? -0.15f - 0.2f * up : -0.6f, 0f, 0f));
+            Set(Part.KneeL + k, new Vector3(side, 0.2f, -1f));
+            float swing = (front ? -0.4f : 0.7f) * (1f - falling) + 0.3f * falling;
+            ArmAt(k, swing, 0.7f - 0.2f * falling, 0.35f + 0.75f * falling);
+        }
+        Set(Part.Pelvis, new Vector3(0f, Shape.HipHeight + 0.02f, 0f));
+        Set(Part.PelvisTurn, new Vector3(-0.08f * ahead, 0f, 0f));
+        Set(Part.ChestTurn, new Vector3(-0.12f - 0.12f * ahead, 0f, 0f));
+        Set(Part.HeadTurn, new Vector3(0.05f - 0.3f * falling, 0f, 0f));
+    }
+
+    private void Climbing(in BodyInput input)
+    {
+        Vector3 edge = ToLocal(input.Edge - input.Root, input.Yaw), inward = ToLocal(input.Inward, input.Yaw);
+        var right = new Vector3(-inward.Z, 0f, inward.X);
+        // From hanging (edge over the head) to standing over it (edge at the feet).
+        float over = 1f - Math.Clamp(edge.Y / 1.3f, 0f, 1f);
+        float past = Math.Clamp(-Vector3.Dot(edge, inward) / 0.5f, 0f, 1f); // the hips are over the edge
+        float hips = Shape.HipHeight - 0.3f * Smooth(0.5f, 1f, over) * (1f - 0.7f * past);
+        float bend = 0.12f + 0.75f * Smooth(0.35f, 0.85f, over) * (1f - 0.75f * past);
+        Set(Part.Pelvis, new Vector3(0f, hips, 0f) - inward * (0.1f * (1f - over)));
+        Set(Part.PelvisTurn, new Vector3(-bend * 0.4f, 0f, 0f));
+        Set(Part.ChestTurn, new Vector3(-bend, 0f, 0f));
+        Set(Part.HeadTurn, new Vector3(0.45f * (1f - over), 0f, 0f));
+        for (int k = 0; k < 2; k++)
+        {
+            float side = k == 0 ? -1f : 1f;
+            Vector3 hold = edge + right * (side * 0.24f) + inward * 0.06f + new Vector3(0f, 0.03f, 0f);
+            Set(Part.HandL + k, Vector3.Lerp(hold, new Vector3(side * 0.3f, Shape.HipHeight - 0.05f, -0.25f), past));
+            Set(Part.ElbowL + k, right * (side * 0.7f) - inward * 0.6f + new Vector3(0f, over > 0.5f ? 0.4f : -0.5f, 0f));
+            // One foot pushes against the wall while the other knee comes over the edge.
+            bool first = k == 1;
+            float wall = Vector3.Dot(edge, inward) - 0.1f;
+            float step = Smooth(first ? 0.35f : 0.65f, first ? 0.75f : 1f, over);
+            Vector3 pushing = inward * wall + right * (side * 0.12f) + new Vector3(0f, first ? 0.42f : 0.2f, 0f);
+            Vector3 up = inward * Math.Clamp(wall + (first ? 0.28f : 0.12f), first ? 0.12f : -0.25f, 0.42f) + right * (side * 0.12f) + new Vector3(0f, MathF.Max(edge.Y, 0f) + Shape.AnkleHeight, 0f);
+            Set(Part.AnkleL + k, Vector3.Lerp(pushing, up, step) + new Vector3(0f, 0.12f * MathF.Sin(step * MathF.PI), 0f));
+            Set(Part.FootTurnL + k, new Vector3(0.7f * (1f - step), 0f, 0f));
+            Set(Part.KneeL + k, inward + new Vector3(0f, 0.6f, 0f) + right * (side * 0.35f));
+        }
+    }
+
+    private void Lying()
+    {
+        Set(Part.Pelvis, new Vector3(0f, Shape.HipHeight, 0f));
+        Set(Part.PelvisTurn, Vector3.Zero);
+        Set(Part.ChestTurn, new Vector3(0f, 0f, 0.06f));
+        Set(Part.HeadTurn, new Vector3(0f, 0.35f, 0.1f));
+        for (int k = 0; k < 2; k++)
+        {
+            float side = k == 0 ? -1f : 1f;
+            Set(Part.AnkleL + k, new Vector3(side * 0.2f, Shape.AnkleHeight + (k == 0 ? 0.13f : 0.01f), 0f));
+            Set(Part.FootTurnL + k, new Vector3(-0.4f, -side * 0.5f, 0f));
+            Set(Part.KneeL + k, new Vector3(side * 0.8f, 0f, -1f));
+            ArmAt(k, k == 0 ? 0.1f : -0.02f, k == 0 ? 0.5f : 0.15f, k == 0 ? 0.9f : 0.45f);
+        }
+    }
+
+    private void Gesture(in BodyInput input)
+    {
+        float w = _gesture * _gesture * (3f - 2f * _gesture);
+        Vector3 aim = ToLocal(input.Aim - input.Root, input.Yaw);
+        if (_lastGesture == BodyGesture.Reach)
+        {
+            // The right arm towards what is aimed at, the left hand over the chest.
+            Vector3 shoulder = Shape.Rest(Bone.UpperArmR), to = aim - shoulder;
+            if (to.Z > -0.2f) to.Z = -0.2f; // never behind the back
+            Vector3 hand = shoulder + Vector3.Normalize(to) * (Shape.UpperArm + Shape.Forearm) * 0.93f;
+            Mix(Part.HandR, hand, w);
+            Mix(Part.ElbowR, new Vector3(0.6f, -1f, 0.2f), w);
+            Mix(Part.HandL, new Vector3(-0.02f, Shape.HipHeight + 0.42f, -0.2f), w);
+            Mix(Part.ElbowL, new Vector3(-1f, -0.6f, 0f), w);
+            Mix(Part.ChestTurn, Get(Part.ChestTurn) + new Vector3(-0.1f, 0.25f, 0f), w);
+            Mix(Part.HeadTurn, new Vector3(0f, -0.2f, 0f), w);
+            return;
+        }
+        // Kneeling over somebody.
+        Vector3 pelvis = Get(Part.Pelvis);
+        Mix(Part.Pelvis, pelvis with { Y = Shape.HipHeight * 0.52f, Z = 0.1f }, w);
+        Mix(Part.ChestTurn, new Vector3(-0.65f, 0f, 0f), w);
+        Mix(Part.PelvisTurn, new Vector3(-0.2f, 0f, 0f), w);
+        Mix(Part.HeadTurn, new Vector3(-0.1f, 0f, 0f), w);
+        Vector3 flat = aim with { Y = 0f };
+        float far = flat.Length();
+        Vector3 at = far > 0.6f ? flat * (0.6f / far) : flat;
+        for (int k = 0; k < 2; k++)
+        {
+            float side = k == 0 ? -1f : 1f, press = 0.025f * MathF.Sin(_time * 5f + k * 1.3f);
+            Mix(Part.HandL + k, at + new Vector3(side * 0.13f, 0.38f + press, 0f), w);
+            Mix(Part.ElbowL + k, new Vector3(side, -0.2f, 0.4f), w);
+        }
+    }
+
+    // ---------------------------------------------------------------- Placing the pieces
+
+    private void Place()
+    {
+        Vector3 pelvis = _shown[(int)Part.Pelvis];
+        Quaternion hips = Turn(_shown[(int)Part.PelvisTurn]), chest = Turn(_shown[(int)Part.ChestTurn]);
+        Quaternion head = chest * Turn(_shown[(int)Part.HeadTurn]);
+        // The head stays nearly level whatever the chest does.
+        head = Quaternion.Slerp(head, Turn(_shown[(int)Part.HeadTurn]), 0.65f);
+        Vector3 waist = pelvis + Vector3.Transform(new Vector3(0f, Shape.Waist, 0f), hips);
+        Pose.Set(Bone.Pelvis, pelvis, hips);
+        Pose.Set(Bone.Chest, waist, chest);
+        Pose.Set(Bone.Head, waist + Vector3.Transform(new Vector3(0f, Shape.Neck, 0f), chest), head);
+
+        for (int k = 0; k < 2; k++)
+        {
+            float side = k == 0 ? -1f : 1f;
+            Vector3 hip = pelvis + Vector3.Transform(new Vector3(side * Shape.HipSide, 0f, 0f), hips);
+            Vector3 knee = _shown[(int)Part.KneeL + k];
+            Vector3 ankle = TwoBoneSolver.Solve(hip, _shown[(int)Part.AnkleL + k], knee, Shape.Thigh, Shape.Shin, out Vector3 bend);
+            Bone thigh = Bone.ThighL + 3 * k;
+            Pose.Set(thigh, hip, TwoBoneSolver.Aim(hip, bend, knee));
+            Pose.Set(thigh + 1, bend, TwoBoneSolver.Aim(bend, ankle, knee));
+            Pose.Set(thigh + 2, ankle, Turn(_shown[(int)Part.FootTurnL + k]));
+
+            Vector3 shoulder = waist + Vector3.Transform(new Vector3(side * Shape.ShoulderSide, Shape.Shoulder, 0f), chest);
+            Vector3 elbow = _shown[(int)Part.ElbowL + k];
+            Vector3 hand = TwoBoneSolver.Solve(shoulder, _shown[(int)Part.HandL + k], elbow, Shape.UpperArm, Shape.Forearm, out bend);
+            Bone upper = Bone.UpperArmL + 3 * k;
+            Pose.Set(upper, shoulder, TwoBoneSolver.Aim(shoulder, bend, -elbow));
+            Quaternion forearm = TwoBoneSolver.Aim(bend, hand, -elbow);
+            Pose.Set(upper + 1, bend, forearm);
+            Pose.Set(upper + 2, hand, forearm);
+        }
+    }
+
+    /// <summary>An arm hanging from its shoulder: forwards (radians), bent at the elbow and away from the body.</summary>
+    private void ArmAt(int k, float forward, float bend, float away)
+    {
+        float side = k == 0 ? -1f : 1f;
+        Quaternion chest = Turn(_want[(int)Part.ChestTurn]), hips = Turn(_want[(int)Part.PelvisTurn]);
+        Vector3 shoulder = _want[(int)Part.Pelvis] + Vector3.Transform(new Vector3(0f, Shape.Waist, 0f), hips)
+            + Vector3.Transform(new Vector3(side * Shape.ShoulderSide, Shape.Shoulder, 0f), chest);
+        Quaternion out_ = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, side * away);
+        Vector3 Direction(float angle) => Vector3.Transform(new Vector3(0f, -MathF.Cos(angle), -MathF.Sin(angle)), out_);
+        Vector3 elbow = shoulder + Direction(forward) * Shape.UpperArm;
+        Set(Part.HandL + k, elbow + Direction(forward + bend) * Shape.Forearm);
+        Set(Part.ElbowL + k, Vector3.Transform(new Vector3(0f, -MathF.Sin(forward), MathF.Cos(forward)), out_) + new Vector3(side * 0.15f, 0f, 0f));
+    }
+
+    private Vector3 Get(Part part) => _want[(int)part];
+    private void Set(Part part, Vector3 value) => _want[(int)part] = value;
+    private void Mix(Part part, Vector3 value, float weight) => _want[(int)part] = Vector3.Lerp(_want[(int)part], value, weight);
+
+    /// <summary>Radians about X (above 0 leans back), Y and Z.</summary>
+    private static Quaternion Turn(Vector3 angles) => Quaternion.CreateFromYawPitchRoll(angles.Y, angles.X, angles.Z);
+
+    private static Vector3 ToLocal(Vector3 v, float yaw)
+    {
+        float cos = MathF.Cos(yaw), sin = MathF.Sin(yaw);
+        return new Vector3(v.X * cos - v.Z * sin, v.Y, v.X * sin + v.Z * cos);
+    }
+
+    private static float Approach(float from, float to, float step) => from < to ? MathF.Min(to, from + step) : MathF.Max(to, from - step);
+
+    private static float Smooth(float from, float to, float v)
+    {
+        float t = Math.Clamp((v - from) / (to - from), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+}

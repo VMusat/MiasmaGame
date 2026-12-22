@@ -105,6 +105,12 @@ public partial class MobilityCharacter : CharacterBody3D
     /// <summary>Yaw (radians) the visual is turning towards; 0 faces -Z (Godot's forward).</summary>
     public float TargetYaw => _targetYaw;
 
+    /// <summary>Yaw (radians) the visual has now.</summary>
+    public float ShownYaw => _yaw;
+
+    /// <summary>The ledge being climbed (for the visible body).</summary>
+    public LedgeClimber Ledge => _ledge;
+
     /// <summary>Horizontal direction the visual currently faces.</summary>
     public Vector3 FacingDirection => new(-Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
 

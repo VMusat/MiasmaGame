@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using MiasmaGame.CameraRig;
+using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
 using MiasmaGame.WorldView;
 
@@ -66,6 +67,7 @@ public partial class Concentration : CanvasLayer
 
     private readonly List<Vector2> _stroke = [];
     private bool _drawing;
+    private BodyRig? _rig;
     private bool _hasStrokeStart;
     private Vector3 _strokeStart;
     private ColorRect _tint = null!;
@@ -91,6 +93,7 @@ public partial class Concentration : CanvasLayer
     public override void _Ready()
     {
         Layer = 80;
+        _rig = Player?.GetNodeOrNull<BodyRig>("Visual/Rig");
         _tint = new ColorRect { Name = "Tint", Color = new Color(0.55f, 0.65f, 0.9f, 0.12f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _tint.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _line = new Line2D { Name = "Stroke", Width = 4f, DefaultColor = new Color(0.95f, 0.95f, 1f, 0.9f) };
@@ -126,6 +129,7 @@ public partial class Concentration : CanvasLayer
         if (Active)
         {
             DriftCamera((float)real);
+            PointAtStroke();
             // Holding the concentration costs: when the power runs out, it breaks.
             if (Power is not null && !Power.TrySpend(HoldCostPerSecond * (float)real))
             {
@@ -226,9 +230,27 @@ void fragment() {
         _tint.Visible = false;
         _drawing = false;
         _hasStrokeStart = false;
+        LowerArm();
         _stroke.Clear();
         _line.ClearPoints();
         if (_messageTime <= 0) _label.Text = "";
+    }
+
+    /// <summary>The character holds a hand out towards the cursor and, standing still, turns that way.</summary>
+    private void PointAtStroke()
+    {
+        if (_rig is null || (CameraRig?.Camera ?? GetViewport().GetCamera3D()) is not { } camera) return;
+        Vector2 cursor = GetViewport().GetMousePosition();
+        Vector3 at = camera.ProjectRayOrigin(cursor) + camera.ProjectRayNormal(cursor) * 9f;
+        _rig.Reaching = at;
+        if (_rig.Character is { } character) character.Command.Look = at - character.GlobalPosition;
+    }
+
+    private void LowerArm()
+    {
+        if (_rig is null) return;
+        _rig.Reaching = null;
+        if (_rig.Character is { } character) character.Command.Look = Vector3.Zero;
     }
 
     private void DriftCamera(float realDelta)

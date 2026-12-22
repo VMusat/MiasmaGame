@@ -254,6 +254,8 @@ public partial class CompanionGroup : Node3D
         _heading = NVector2.Normalize(blended.Length() > 0.05f ? blended : v);
     }
 
+    private BodyRig? _leaderRig;
+
     /// <summary>Holding the rescue key next to a fallen one helps the nearest.</summary>
     private void UpdateHelp()
     {
@@ -268,6 +270,12 @@ public partial class CompanionGroup : Node3D
             InReach = condition;
         }
         if (InReach is not null) InReach.Helped = Input.IsActionPressed(ActionRescue);
+        // The player kneels down over them.
+        _leaderRig ??= Leader?.GetNodeOrNull<BodyRig>("Visual/Rig");
+        Vector3? over = InReach is { Helped: true } ? InReach.Brain!.Body!.GlobalPosition : null;
+        if (_leaderRig is null || Leader is null || over is null && _leaderRig.Helping is null) return;
+        _leaderRig.Helping = over;
+        Leader.Command.Look = over is null ? Vector3.Zero : over.Value - Leader.GlobalPosition;
     }
 
     public override void _UnhandledInput(InputEvent @event)

@@ -21,9 +21,9 @@ Body = NodePath("../Visual/Body")
 script = ExtResource("4_condition")
 Brain = NodePath("../Brain")
 
-[node name="Look" type="Node" parent="." node_paths=PackedStringArray("Brain", "Condition", "Body", "Visor")]
+[node name="Look" type="Node" parent="." node_paths=PackedStringArray("Brain", "Condition", "Body", "Rig")]
 script = ExtResource("5_look")
 Brain = NodePath("../Brain")
 Condition = NodePath("../Condition")
 Body = NodePath("../Visual/Body")
-Visor = NodePath("../Visual/Visor")
+Rig = NodePath("../Visual/Rig")

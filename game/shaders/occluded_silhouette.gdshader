@@ -3,6 +3,8 @@
 // character's own parts (the visor over the body) do not show it.
 shader_type spatial;
 render_mode unshaded, depth_draw_never, depth_test_disabled, cull_back, shadows_disabled;
+// Not where the body itself is in sight (body.gdshader writes 1): an arm behind the chest is not hidden by anything.
+stencil_mode read, compare_not_equal, 1;
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform vec4 silhouette_color : source_color = vec4(0.62, 0.64, 0.68, 0.55);

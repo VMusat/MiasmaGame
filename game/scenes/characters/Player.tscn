@@ -2,12 +2,14 @@
 
 [ext_resource type="Script" path="res://scripts/characters/MobilityCharacter.cs" id="1_character"]
 [ext_resource type="Shader" path="res://shaders/occluded_silhouette.gdshader" id="2_silhouette"]
+[ext_resource type="Script" path="res://scripts/characters/BodyRig.cs" id="3_rig"]
+[ext_resource type="Shader" path="res://shaders/body.gdshader" id="4_body"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
 height = 1.8
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_placeholder"]
 radius = 0.35
 height = 1.8
 
@@ -15,15 +17,10 @@ height = 1.8
 render_priority = 1
 shader = ExtResource("2_silhouette")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_body"]
 next_pass = SubResource("ShaderMaterial_silhouette")
-albedo_color = Color(0.9, 0.5, 0.15, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_visor"]
-size = Vector3(0.4, 0.12, 0.2)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_visor"]
-albedo_color = Color(0.1, 0.1, 0.12, 1)
+shader = ExtResource("4_body")
+shader_parameter/tint = Color(0.9, 0.5, 0.15, 1)
 
 [node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("Collider", "SmoothedVisual")]
 collision_layer = 2
@@ -39,11 +36,11 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="Visual" type="Node3D" parent="."]
 
 [node name="Body" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_body")
-surface_material_override/0 = SubResource("StandardMaterial3D_body")
+mesh = SubResource("CapsuleMesh_placeholder")
 
-[node name="Visor" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 1.5, -0.3)
-mesh = SubResource("BoxMesh_visor")
-surface_material_override/0 = SubResource("StandardMaterial3D_visor")
+[node name="Rig" type="Skeleton3D" parent="Visual" node_paths=PackedStringArray("Character", "Mesh")]
+script = ExtResource("3_rig")
+Character = NodePath("../..")
+Mesh = NodePath("../Body")
+Material = SubResource("ShaderMaterial_body")
+Extras = 18
