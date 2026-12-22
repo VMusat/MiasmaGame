@@ -77,8 +77,8 @@ public partial class TestCourse : Node3D
             case Lane.Ledge200: Block(x, 2.0f, Red); break;
             case Lane.LowCeiling:
                 Block(x, 1.3f, Green);
-                // Slab over the ledge top only, leaving 1.0 m: no room to stand up there.
-                AddBox(new Vector3(x, 1.3f + CeilingGap + 0.15f, FeatureZ + Depth * 0.5f), new Vector3(LaneWidth, 0.3f, Depth), Red);
+                // Slab over the ledge top only, leaving 1.0 m: no room to stand up there. Thick: its own top is out of reach.
+                AddBox(new Vector3(x, 1.3f + CeilingGap + 0.75f, FeatureZ + Depth * 0.5f), new Vector3(LaneWidth, 1.5f, Depth), Red);
                 break;
             case Lane.Wall:
                 AddBox(new Vector3(x, 2f, FeatureZ + 0.5f), new Vector3(5f, 4f, 1f), Red);

@@ -171,12 +171,13 @@ public class NaturalMobilityTests
     }
 
     [TestCase, RequireGodotRuntime]
-    public async Task Ledge22_IsNotClimbed()
+    public async Task Ledge30_IsNotClimbed()
     {
-        using var rig = await WorldRig.Create(InFrontOf("ledge_2.2"));
+        using var rig = await WorldRig.Create(InFrontOf("ledge_3.0"));
         // Keep jumping for 3 s, then 1 s to land (so the run never ends in the middle of a jump).
         await rig.Ticks(4 * Second, i => i % 50 == 15 && i < 3 * Second ? WalkJump(North) : Walk(North));
-        Check.Equal(0, rig.Character.ClimbCount, "climbs of the 2.2 m ledge");
+        Check.Equal(0, rig.Character.ClimbCount, "climbs of the 3 m ledge");
+        Check.Equal(0, rig.Character.PullCount, "pull-ups of the 3 m ledge");
         Near(Ground, rig.Feet.Y, 0.02f, "final height");
     }
 

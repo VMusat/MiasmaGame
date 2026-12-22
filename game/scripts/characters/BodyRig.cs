@@ -82,24 +82,25 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
         if (root.DistanceSquaredTo(_lastRoot) > 4f) Animator.Reset(); // placed somewhere else
         _lastRoot = root;
         LedgeClimber ledge = Character.Ledge;
+        bool hanging = Character.State == MobilityState.Hanging;
         _aim = Helping ?? Reaching ?? _aim; // letting go, the last one
         var input = new BodyInput
         {
             Root = root.ToNumerics(),
             Yaw = Character.ShownYaw,
-            Velocity = Character.State == MobilityState.Climbing ? NVector3.Zero : Character.Velocity.ToNumerics(),
+            Velocity = Character.State is MobilityState.Climbing or MobilityState.Hanging ? NVector3.Zero : Character.Velocity.ToNumerics(),
             Action = Limp ? BodyAction.Limp : Character.State switch
             {
                 MobilityState.Airborne => BodyAction.Air,
-                MobilityState.Climbing => BodyAction.Climb,
+                MobilityState.Climbing or MobilityState.Hanging => BodyAction.Climb,
                 _ => BodyAction.Ground,
             },
             Gesture = Helping is not null ? BodyGesture.Help : Reaching is not null ? BodyGesture.Reach : BodyGesture.None,
             Aim = _aim.ToNumerics(),
             Nod = Nod,
             GestureRate = 1f / Mathf.Max((float)Engine.TimeScale, 0.05f),
-            Edge = ledge.Edge.ToNumerics(),
-            Inward = ledge.Inward.ToNumerics(),
+            Edge = (hanging ? Character.Hold.Edge : ledge.Edge).ToNumerics(),
+            Inward = (hanging ? Character.Hold.Inward : ledge.Inward).ToNumerics(),
         };
         Animator.Update((float)delta, input, this);
         BodyPose pose = Animator.Pose;

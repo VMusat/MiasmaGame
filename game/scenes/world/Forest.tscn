@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/survival/StaminaBar.cs" id="30_stamina"]
 [ext_resource type="Script" path="res://scripts/world/Forest.cs" id="1_forest"]
 [ext_resource type="Script" path="res://scripts/world/WorldBuilder.cs" id="2_builder"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Player.tscn" id="3_player"]
@@ -117,6 +118,10 @@ Player = NodePath("../Player")
 [node name="AspectPower" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Player")]
 script = ExtResource("11_power")
 Miasma = NodePath("../Miasma")
+Player = NodePath("../Player")
+
+[node name="StaminaBar" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player")]
+script = ExtResource("30_stamina")
 Player = NodePath("../Player")
 
 [node name="Concentration" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "CameraRig", "Player", "Power")]

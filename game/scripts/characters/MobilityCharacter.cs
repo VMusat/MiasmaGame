@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using Godot;
+using MiasmaGame.Simulation.Bodies;
 
 namespace MiasmaGame.Characters;
 
@@ -9,6 +10,8 @@ public enum MobilityState
     Grounded,
     Airborne,
     Climbing,
+    /// <summary>By the hands, from an edge (see <see cref="EdgeHold"/>).</summary>
+    Hanging,
 }
 
 /// <summary>
@@ -80,6 +83,26 @@ public partial class MobilityCharacter : CharacterBody3D
     [Export] public float ClimbDuration = 0.5f;
     [Export] public float ClimbUpFraction = 0.6f;
 
+    /// <summary>
+    /// Ledges between <see cref="MaxLedgeHeight"/> and this are too high to climb at once: it hangs from them and pulls
+    /// itself up slowly, for stamina (Valentin, 2026-12-22). 0 = cannot.
+    /// </summary>
+    [ExportGroup("Hanging")]
+    [Export] public float MaxHangHeight = 2.6f;
+    [Export] public float PullSeconds = 2.3f;
+    [Export] public float LowerSeconds = 1.2f;
+
+    /// <summary>All of it. Running it lasts Max / RunStamina seconds.</summary>
+    [ExportGroup("Stamina")]
+    [Export] public float MaxStamina = 100f;
+    /// <summary>Per second at full running speed; going faster than <see cref="FreeSpeed"/> costs in proportion.</summary>
+    [Export] public float RunStamina = 7f;
+    [Export] public float FreeSpeed = 5.2f;
+    [Export] public float ClimbStamina = 8f;
+    [Export] public float PullStamina = 28f;
+    /// <summary>Per second.</summary>
+    [Export] public float HangStamina = 5f;
+
     /// <summary>How fast the visual turns to face the movement direction (1/s). Higher is snappier.</summary>
     [ExportGroup("Facing")]
     [Export] public float TurnRate = 12f;
@@ -99,6 +122,11 @@ public partial class MobilityCharacter : CharacterBody3D
     public MobilityState State { get; private set; } = MobilityState.Airborne;
     public int StepUpCount { get; private set; }
     public int ClimbCount { get; private set; }
+    /// <summary>Times it has pulled itself up from hanging.</summary>
+    public int PullCount { get; private set; }
+    public Stamina Stamina { get; } = new();
+    /// <summary>The edge it hangs from.</summary>
+    public EdgeHold Hold => _hold;
     public float LastFloorY { get; private set; }
     public float VisualOffset => _visualOffset;
 
@@ -127,6 +155,8 @@ public partial class MobilityCharacter : CharacterBody3D
     private MotionProbe _probe = null!;
     private StepUpSolver _stepUp = null!;
     private LedgeClimber _ledge = null!;
+    private EdgeHold _hold = null!;
+    private bool _heldForward, _heldBack;
     private float _radius = 0.35f;
     private float _coyote;
     private float _jumpBuffer;
@@ -155,6 +185,7 @@ public partial class MobilityCharacter : CharacterBody3D
         _probe = new MotionProbe(this, WorldMask);
         _stepUp = new StepUpSolver(_probe);
         _ledge = new LedgeClimber(_probe);
+        _hold = new EdgeHold(_probe);
         ApplySettings();
         LastFloorY = GlobalPosition.Y;
     }
@@ -172,6 +203,9 @@ public partial class MobilityCharacter : CharacterBody3D
         _ledge.StandInset = _radius + 0.1f;
         _ledge.Duration = ClimbDuration;
         _ledge.UpFraction = ClimbUpFraction;
+        _hold.PullSeconds = PullSeconds;
+        _hold.LowerSeconds = LowerSeconds;
+        Stamina.Resize(MaxStamina);
     }
 
     /// <summary>Places the body (tests, respawn) and clears motion state.</summary>
@@ -180,6 +214,7 @@ public partial class MobilityCharacter : CharacterBody3D
         GlobalPosition = feetPosition;
         Velocity = Vector3.Zero;
         LastFloorY = feetPosition.Y;
+        Stamina.Refill();
         _visualOffset = 0f;
         _jumpedSinceGrounded = false;
         _grounded = false;
@@ -243,6 +278,12 @@ public partial class MobilityCharacter : CharacterBody3D
             TickClimb(dt);
             return;
         }
+        if (State == MobilityState.Hanging)
+        {
+            TickHang(dt);
+            return;
+        }
+        if (Stamina.Winded) Command.Sprint = false;
 
         bool onFloor = _grounded; // logical: on the floor, or rolling down over a step edge
         bool physicallyOnFloor = IsOnFloor();
@@ -332,6 +373,9 @@ public partial class MobilityCharacter : CharacterBody3D
         if (nowOnFloor) LastFloorY = GlobalPosition.Y;
         if (nowOnFloor && !jumped) _jumpedSinceGrounded = false;
 
+        if (onFloor && speed > FreeSpeed) Stamina.Spend(RunStamina * Mathf.Min(1.2f, (speed - FreeSpeed) / 1.8f) * dt);
+        Stamina.Update(dt, speed < 0.3f);
+
         TryLedgeClimb(moveDir, nowOnFloor);
     }
 
@@ -351,7 +395,14 @@ public partial class MobilityCharacter : CharacterBody3D
         Vector3 wallNormal = GetWallNormal();
         Vector3 inward = new(-wallNormal.X, 0f, -wallNormal.Z);
         if (inward.LengthSquared() < 0.25f || moveDir.Dot(inward.Normalized()) < Mathf.Cos(Mathf.DegToRad(MaxClimbApproachDegrees))) return;
-        if (!_ledge.TryFind(GlobalTransform, wallNormal, _radius, LastFloorY)) return;
+        if (!_ledge.TryFind(GlobalTransform, wallNormal, _radius, LastFloorY))
+        {
+            if (MaxHangHeight <= MaxLedgeHeight || !_ledge.TryFind(GlobalTransform, wallNormal, _radius, LastFloorY, MaxHangHeight)) return;
+            _hold.TakeFrom(_ledge, GlobalPosition);
+            StartHanging(inward);
+            return;
+        }
+        Stamina.Spend(ClimbStamina);
 
         _ledge.Begin();
         State = MobilityState.Climbing;
@@ -360,12 +411,60 @@ public partial class MobilityCharacter : CharacterBody3D
         ClimbCount++;
     }
 
+    private void StartHanging(Vector3 inward)
+    {
+        State = MobilityState.Hanging;
+        Velocity = Vector3.Zero;
+        _grounded = false;
+        _heldForward = _heldBack = true; // what was being pressed on the way does not count as letting go
+        FaceTowards(inward);
+    }
+
+    /// <summary>Hanging: towards the wall (or jump) pulls up, away from it lets go. Out of breath, the hands slip.</summary>
+    private void TickHang(float dt)
+    {
+        GlobalPosition = _hold.Advance(dt, out bool done);
+        if (done)
+        {
+            PullCount++;
+            Land();
+            return;
+        }
+        if (_hold.Phase == HoldPhase.Pulling)
+        {
+            Stamina.Spend(PullStamina / _hold.PullSeconds * dt);
+            return;
+        }
+        Stamina.Spend(HangStamina * dt);
+        if (_hold.Phase != HoldPhase.Holding) return;
+        float towards = new Vector3(Command.Move.X, 0f, Command.Move.Z).Dot(_hold.Inward);
+        if (towards > -0.3f) _heldBack = false;
+        if (towards < 0.3f) _heldForward = false;
+        // Still pushing from the jump: up after getting a grip.
+        bool up = Command.JumpPressed || towards > 0.5f && (!_heldForward || _hold.Time > 0.3f);
+        if (up && Stamina.Has(PullStamina)) _hold.StartPulling();
+        else if (towards < -0.5f && !_heldBack || Stamina.Current <= 0f) LetGo();
+    }
+
+    private void LetGo()
+    {
+        State = MobilityState.Airborne;
+        Velocity = Vector3.Zero;
+        _jumpedSinceGrounded = false;
+        _jumpBuffer = _coyote = 0f;
+    }
+
     private void TickClimb(float dt)
     {
         GlobalPosition = _ledge.Advance(dt);
         if (_ledge.IsClimbing) return;
 
-        // Finished: settle on the ledge top so the floor state is fresh on the next tick.
+        Land();
+    }
+
+    /// <summary>Over the edge: settles on the top so the floor state is fresh on the next tick.</summary>
+    private void Land()
+    {
         Velocity = new Vector3(0f, -1f, 0f);
         MoveAndSlide();
         Velocity = Vector3.Zero;

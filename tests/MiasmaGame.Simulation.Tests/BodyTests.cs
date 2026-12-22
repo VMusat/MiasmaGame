@@ -178,3 +178,33 @@ public class BodyTests
         }
     }
 }
+
+public class StaminaTests
+{
+    [Fact]
+    public void ItRunsOut_ComesBackAfterAPause_FasterStandingStill()
+    {
+        var s = new Stamina(50f);
+        Assert.True(s.Spend(30f));
+        s.Update(0.1f, still: true);
+        Assert.Equal(20f, s.Current); // the pause
+        Assert.False(s.Spend(30f));
+        Assert.True(s.Winded);
+        float Rest(bool still)
+        {
+            var t = new Stamina(50f);
+            t.Spend(50f);
+            float time = 0f;
+            while (t.Winded && time < 60f)
+            {
+                t.Update(0.05f, still);
+                time += 0.05f;
+            }
+            return time;
+        }
+        Assert.InRange(Rest(true), 0.7f, 2f);
+        Assert.True(Rest(false) > Rest(true) * 1.3f);
+        s.Resize(100f);
+        Assert.Equal(0f, s.Share);
+    }
+}

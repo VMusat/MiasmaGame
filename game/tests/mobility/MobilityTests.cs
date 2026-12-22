@@ -258,7 +258,8 @@ public class MobilityTests
 
     // ---------- Ledges ----------
 
-    // Design decision 2026-12-20: ledges are climbed only after a jump; a jump reaches ledges up to ~1.9 m.
+    // Design decision 2026-12-20: ledges are climbed only after a jump; a jump reaches ledges up to ~1.9 m
+    // (higher ones, up to 2.6 m, by hanging and pulling up: HangingTests).
 
     [TestCase, RequireGodotRuntime] public async Task Ledge100_NotClimbedWalking() => await NotClimbed(Tree, Lane.Ledge100, jump: false);
     [TestCase, RequireGodotRuntime] public async Task Ledge130_NotClimbedWalking() => await NotClimbed(Tree, Lane.Ledge130, jump: false);
@@ -292,7 +293,7 @@ public class MobilityTests
     }
 
     [TestCase, RequireGodotRuntime] public async Task Ledge200_NotClimbedWalking() => await NotClimbed(Tree, Lane.Ledge200, jump: false);
-    [TestCase, RequireGodotRuntime] public async Task Ledge200_NotClimbedJumping() => await NotClimbed(Tree, Lane.Ledge200, jump: true);
+    // Jumping, 2 m is within reach since 2026-12-22, slowly: see HangingTests.
     [TestCase, RequireGodotRuntime] public async Task LowCeiling_NotClimbedWalking() => await NotClimbed(Tree, Lane.LowCeiling, jump: false);
     [TestCase, RequireGodotRuntime] public async Task LowCeiling_NotClimbedJumping() => await NotClimbed(Tree, Lane.LowCeiling, jump: true);
     [TestCase, RequireGodotRuntime] public async Task Wall_NotClimbedWalking() => await NotClimbed(Tree, Lane.Wall, jump: false);

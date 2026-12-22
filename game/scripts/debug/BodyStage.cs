@@ -21,7 +21,7 @@ public partial class BodyStage : Node
     private double _time;
     private int _scene = -1;
     private int _tick;
-    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
     private BodyRig _rig = null!;
 
     public override void _Ready()
@@ -60,6 +60,7 @@ public partial class BodyStage : Node
             11 => new Vector3(94f, _forest.World.Obstacle("drop_platform").Center.Y + 1.52f, 19.6f),
             3 => Before("ledge_0.4", 3f),
             4 => Before("ledge_1.7", 1.6f),
+            12 or 13 => Before("ledge_2.2", 1.2f),
             5 => Before("ramp_35", 1.5f),
             _ => Before("ledge_1.2", 6f),
         };
@@ -71,6 +72,12 @@ public partial class BodyStage : Node
         _time += delta;
         if (scene != _scene)
         {
+            // 13 goes on where 12 ends: the pull-up takes longer than one scene.
+            if (scene == 13 && _scene == 12)
+            {
+                _scene = scene;
+                return;
+            }
             _scene = scene;
             _tick = 0;
             _player.Teleport(Start(scene));
@@ -85,7 +92,7 @@ public partial class BodyStage : Node
             0 or 9 or 10 => new CharacterCommand { Look = ahead },
             8 => new CharacterCommand { Move = _tick < 48 ? ahead : -ahead },
             2 => new CharacterCommand { Move = ahead, Sprint = true },
-            4 => new CharacterCommand { Move = ahead, JumpPressed = _tick == 14 },
+            4 or 12 or 13 => new CharacterCommand { Move = ahead * (_tick < 170 ? 1f : 0f), JumpPressed = _tick == 12 },
             7 => new CharacterCommand { Move = ahead, Sprint = true, JumpPressed = _tick == 30 },
             _ => new CharacterCommand { Move = ahead * (_tick > 6 ? 1f : 0f) },
         };

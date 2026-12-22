@@ -249,7 +249,7 @@ public sealed class BodyAnimator
             bool first = k == 1;
             float wall = Vector3.Dot(edge, inward) - 0.1f;
             float step = Smooth(first ? 0.35f : 0.65f, first ? 0.75f : 1f, over);
-            Vector3 pushing = inward * wall + right * (side * 0.12f) + new Vector3(0f, first ? 0.42f : 0.2f, 0f);
+            Vector3 pushing = inward * wall + right * (side * 0.12f) + new Vector3(0f, (first ? 0.42f : 0.2f) + 0.13f * MathF.Sin(edge.Y * 7f + k * MathF.PI) * (1f - over), 0f);
             Vector3 up = inward * Math.Clamp(wall + (first ? 0.28f : 0.12f), first ? 0.12f : -0.25f, 0.42f) + right * (side * 0.12f) + new Vector3(0f, MathF.Max(edge.Y, 0f) + Shape.AnkleHeight, 0f);
             Set(Part.AnkleL + k, Vector3.Lerp(pushing, up, step) + new Vector3(0f, 0.12f * MathF.Sin(step * MathF.PI), 0f));
             Set(Part.FootTurnL + k, new Vector3(0.7f * (1f - step), 0f, 0f));

@@ -57,7 +57,7 @@ Why `game/` is a subfolder: the Godot C# SDK compiles every `.cs` file under its
 ```powershell
 .\scripts\test.ps1
 ```
-It imports the Godot project if needed (first run), then runs `dotnet test MiasmaGame.sln`, which runs:
+It imports the Godot project if needed (first run), builds once, then runs these in five parts side by side (1.0 min instead of 1.9, 2026-12-22):
 - the core tests (xUnit v3, on VSTest);
 - the Godot integration tests (GdUnit4Net): the adapter starts Godot with `--headless` (see `game/tests/godot.runsettings`).
 
@@ -69,7 +69,8 @@ How we run tests (risk T8):
 - **While iterating:** only what is being changed (`--filter "FullyQualifiedName~ConcentrationTests"`) or `.\scripts\test.ps1 -Quick`, which leaves out the tests that simulate minutes of miasma (category `Slow`) and the scene check.
 - **Before every commit:** the full `.\scripts\test.ps1`.
 - **At a milestone's close:** the full run, the Performance category in Release, captures and the `tester` agent.
-- `test.ps1` stops itself after `-TimeoutMinutes` (default 12) and counts it as a failure: a hang is never "still running". It prints only a summary; the full output stays in `%TEMP%\miasma-tests.log`.
+- **Parts:** the two core projects and three Godots (movement, companions, and everything the other two do not name, so a new suite is never left out). A part that reports nothing is a failure. xUnit runs classes side by side but the tests of one class one after another: a slow core test goes in a class of its own.
+- `test.ps1` stops itself after `-TimeoutMinutes` (default 5) and counts it as a failure: a hang is never "still running". It prints only a summary; the full output stays in `%TEMP%\miasma-tests.log`.
 
 Notes:
 - Both suites use **VSTest**, because the GdUnit4Net adapter only supports VSTest. The xUnit project sets `IsTestingPlatformApplication=false` so .NET 10's `dotnet test` accepts it. Do not add `"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`: it breaks GdUnit4Net.

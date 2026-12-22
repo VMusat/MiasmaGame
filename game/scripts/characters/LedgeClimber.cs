@@ -51,13 +51,16 @@ public sealed class LedgeClimber
     /// <summary>Middle of the edge being climbed, and the horizontal direction over it.</summary>
     public Vector3 Edge { get; private set; }
     public Vector3 Inward { get; private set; }
+    /// <summary>Beside the wall with the feet over the edge, and standing on top.</summary>
+    public Vector3 Raised => _raised;
+    public Vector3 End => _end;
 
     /// <summary>
     /// Looks for a climbable ledge on the wall whose normal is <paramref name="wallNormal"/>.
     /// <paramref name="referenceFloorY"/> is the height the ledge is measured from (the floor last stood on).
     /// On success the climb path is stored; call <see cref="Begin"/> to start it.
     /// </summary>
-    public bool TryFind(Transform3D from, Vector3 wallNormal, float radius, float referenceFloorY)
+    public bool TryFind(Transform3D from, Vector3 wallNormal, float radius, float referenceFloorY, float? highest = null)
     {
         Vector3 inward = new(-wallNormal.X, 0f, -wallNormal.Z);
         if (inward.LengthSquared() < 0.25f) return false; // not a wall
@@ -66,7 +69,7 @@ public sealed class LedgeClimber
 
         // 1. Ray down just past the wall face, within the climbable height band.
         float probeDistance = radius + ProbeDepth;
-        float top = referenceFloorY + MaxLedgeHeight + 0.01f;
+        float top = referenceFloorY + (highest ?? MaxLedgeHeight) + 0.01f;
         float bottom = Mathf.Max(referenceFloorY + MinLedgeHeight - 0.01f, feet.Y + 0.05f);
         if (top <= bottom) return false;
         Vector3 probeXZ = feet + inward * probeDistance;

@@ -127,6 +127,8 @@ public partial class CompanionBrain : Node
         Body.RunSpeed = Stats.Run;
         Body.JumpHeight = Stats.Jump;
         Body.MaxLedgeHeight = Stats.Climb;
+        Body.MaxHangHeight = 0f; // only the player pulls itself up from high edges
+        Body.MaxStamina = Mathf.Lerp(60f, 140f, Stats.Stamina);
         Body.LedgeClimbEnabled = Stats.Climb >= Body.MinLedgeHeight;
         Body.ApplySettings();
         _random.Seed = sheet.Seed;
@@ -226,6 +228,7 @@ public partial class CompanionBrain : Node
             float leaderSpeed = Order == CompanionOrder.GoThere || WantsOut ? 0f : _group.LeaderVelocity.Length();
             sprint = WantsOut || remaining > _group.Tuning.RunFrom || leaderSpeed > Body.MoveSpeed + 0.05f
                 || (Order == CompanionOrder.Close && remaining > 2.5f);
+            sprint &= !Body.Stamina.Winded;
             float top = sprint ? Body.RunSpeed : Body.MoveSpeed;
             // Slows down on arrival, but never below the player's own speed while following.
             amount = Mathf.Clamp(Mathf.Max(remaining / 1.2f, leaderSpeed / top), 0.35f, 1f) * (remaining > 3f ? 1f : _pace);

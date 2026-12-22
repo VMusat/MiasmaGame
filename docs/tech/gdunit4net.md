@@ -24,6 +24,7 @@ Referenced only in the `Debug` configuration of `game/MiasmaGame.csproj`, so exp
 
 - A failing assertion makes `dotnet test` exit with code 1 and prints the message and line.
 - Runs without a window (`--headless`). ~7 s for the whole solution, tests themselves ~150 ms.
+- Several `dotnet test --no-build` runs of the game project with different filters work side by side, each with its own Godot (each takes a pipe name of its own; three at once checked 2026-12-22). `test.ps1` relies on it.
 - Generates `game/gdunit4_testadapter_v5/` at test time (git-ignored).
 
 ## Known pitfalls

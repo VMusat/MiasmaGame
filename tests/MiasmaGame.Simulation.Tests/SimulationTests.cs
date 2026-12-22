@@ -281,6 +281,7 @@ public class StabilityTests
     }
 }
 
+/// <summary>How it moves: downhill, held by the forest, cut and blown.</summary>
 public class BehaviourTests
 {
     private static WorldLayout Layout => TestWorld.World.Layout;
@@ -345,77 +346,6 @@ public class BehaviourTests
         Assert.True(closed > 0.8f * before, $"the corridor holds only {closed / before:P0} 15 s later");
     }
 
-    [Fact]
-    [Trait("Category", TestCategories.Slow)]
-    public void Growth_WhenOn_HappensInTheForestNotInTheClearing()
-    {
-        // Off in the prototype (level design places the miasma), kept for events: it must still behave.
-        // Every rule that changes the amount and every force at once, wind nodes included.
-        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
-        sim.Reset(Sim.PrototypeZones);
-        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
-        double initial = sim.Mass();
-        sim.Step(Sim.Steps(300f));
-        Assert.True(sim.Grown > 0.05 * initial, $"grew only {sim.Grown:0} m³ from {initial:0} m³ in 5 minutes");
-        float clearing = Sim.MeanWithin(sim, Layout.ClearingCenter, Layout.ClearingRadius * 0.8f);
-        Assert.True(clearing < 0.05f, $"clearing holds {clearing:0.000} m");
-    }
-
-    /// <summary>
-    /// Risk S8 and Valentin's rules (2026-12-21): the prototype's pockets, placed by level design, settle and stay.
-    /// After 15 simulated minutes the amount has levelled off, each pocket keeps most of its miasma, the clearing is
-    /// clear and the books balance (only thin films faded).
-    /// </summary>
-    [Fact]
-    [Trait("Category", TestCategories.Slow)]
-    public void PlacedPockets_SettleAndStay()
-    {
-        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
-        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
-        sim.Reset(zones);
-        double initial = sim.Mass();
-        double[] start = zones.Select(z => Sim.AmountWithin(sim, z.Center, z.Radius + 2f)).ToArray();
-        sim.Step(Sim.Steps(10f * 60f));
-        double at10 = sim.Mass();
-        sim.Step(Sim.Steps(5f * 60f));
-        double at15 = sim.Mass();
-
-        // The ambient wind keeps teasing thin wisps out of the pockets, which fade: a slow leak (~0.5 % per minute),
-        // to be balanced by level design (sources, or less wind). Without wind the amount levels off (< 1 %).
-        Assert.True(Math.Abs(at15 - at10) / at15 < 0.03, $"amount still changing: {at10:0} → {at15:0} m³ in the last 5 minutes");
-        for (int k = 0; k < zones.Count; k++)
-        {
-            double kept = Sim.AmountWithin(sim, zones[k].Center, zones[k].Radius + 2f) / start[k];
-            Assert.True(kept > 0.5, $"{zones[k].Name} kept only {kept:P0}");
-        }
-        float clearing = Sim.MeanWithin(sim, Layout.ClearingCenter, Layout.ClearingRadius * 0.8f);
-        Assert.True(clearing < 0.05f, $"clearing holds {clearing:0.000} m");
-        Assert.True(sim.MinDensity() >= 0f, $"negative density {sim.MinDensity()}");
-        // Float rounding of the transport alone gives ~3e-5 here (little mass, thick pools moving); 1e-4 still catches
-        // any real leak.
-        double error = Math.Abs(at15 - (initial + sim.NetChange)) / at15;
-        Assert.True(error <= 1e-4, $"relative mass error {error:E2}");
-    }
-
-    [Fact]
-    [Trait("Category", TestCategories.Slow)]
-    public void TheForest_HoldsAPocketThatWouldOtherwiseDrainAway()
-    {
-        MiasmaZone pocket = Sim.PrototypeZones[1] with { Refill = 0f }; // no source: measure the hold alone
-        double Kept(MiasmaSettings settings)
-        {
-            var sim = new MiasmaSimulation(TestWorld.Grid, settings);
-            sim.Reset([pocket]);
-            double start = Sim.AmountWithin(sim, pocket.Center, pocket.Radius + 2f);
-            sim.Step(Sim.Steps(10f * 60f));
-            return Sim.AmountWithin(sim, pocket.Center, pocket.Radius + 2f) / start;
-        }
-        double held = Kept(MiasmaSettings.Default);
-        double free = Kept(MiasmaSettings.Default with { ForestYield = 0f, ForestAttraction = 0f, ForestThickening = 0f });
-        Assert.True(held > 0.5, $"held pocket kept {held:P0}");
-        Assert.True(free < 0.2, $"without the forest's hold, pull and thickening it kept {free:P0}");
-    }
-
     /// <summary>
     /// Valentin (2026-12-21): in the forest it gathers in dense pockets, on open ground it spreads thin. The same blob
     /// on flat ground, two minutes later: thicker and more compact among trees than in the open.
@@ -466,47 +396,6 @@ public class BehaviourTests
         float filled = Sim.MeanWithin(sim, at, 3f);
         Assert.True(cleared < 0.8f * 0.8f, $"middle holds {cleared:0.00} m after breathing out (from 0.8)");
         Assert.True(filled > 1.3f * cleared, $"middle holds {filled:0.00} m after breathing in, {cleared:0.00} m before");
-    }
-
-    /// <summary>
-    /// Valentin (2026-12-21): the miasma must always move, in cycles the player can learn. With the prototype's wind
-    /// nodes, long after the start, the hollow's middle still swings between thin and thick every breath.
-    /// </summary>
-    [Fact]
-    [Trait("Category", TestCategories.Slow)]
-    public void ThePrototypesWind_KeepsCyclingLongAfterTheStart()
-    {
-        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
-        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
-        sim.Reset(zones);
-        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
-        sim.Step(Sim.Steps(240f)); // four minutes of miasma time
-        float min = float.MaxValue, max = 0f;
-        for (int k = 0; k < Sim.Steps(24f); k++) // two breaths
-        {
-            sim.Step();
-            float v = Sim.MeanWithin(sim, zones[0].Center, 3f);
-            min = MathF.Min(min, v);
-            max = MathF.Max(max, v);
-        }
-        Assert.True(max > 2f * min + 0.5f, $"the hollow's middle only swings {min:0.00}–{max:0.00} m after four minutes");
-    }
-
-    /// <summary>Sources replace only what faded: however long it runs, the level keeps the amount it was laid with.</summary>
-    [Fact]
-    [Trait("Category", TestCategories.Slow)]
-    public void Sources_KeepTheLevelsAmount()
-    {
-        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
-        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
-        sim.Reset(zones);
-        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
-        double initial = sim.Mass();
-        sim.Step(Sim.Steps(300f));
-        Assert.True(sim.Refilled > 0, "the sources never refilled");
-        Assert.True(sim.Refilled <= sim.Dissipated + 1e-6, $"refilled {sim.Refilled:0.0} m³, more than the {sim.Dissipated:0.0} m³ that faded");
-        double change = Math.Abs(sim.Mass() - initial) / initial;
-        Assert.True(change < 0.02, $"the level's amount changed {change:P1} in five minutes");
     }
 
     /// <summary>A torn Cut (turbulence) opens a ragged corridor, not a clean strip: its edge wavers along the line.</summary>
@@ -568,5 +457,136 @@ public class BehaviourTests
             }
         }
         return best;
+    }
+}
+
+/// <summary>The placed pockets over a long time (its own class: xUnit runs classes side by side, and these are the slowest).</summary>
+public class PocketsStayTests
+{
+    private static WorldLayout Layout => TestWorld.World.Layout;
+
+    /// <summary>
+    /// Risk S8 and Valentin's rules (2026-12-21): the prototype's pockets, placed by level design, settle and stay.
+    /// After 15 simulated minutes the amount has levelled off, each pocket keeps most of its miasma, the clearing is
+    /// clear and the books balance (only thin films faded).
+    /// </summary>
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void PlacedPockets_SettleAndStay()
+    {
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
+        sim.Reset(zones);
+        double initial = sim.Mass();
+        double[] start = zones.Select(z => Sim.AmountWithin(sim, z.Center, z.Radius + 2f)).ToArray();
+        sim.Step(Sim.Steps(10f * 60f));
+        double at10 = sim.Mass();
+        sim.Step(Sim.Steps(5f * 60f));
+        double at15 = sim.Mass();
+
+        // The ambient wind keeps teasing thin wisps out of the pockets, which fade: a slow leak (~0.5 % per minute),
+        // to be balanced by level design (sources, or less wind). Without wind the amount levels off (< 1 %).
+        Assert.True(Math.Abs(at15 - at10) / at15 < 0.03, $"amount still changing: {at10:0} → {at15:0} m³ in the last 5 minutes");
+        for (int k = 0; k < zones.Count; k++)
+        {
+            double kept = Sim.AmountWithin(sim, zones[k].Center, zones[k].Radius + 2f) / start[k];
+            Assert.True(kept > 0.5, $"{zones[k].Name} kept only {kept:P0}");
+        }
+        float clearing = Sim.MeanWithin(sim, Layout.ClearingCenter, Layout.ClearingRadius * 0.8f);
+        Assert.True(clearing < 0.05f, $"clearing holds {clearing:0.000} m");
+        Assert.True(sim.MinDensity() >= 0f, $"negative density {sim.MinDensity()}");
+        // Float rounding of the transport alone gives ~3e-5 here (little mass, thick pools moving); 1e-4 still catches
+        // any real leak.
+        double error = Math.Abs(at15 - (initial + sim.NetChange)) / at15;
+        Assert.True(error <= 1e-4, $"relative mass error {error:E2}");
+    }
+}
+
+/// <summary>What holds a pocket, and what keeps it moving.</summary>
+public class PocketHoldTests
+{
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void TheForest_HoldsAPocketThatWouldOtherwiseDrainAway()
+    {
+        MiasmaZone pocket = Sim.PrototypeZones[1] with { Refill = 0f }; // no source: measure the hold alone
+        double Kept(MiasmaSettings settings)
+        {
+            var sim = new MiasmaSimulation(TestWorld.Grid, settings);
+            sim.Reset([pocket]);
+            double start = Sim.AmountWithin(sim, pocket.Center, pocket.Radius + 2f);
+            sim.Step(Sim.Steps(10f * 60f));
+            return Sim.AmountWithin(sim, pocket.Center, pocket.Radius + 2f) / start;
+        }
+        // Two separate simulations over the same read-only grid.
+        double held = 0, free = 0;
+        Parallel.Invoke(
+            () => held = Kept(MiasmaSettings.Default),
+            () => free = Kept(MiasmaSettings.Default with { ForestYield = 0f, ForestAttraction = 0f, ForestThickening = 0f }));
+        Assert.True(held > 0.5, $"held pocket kept {held:P0}");
+        Assert.True(free < 0.2, $"without the forest's hold, pull and thickening it kept {free:P0}");
+    }
+
+    /// <summary>
+    /// Valentin (2026-12-21): the miasma must always move, in cycles the player can learn. With the prototype's wind
+    /// nodes, long after the start, the hollow's middle still swings between thin and thick every breath.
+    /// </summary>
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void ThePrototypesWind_KeepsCyclingLongAfterTheStart()
+    {
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
+        sim.Reset(zones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
+        sim.Step(Sim.Steps(240f)); // four minutes of miasma time
+        float min = float.MaxValue, max = 0f;
+        for (int k = 0; k < Sim.Steps(24f); k++) // two breaths
+        {
+            sim.Step();
+            float v = Sim.MeanWithin(sim, zones[0].Center, 3f);
+            min = MathF.Min(min, v);
+            max = MathF.Max(max, v);
+        }
+        Assert.True(max > 2f * min + 0.5f, $"the hollow's middle only swings {min:0.00}–{max:0.00} m after four minutes");
+    }
+}
+
+/// <summary>Rules that change the amount: growth and sources.</summary>
+public class LevelAmountTests
+{
+    private static WorldLayout Layout => TestWorld.World.Layout;
+
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void Growth_WhenOn_HappensInTheForestNotInTheClearing()
+    {
+        // Off in the prototype (level design places the miasma), kept for events: it must still behave.
+        // Every rule that changes the amount and every force at once, wind nodes included.
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default with { GrowthRate = 0.01f });
+        sim.Reset(Sim.PrototypeZones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(Sim.PrototypeZones);
+        double initial = sim.Mass();
+        sim.Step(Sim.Steps(300f));
+        Assert.True(sim.Grown > 0.05 * initial, $"grew only {sim.Grown:0} m³ from {initial:0} m³ in 5 minutes");
+        float clearing = Sim.MeanWithin(sim, Layout.ClearingCenter, Layout.ClearingRadius * 0.8f);
+        Assert.True(clearing < 0.05f, $"clearing holds {clearing:0.000} m");
+    }
+
+    /// <summary>Sources replace only what faded: however long it runs, the level keeps the amount it was laid with.</summary>
+    [Fact]
+    [Trait("Category", TestCategories.Slow)]
+    public void Sources_KeepTheLevelsAmount()
+    {
+        var sim = new MiasmaSimulation(TestWorld.Grid, MiasmaSettings.Default);
+        IReadOnlyList<MiasmaZone> zones = Sim.PrototypeZones;
+        sim.Reset(zones);
+        sim.WindNodes = MiasmaZone.WindForPrototype(zones);
+        double initial = sim.Mass();
+        sim.Step(Sim.Steps(300f));
+        Assert.True(sim.Refilled > 0, "the sources never refilled");
+        Assert.True(sim.Refilled <= sim.Dissipated + 1e-6, $"refilled {sim.Refilled:0.0} m³, more than the {sim.Dissipated:0.0} m³ that faded");
+        double change = Math.Abs(sim.Mass() - initial) / initial;
+        Assert.True(change < 0.02, $"the level's amount changed {change:P1} in five minutes");
     }
 }

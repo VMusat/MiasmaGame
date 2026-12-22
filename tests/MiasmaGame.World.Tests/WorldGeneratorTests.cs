@@ -125,6 +125,7 @@ public class WorldGeneratorTests
     [InlineData("ledge_1.2", 1.2f)]
     [InlineData("ledge_1.7", 1.7f)]
     [InlineData("ledge_2.2", 2.2f)]
+    [InlineData("ledge_3.0", 3f)]
     [InlineData("log_0.3", 0.3f)]
     [InlineData("log_0.6", 0.6f)]
     [InlineData("log_1.4", 1.4f)]

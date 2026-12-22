@@ -58,7 +58,7 @@ public enum CompanionQuirk
 /// <param name="Awareness">Whether it warns of the miasma coming, and from how far.</param>
 /// <param name="Combat">Not used yet (Milestone 7).</param>
 /// <param name="Noise">Draws stalkers. Not used yet (Milestone 7).</param>
-/// <param name="Stamina">How long it can run. Not used yet (survival).</param>
+/// <param name="Stamina">How long it can run and hang.</param>
 public readonly record struct CompanionStats(
     float Walk = 4.5f,
     float Run = 7.6f,
