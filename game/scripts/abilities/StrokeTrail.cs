@@ -33,6 +33,9 @@ public partial class StrokeTrail : MeshInstance3D
     private ShaderMaterial _material = null!, _through = null!;
     private float _age;
 
+    /// <summary>Its two ends in the world.</summary>
+    public (Vector3 From, Vector3 To) Ends { get; private set; }
+
     /// <summary>What it is doing now.</summary>
     public StrokeFate Fate { get; private set; }
 
@@ -115,6 +118,7 @@ public partial class StrokeTrail : MeshInstance3D
             at[k] = _points[k].Eye + _points[k].Way * depth;
             along[k] = k == 0 ? 0f : along[k - 1] + at[k].DistanceTo(at[k - 1]);
         }
+        Ends = (at[0], at[n - 1]);
         float length = Mathf.Max(along[n - 1], 1e-3f);
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);

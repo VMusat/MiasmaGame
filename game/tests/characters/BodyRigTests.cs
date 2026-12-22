@@ -56,7 +56,7 @@ public class BodyRigTests
     }
 
     [TestCase, RequireGodotRuntime]
-    public async Task InTheGame_TradesLookDifferent_AndConcentratingHoldsOutAHand()
+    public async Task InTheGame_TradesLookDifferent_AndDrawingHoldsOutAHand()
     {
         using var runner = ISceneRunner.Load("res://scenes/world/Forest.tscn", true);
         await runner.SimulateFrames(60); // landed and standing
@@ -70,6 +70,13 @@ public class BodyRigTests
         try
         {
             Check.True(concentration.Begin(), "could not concentrate");
+            Vector2 middle = runner.Scene().GetViewport().GetVisibleRect().Size * 0.5f;
+            concentration.Cursor = middle;
+            await runner.SimulateFrames(40);
+            // First a hand to the temple; the other goes out only to draw.
+            System.Numerics.Vector3 temple = player.Animator.Pose[Bone.Head] - player.Animator.Pose[Bone.HandL];
+            CheckExtra.Below(0.32f, temple.Length(), "distance from the left hand to the head (m)");
+            concentration.StartStroke(middle);
             await runner.SimulateFrames(40);
             CheckExtra.Above(before + 0.2f, -player.Animator.Pose[Bone.HandR].Z, "how far forward the hand is");
         }

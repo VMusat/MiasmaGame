@@ -4,6 +4,7 @@ using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
+using MiasmaGame.Survival;
 using MiasmaGame.WorldView;
 
 namespace MiasmaGame.Abilities;
@@ -24,6 +25,8 @@ public partial class Concentration : CanvasLayer
     [Export] public MiasmaSystem? Miasma;
     /// <summary>The fog as drawn: strokes touch what the eye sees of it.</summary>
     [Export] public MiasmaFogView? Fog;
+    /// <summary>The world's sound, muffled while concentrating.</summary>
+    [Export] public MiasmaAmbience? Ambience;
     /// <summary>Real seconds holding without drawing until the miasma to come appears (Read).</summary>
     [Export] public float ReadAfter = 1.2f;
     /// <summary>How far ahead Read sees when it appears and at most (s of game), and the real seconds it takes to get there.</summary>
@@ -115,6 +118,9 @@ public partial class Concentration : CanvasLayer
 
     public FlowMotes Motes { get; private set; } = null!;
 
+    /// <summary>What it sounds like.</summary>
+    public AbilityVoice Voice { get; } = new();
+
     /// <summary>World segment of the last Cut.</summary>
     public (Vector3 From, Vector3 To) LastCut { get; private set; }
 
@@ -140,6 +146,7 @@ public partial class Concentration : CanvasLayer
         Ahead = new ForesightView { Name = "Ahead", Miasma = Miasma, Reader = Player };
         Motes = new FlowMotes { Name = "FlowMotes", Miasma = Miasma, Reader = Player };
         AddChild(Ahead);
+        AddChild(Voice);
         AddChild(Motes);
         AddChild(_label);
         _tint.Visible = false;
@@ -253,9 +260,13 @@ void fragment() {
             return false;
         }
         Active = true;
-        _held = 0f;
+        _held = Voice.Held = 0f;
         if (Fog is not null) Fog.Focused = true;
         Motes.Showing = true;
+        Voice.Focused = true;
+        Voice.Begin();
+        if (Ambience is not null) Ambience.Muffled = true;
+        if (_rig is not null) _rig.Focusing = true;
         Ahead.Prepare();
         if (Body is not null) Body.Command.Absorbed = true;
         Engine.TimeScale = SlowTimeScale;
@@ -283,6 +294,8 @@ void fragment() {
         HidePreview();
         if (Fog is not null) Fog.Focused = false;
         Motes.Showing = false;
+        Voice.Focused = false;
+        if (Ambience is not null) Ambience.Muffled = false;
         Ahead.Seconds = 0f;
         if (Body is not null) Body.Command.Absorbed = false;
         _stroke.Clear();
@@ -300,6 +313,7 @@ void fragment() {
     private void UpdateRead(float real)
     {
         if (Body is not null) Body.Command.Absorbed = true;
+        Voice.Held += real;
         if (_drawing)
         {
             _held = 0f;
@@ -328,7 +342,8 @@ void fragment() {
         if (_rig is null || (CameraRig?.Camera ?? GetViewport().GetCamera3D()) is not { } camera) return;
         Vector2 cursor = CursorAt;
         Vector3 at = camera.ProjectRayOrigin(cursor) + camera.ProjectRayNormal(cursor) * 9f;
-        _rig.Reaching = at;
+        // The hand goes up to the fog only to draw; until then it is one's own head that is listened to.
+        _rig.Reaching = _drawing ? at : null;
         if (_rig.Character is { } character) character.Command.Look = at - character.GlobalPosition;
     }
 
@@ -336,6 +351,7 @@ void fragment() {
     {
         if (_rig is null) return;
         _rig.Reaching = null;
+        _rig.Focusing = false;
         if (_rig.Character is { } character) character.Command.Look = Vector3.Zero;
     }
 
@@ -376,6 +392,7 @@ void fragment() {
     private void AddPoint(Vector2 at)
     {
         if (_stroke.Count > 0 && _stroke[^1].DistanceSquaredTo(at) < 9f) return;
+        if (_stroke.Count > 0) Voice.Drawn(_stroke[^1].DistanceTo(at) / GetViewport().GetVisibleRect().Size.Y);
         _stroke.Add(at);
         // What it touches, now: the camera keeps drifting while drawing.
         if (Touch(at) is not { } hit) return;
@@ -406,17 +423,20 @@ void fragment() {
             if (failure is null)
             {
                 Trail.Finish(LastPlan.Empty ? StrokeFate.Empty : StrokeFate.Struck);
+                Strike();
                 Say(LastPlan.Empty ? "Cut: nothing there" : "Cut");
             }
             else
             {
                 Trail.Finish(StrokeFate.Broken);
+                Snap();
                 LastStroke = StrokeKind.None;
                 Say(failure);
             }
         }
         else if (LastStroke == StrokeKind.None)
         {
+            Snap();
             Trail.Finish(StrokeFate.Broken);
             Say("The stroke breaks");
         }
@@ -439,6 +459,31 @@ void fragment() {
         _messageTime = 1.5;
     }
 
+    private CutStrength _struck = new();
+
+    /// <summary>The body and the sound of a Cut, whether it bites or finds nothing.</summary>
+    private void Strike()
+    {
+        (Vector3 from, Vector3 to) = Trail.Ends;
+        _rig?.Slash(from, to, LastPlan.Empty ? 1.6f : 1f);
+        Vector3 middle = (LastCut.From + LastCut.To) * 0.5f + Vector3.Up;
+        if (LastPlan.Empty)
+        {
+            Voice.Miss((from + to) * 0.5f);
+            return;
+        }
+        Voice.Cut(LastCut.From + Vector3.Up);
+        // Once it lets go, a 3.5 m wall takes about 4 s to close and a thicker one less: a warning two seconds before.
+        float tail = 4.15f * Mathf.Pow(3.5f / Mathf.Max(LastPlan.Thickness, 2.7f), 1.3f);
+        Voice.WarnIn(_struck.Hold + tail - 2f, middle);
+    }
+
+    private void Snap()
+    {
+        Voice.Snap();
+        _rig?.Flinch(Trail.Ends.To);
+    }
+
     /// <summary>Performs the Cut of a straight stroke. Returns null if it happened, or why it did not.</summary>
     private string? TryCut(IReadOnlyList<Vector2> points)
     {
@@ -455,7 +500,7 @@ void fragment() {
         if (PlanCut(points) is not { } plan) return "Too short";
         if (Power is not null && !Power.TrySpend(CutCost(plan.Length))) return "Not enough aspect power";
         Vector3 from = OnGround(plan.From), to = OnGround(plan.To);
-        Miasma.StartCut(from, to, new CutStrength(CutHalfWidth, CutSpeed, CutBurst, CutTurbulence, CutSeconds), Montaraz);
+        _struck = Miasma.StartCut(from, to, new CutStrength(CutHalfWidth, CutSpeed, CutBurst, CutTurbulence, CutSeconds), Montaraz);
         LastCut = (from, to);
         LastPlan = plan;
         return null;

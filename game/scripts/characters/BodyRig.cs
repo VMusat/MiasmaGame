@@ -33,6 +33,33 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
 
     /// <summary>Point it reaches out towards (drawing a stroke). Set by whoever makes the character do it.</summary>
     public Vector3? Reaching { get; set; }
+    /// <summary>Concentrating: a hand to the temple.</summary>
+    public bool Focusing { get; set; }
+
+    private BodyGesture _strike;
+    private Vector3 _strikeFrom, _strikeTo;
+    private float _strikeTime, _strikeSeconds, _strikeForce;
+
+    /// <summary>What it is striking or flinching at now, if anything.</summary>
+    public BodyGesture Striking => _strike;
+
+    /// <summary>The arm sweeps from one point to another; harder with nothing to stop it (force over 1).</summary>
+    public void Slash(Vector3 from, Vector3 to, float force = 1f) => Strike(BodyGesture.Slash, from, to, force, 0.8f);
+
+    /// <summary>The stroke broke in its hand.</summary>
+    public void Flinch(Vector3 at) => Strike(BodyGesture.Flinch, at, at, 1f, 0.6f);
+
+    private void Strike(BodyGesture gesture, Vector3 from, Vector3 to, float force, float seconds) =>
+        (_strike, _strikeFrom, _strikeTo, _strikeForce, _strikeSeconds, _strikeTime) = (gesture, from, to, force, seconds, 0f);
+
+    // A hand to the head only with the feet on the ground: holding on or falling, the hands have other things to do.
+    private BodyGesture GestureNow =>
+        Helping is not null ? BodyGesture.Help
+        : Character.State != MobilityState.Grounded ? BodyGesture.None
+        : _strike != BodyGesture.None ? _strike
+        : Reaching is not null ? BodyGesture.Reach
+        : Focusing ? BodyGesture.Focus : BodyGesture.None;
+
     /// <summary>Somebody on the ground being helped.</summary>
     public Vector3? Helping { get; set; }
     /// <summary>0..1.</summary>
@@ -89,6 +116,7 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
         LedgeClimber ledge = Character.Ledge;
         bool hanging = Character.State == MobilityState.Hanging;
         _aim = Helping ?? Reaching ?? _aim; // letting go, the last one
+        if (_strike != BodyGesture.None && (_strikeTime += (float)delta) >= _strikeSeconds) _strike = BodyGesture.None;
         FindGrips(root);
         var input = new BodyInput
         {
@@ -101,8 +129,11 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
                 MobilityState.Climbing or MobilityState.Hanging => BodyAction.Climb,
                 _ => BodyAction.Ground,
             },
-            Gesture = Helping is not null ? BodyGesture.Help : Reaching is not null ? BodyGesture.Reach : BodyGesture.None,
-            Aim = _aim.ToNumerics(),
+            Gesture = GestureNow,
+            Aim = (_strike != BodyGesture.None ? _strikeTo : _aim).ToNumerics(),
+            AimFrom = _strikeFrom.ToNumerics(),
+            GestureProgress = _strikeSeconds > 0f ? Mathf.Min(1f, _strikeTime / _strikeSeconds) : 0f,
+            GestureForce = _strikeForce,
             Nod = Nod,
             Weight = Character.State == MobilityState.Grounded ? Character.Weight.Action : WeightAction.None,
             WeightProgress = Character.Weight.Progress,

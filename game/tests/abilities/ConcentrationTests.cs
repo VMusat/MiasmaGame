@@ -6,6 +6,7 @@ using MiasmaGame.Abilities;
 using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
+using MiasmaGame.Simulation.Bodies;
 using MiasmaGame.Tests.Mobility;
 
 namespace MiasmaGame.Tests.AbilityTests;
@@ -52,6 +53,8 @@ public class ConcentrationTests
             float before = power.Current;
             concentration.FinishStroke();
             Check.Equal(fate, concentration.Trail.Fate);
+            Check.Equal(scribble ? "break" : "empty", concentration.Voice.Last);
+            Check.Equal(scribble ? BodyGesture.Flinch : BodyGesture.Slash, runner.Scene().GetNode<BodyRig>("Player/Visual/Rig").Striking);
             Check.True(!concentration.Footprint.Visible, "the footprint stayed after the stroke");
             if (scribble) CheckExtra.Near(before, power.Current, 0.01f, "aspect power after a broken stroke");
             else CheckExtra.Below(before - 4f, power.Current, "aspect power after a Cut with nothing there");

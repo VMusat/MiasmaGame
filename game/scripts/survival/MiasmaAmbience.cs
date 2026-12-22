@@ -27,6 +27,11 @@ public partial class MiasmaAmbience : Node
     private float _whisperEnvelope, _whisperTarget, _whisperPan, _syllablePhase;
     private double _untilWhisper = 1.0, _whisperLeft;
 
+    /// <summary>Somebody is concentrating: the world sounds far away.</summary>
+    public bool Muffled { get; set; }
+
+    private float _away;
+
     /// <summary>Current low-pass cutoff (Hz): lower = more muffled.</summary>
     public float Cutoff { get; private set; }
 
@@ -62,6 +67,8 @@ public partial class MiasmaAmbience : Node
         float value = Meter?.State.Value ?? 0f;
         int level = Meter?.State.Level ?? 0;
         Cutoff = Mathf.Lerp(ClearCutoff, MuffledCutoff, Mathf.SmoothStep(0f, 0.8f, value));
+        _away = Mathf.MoveToward(_away, Muffled ? 1f : 0f, (float)(delta / Mathf.Max(Engine.TimeScale, 0.01)) * 3f);
+        Cutoff = Mathf.Lerp(Cutoff, Mathf.Min(Cutoff, MuffledCutoff), _away);
         WhisperLevel = level >= 1 ? Mathf.SmoothStep(0.2f, 0.7f, value) : 0f;
         if (_playback is null) return;
         int frames = _playback.GetFramesAvailable();

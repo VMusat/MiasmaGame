@@ -124,10 +124,11 @@ Player = NodePath("../Player")
 script = ExtResource("30_stamina")
 Player = NodePath("../Player")
 
-[node name="Concentration" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Fog", "CameraRig", "Player", "Power")]
+[node name="Concentration" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Fog", "Ambience", "CameraRig", "Player", "Power")]
 script = ExtResource("10_concentration")
 Miasma = NodePath("../Miasma")
 Fog = NodePath("../MiasmaFog")
+Ambience = NodePath("../Ambience")
 CameraRig = NodePath("../CameraRig")
 Player = NodePath("../Player")
 Power = NodePath("../AspectPower")

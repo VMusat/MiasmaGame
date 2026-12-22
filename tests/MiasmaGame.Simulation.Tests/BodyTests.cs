@@ -120,7 +120,7 @@ public class BodyTests
         Vector3 root = Vector3.Zero;
         float worst = 0f;
         string where = "";
-        for (int i = 0; i < 420; i++)
+        for (int i = 0; i < 540; i++)
         {
             // Walk, jump, land, reach out, help, climb, stand, fall down and get up: 0.6 s each.
             int part = i / 36;
@@ -139,6 +139,14 @@ public class BodyTests
                 input.Edge = root + new Vector3(0f, 1.4f - 1.4f * (i - 252) / 36f, -0.3f);
             }
             if (part is 10) input.Action = BodyAction.Limp;
+            if (part is 12) input.Gesture = BodyGesture.Focus;
+            if (part is 13 or 14)
+            {
+                input.Gesture = part == 13 ? BodyGesture.Slash : BodyGesture.Flinch;
+                input.AimFrom = root + new Vector3(-2f, 2.4f, -5f);
+                input.GestureProgress = i % 36 / 48f;
+                input.GestureForce = 1.6f;
+            }
             root += input.Velocity with { Y = 0f } * Dt;
             input.Root = root;
             body.Update(Dt, input, Flat);

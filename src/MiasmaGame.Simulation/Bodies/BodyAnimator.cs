@@ -16,8 +16,14 @@ public enum BodyAction
 public enum BodyGesture
 {
     None,
-    /// <summary>Concentrating: one hand to the chest, the other held out towards <see cref="BodyInput.Aim"/>.</summary>
+    /// <summary>Concentrating: a hand to the temple, the head bowed.</summary>
+    Focus,
+    /// <summary>Drawing: the same, with the other hand held out towards <see cref="BodyInput.Aim"/>.</summary>
     Reach,
+    /// <summary>Cutting: the arm and the body sweep from <see cref="BodyInput.AimFrom"/> to <see cref="BodyInput.Aim"/>.</summary>
+    Slash,
+    /// <summary>The stroke breaks in the hand: it is snatched back and the head turns away.</summary>
+    Flinch,
     /// <summary>Bent down over somebody at <see cref="BodyInput.Aim"/>, both hands on them.</summary>
     Help,
 }
@@ -33,6 +39,10 @@ public struct BodyInput
     public BodyAction Action { get; set; }
     public BodyGesture Gesture { get; set; }
     public Vector3 Aim { get; set; }
+    /// <summary>Slash: where it starts, how far through it (0..1), and how much it carries the body along (1 = a Cut that bites).</summary>
+    public Vector3 AimFrom { get; set; }
+    public float GestureProgress { get; set; }
+    public float GestureForce { get; set; }
     /// <summary>Point of the edge being climbed, and the horizontal direction over it.</summary>
     public Vector3 Edge { get; set; }
     public Vector3 Inward { get; set; }
@@ -68,8 +78,11 @@ public sealed class BodyAnimator
     private BodyAction _action;
     private bool _started;
     private Vector3 _velocity, _push, _lean;
-    private float _crouch, _crouchSpeed, _gesture, _airTime, _fall, _time, _drop, _careful;
-    private BodyGesture _lastGesture;
+    private float _crouch, _crouchSpeed, _airTime, _fall, _time, _drop, _careful;
+    private static readonly BodyGesture[] Gestures = [BodyGesture.Focus, BodyGesture.Reach, BodyGesture.Slash, BodyGesture.Flinch, BodyGesture.Help];
+    private readonly float[] _gestures = new float[Gestures.Length];
+    // A blow cut short by something else fades from where it was.
+    private BodyInput _slash, _flinch;
     private readonly Vector3[] _grip = new Vector3[2];
     private readonly float[] _gripping = new float[2];
     private float _roll;
@@ -124,8 +137,14 @@ public sealed class BodyAnimator
         _crouchSpeed += (-140f * _crouch - 22f * _crouchSpeed) * dt;
         _crouch = Math.Clamp(_crouch + _crouchSpeed * dt, -0.03f, 0.42f);
 
-        if (input.Gesture != BodyGesture.None) _lastGesture = input.Gesture;
-        _gesture = Approach(_gesture, input.Gesture != BodyGesture.None ? 1f : 0f, dt * MathF.Max(1f, input.GestureRate) / 0.22f);
+        if (input.Gesture == BodyGesture.Slash) _slash = input;
+        if (input.Gesture == BodyGesture.Flinch) _flinch = input;
+        for (int k = 0; k < Gestures.Length; k++)
+        {
+            // A blow starts quickly; everything else eases in and out.
+            float seconds = Gestures[k] is BodyGesture.Slash or BodyGesture.Flinch && input.Gesture == Gestures[k] ? 0.12f : 0.22f;
+            _gestures[k] = Approach(_gestures[k], input.Gesture == Gestures[k] ? 1f : 0f, dt * MathF.Max(1f, input.GestureRate) / seconds);
+        }
 
         _roll = 0f;
         switch (_action)
@@ -140,7 +159,10 @@ public sealed class BodyAnimator
                 Heavily(input);
                 break;
         }
-        if (_action != BodyAction.Limp && _gesture > 0f) Gesture(input);
+        for (int k = 0; k < Gestures.Length && _action != BodyAction.Limp; k++)
+        {
+            if (_gestures[k] > 0f) Gesture(Gestures[k], Smooth(0f, 1f, _gestures[k]), input);
+        }
         Set(Part.HeadTurn, Get(Part.HeadTurn) + new Vector3(-0.5f * MathF.Sin(Math.Clamp(input.Nod, 0f, 1f) * MathF.PI), 0f, 0f));
 
         // From one action to another without a jump.
@@ -304,23 +326,32 @@ public sealed class BodyAnimator
         }
     }
 
-    private void Gesture(in BodyInput input)
+    private void Gesture(BodyGesture gesture, float w, in BodyInput input)
     {
-        float w = _gesture * _gesture * (3f - 2f * _gesture);
         Vector3 aim = ToLocal(input.Aim - input.Root, input.Yaw);
-        if (_lastGesture == BodyGesture.Reach)
+        switch (gesture)
         {
-            // The right arm towards what is aimed at, the left hand over the chest.
-            Vector3 shoulder = Shape.Rest(Bone.UpperArmR), to = aim - shoulder;
-            if (to.Z > -0.2f) to.Z = -0.2f; // never behind the back
-            Vector3 hand = shoulder + Vector3.Normalize(to) * (Shape.UpperArm + Shape.Forearm) * 0.93f;
-            Mix(Part.HandR, hand, w);
-            Mix(Part.ElbowR, new Vector3(0.6f, -1f, 0.2f), w);
-            Mix(Part.HandL, new Vector3(-0.02f, Shape.HipHeight + 0.42f, -0.2f), w);
-            Mix(Part.ElbowL, new Vector3(-1f, -0.6f, 0f), w);
-            Mix(Part.ChestTurn, Get(Part.ChestTurn) + new Vector3(-0.1f, 0.25f, 0f), w);
-            Mix(Part.HeadTurn, new Vector3(0f, -0.2f, 0f), w);
-            return;
+            case BodyGesture.Focus:
+                ToTheTemple(w);
+                return;
+            case BodyGesture.Reach:
+                ToTheTemple(w);
+                Mix(Part.HandR, ArmTowards(aim, 0.93f), w);
+                Mix(Part.ElbowR, new Vector3(0.6f, -1f, 0.2f), w);
+                Mix(Part.ChestTurn, new Vector3(-0.08f, 0.22f, 0f), w);
+                Mix(Part.HeadTurn, new Vector3(-0.05f, -0.2f, 0f), w);
+                return;
+            case BodyGesture.Slash:
+                Slash(w, ToLocal(_slash.AimFrom - _slash.Root, _slash.Yaw), ToLocal(_slash.Aim - _slash.Root, _slash.Yaw), _slash);
+                return;
+            case BodyGesture.Flinch:
+                float back = MathF.Sin(MathF.PI * MathF.Sqrt(Math.Clamp(_flinch.GestureProgress, 0f, 1f))) * w;
+                Mix(Part.HandR, new Vector3(0.2f, Shape.HipHeight + 0.5f, -0.14f), back);
+                Mix(Part.ElbowR, new Vector3(1f, -0.4f, 0.4f), back);
+                Mix(Part.ChestTurn, new Vector3(0.22f, -0.35f, 0f), back);
+                Mix(Part.HeadTurn, new Vector3(-0.2f, 0.55f, 0.1f), back);
+                Mix(Part.Pelvis, Get(Part.Pelvis) + new Vector3(0f, -0.05f, 0.09f), back);
+                return;
         }
         // Kneeling over somebody.
         Vector3 pelvis = Get(Part.Pelvis);
@@ -338,6 +369,55 @@ public sealed class BodyAnimator
             Mix(Part.ElbowL + k, new Vector3(side, -0.2f, 0.4f), w);
         }
     }
+
+    /// <summary>Two fingers to the temple, the head bowed towards them.</summary>
+    private void ToTheTemple(float w)
+    {
+        Vector3 head = Shape.Rest(Bone.Head);
+        Mix(Part.HandL, head + new Vector3(-0.13f, 0.08f, -0.09f), w);
+        Mix(Part.ElbowL, new Vector3(-0.7f, -0.8f, -0.5f), w);
+        Mix(Part.ChestTurn, Get(Part.ChestTurn) + new Vector3(-0.06f, 0f, 0f), w);
+        Mix(Part.HeadTurn, new Vector3(-0.22f, 0.08f, 0.06f), w);
+    }
+
+    /// <summary>The right hand, at a share of the arm's length towards a point; never behind the back.</summary>
+    private Vector3 ArmTowards(Vector3 aim, float share)
+    {
+        Vector3 shoulder = Shape.Rest(Bone.UpperArmR), to = aim - shoulder;
+        if (to.Z > -0.2f) to.Z = -0.2f;
+        return shoulder + Vector3.Normalize(to) * (Shape.UpperArm + Shape.Forearm) * share;
+    }
+
+    /// <summary>
+    /// From one end of the stroke to the other, with the body behind it: the trunk turns with a level one and bends
+    /// with an upright one, so every slant has its own movement. It goes past the end, more so if it found nothing.
+    /// </summary>
+    private void Slash(float w, Vector3 first, Vector3 last, in BodyInput input)
+    {
+        Vector3 shoulder = Shape.Rest(Bone.UpperArmR);
+        Vector3 a = Direction(first - shoulder), b = Direction(last - shoulder);
+        // Strokes look small from here: the arm exaggerates them to a full sweep.
+        Vector3 sweep = b - a, middle = (a + b) * 0.5f;
+        float size = sweep.Length();
+        if (size > 1e-3f) sweep *= MathF.Max(size, 1.5f) / size;
+        float t = Smooth(0f, 0.42f, input.GestureProgress), force = MathF.Max(input.GestureForce, 0.5f);
+        float past = 0.5f + 0.22f * force * Smooth(0.3f, 0.6f, input.GestureProgress), on = w * (1f - Smooth(0.7f, 1f, input.GestureProgress));
+        Vector3 way = middle + sweep * (-0.5f + (0.5f + past) * t);
+        if (way.Z > -0.25f) way.Z = -0.25f;
+        Mix(Part.HandR, shoulder + Vector3.Normalize(way) * (Shape.UpperArm + Shape.Forearm) * (0.75f + 0.22f * MathF.Sin(MathF.PI * t)), on);
+        Mix(Part.ElbowR, new Vector3(0.8f, -0.8f, 0.3f), on);
+        // The other arm comes down from the head and swings back a little later, as a counterweight.
+        float later = on * Smooth(0.05f, 0.45f, input.GestureProgress);
+        Mix(Part.HandL, new Vector3(-0.32f, Shape.HipHeight + 0.18f, 0.12f), later);
+        Mix(Part.ElbowL, new Vector3(-0.8f, -0.3f, 1f), later);
+        float side = sweep.X / 1.5f, up = sweep.Y / 1.5f, turn = (t - 0.4f) * 1.3f * force;
+        Mix(Part.ChestTurn, new Vector3(up * turn * 0.55f - 0.12f * force * t, -side * turn * 0.9f, 0f), on);
+        Mix(Part.PelvisTurn, new Vector3(0f, -side * turn * 0.3f, 0f), on);
+        Mix(Part.Pelvis, Get(Part.Pelvis) + new Vector3(0f, -0.07f * force * t, -0.08f * force * t), on);
+        Mix(Part.HeadTurn, new Vector3(0f, side * turn * 0.4f, 0f), on);
+    }
+
+    private static Vector3 Direction(Vector3 v) => v.LengthSquared() > 1e-8f ? Vector3.Normalize(v) : -Vector3.UnitZ;
 
     /// <summary>A hand on a trunk or a rock in passing.</summary>
     private void Rest(float dt, in BodyInput input)

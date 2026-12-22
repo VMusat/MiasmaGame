@@ -136,12 +136,14 @@ public partial class MiasmaSystem : Node
     /// Starts a Cut along a line of the map: it runs along it, hits, and holds the way open for as long as the
     /// Montaraz's power and the place allow (<see cref="CutStrength.With"/>).
     /// </summary>
-    public void StartCut(Vector3 from, Vector3 to, CutStrength strength, float power = 1f)
+    /// <returns>How strong it really is there.</returns>
+    public CutStrength StartCut(Vector3 from, Vector3 to, CutStrength strength, float power = 1f)
     {
         System.Numerics.Vector2 a = new(from.X, from.Z), b = new(to.X, to.Z);
         CutStrength s = strength.With(power, MiasmaWall.ClosingAlong(_walls, a, b));
         _cuts.Start(a, b, s);
         CutStarted?.Invoke(from, to, s);
+        return s;
     }
 
     /// <summary>A Cut has just struck: where, and how strong it really is there.</summary>
