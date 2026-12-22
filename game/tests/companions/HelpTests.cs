@@ -130,6 +130,30 @@ public class HelpTests
         Check.True(up, "it is not up: " + s.Where);
     }
 
+    [TestCase, RequireGodotRuntime]
+    public async Task WhoNeitherClimbsNorDares_IsHauledOntoTheLogAndTakenAcross()
+    {
+        Stage s = await With(People.Typical(CompanionTrade.Pilgrim, CompanionQuirk.AfraidOfHeights));
+        using ISceneRunner runner = s.Runner;
+        s.Player.BalanceEnabled = false;
+        s.Player.Teleport(s.OnLog(0.25f));
+        Vector3 beside = s.OnLog(0.25f);
+        s.Who.PlaceAt(s.Group.OnGround(new NVector2(beside.X, beside.Z - 1.6f)));
+        s.Group.Give(CompanionOrder.Close);
+        bool offered = await s.Until(() => s.Group.Help.Kind == HelpKind.Haul, 3f, () => default);
+        Check.True(offered, "nothing offered: " + s.Where);
+        runner.SimulateKeyPress(Key.E);
+        bool up = await s.Until(() => s.Who.Raised && s.Who.Body!.State == MobilityState.Grounded, 9f, () => default);
+        runner.SimulateKeyRelease(Key.E);
+        Check.True(up && s.Who.Led, "not up on the log and led: " + s.Where);
+        float end = s.OnLog(1f).X;
+        bool across = await s.Until(() => s.Who.Position2D.X > end - 2f, 40f, () => new CharacterCommand
+        {
+            Move = s.Player.GlobalPosition.X < end + 3f && s.Player.GlobalPosition.X - s.Who.Position2D.X < 3f ? Vector3.Right : Vector3.Zero,
+        });
+        Check.True(across && s.Who.Body!.FallCount == 0, "not across: " + s.Where);
+    }
+
     [TestCase(false), TestCase(true), RequireGodotRuntime]
     public async Task WhoDoesNotDare_IsLedAcrossTheLog_IfThePlayerDoesNotRun(bool running)
     {

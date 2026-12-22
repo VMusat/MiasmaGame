@@ -46,6 +46,7 @@ scripts/test.ps1                   runs every test + scene warnings check
 scripts/capture.ps1                runs a scene and saves screenshots (Movie Maker)
 scripts/check-scenes.ps1           lists the editor's node warnings for every scene, headless
 scripts/perf.ps1                   frame-time percentiles of the forest in a window (vsync off)
+scripts/playsim.ps1                simulated players cross the forest and the log, headless; one line per game (30 s for 30 games)
 captures/                          screenshots output (git-ignored)
 experiments/                       throwaway comparisons (e.g. integration test frameworks)
 ```

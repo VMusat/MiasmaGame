@@ -175,7 +175,8 @@ public partial class CompanionHud : CanvasLayer
             Vector2 at;
             if (local.Z < -0.1f) at = camera.UnprojectPosition(camera.GlobalTransform * local);
             else at = new Vector2(local.X < 0f ? 0f : screen.X, screen.Y * 0.6f); // behind: on its side
-            at = new Vector2(Mathf.Clamp(at.X, Margin + 20f, screen.X - Margin - 20f), Mathf.Clamp(at.Y, Margin, screen.Y - 2f * Margin));
+            // The lower limit wins in a window too small for both.
+            at = new Vector2(Mathf.Max(Margin + 20f, Mathf.Min(at.X, screen.X - Margin - 20f)), Mathf.Max(Margin, Mathf.Min(at.Y, screen.Y - 2f * Margin)));
             _fallen[k].Position = at - new Vector2(90f, 26f);
         }
     }

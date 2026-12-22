@@ -211,7 +211,7 @@ public partial class CompanionBrain : Node
             // Holds on and waits for a hand; what it was up to, later.
             Body.Command = default;
             _path.Clear();
-            _untilPath = _linkTime = 0f;
+            _untilPath = _linkTime = _called = 0f; // whoever called has it by the hand
             _moving = false;
             ResetStuck();
             return;

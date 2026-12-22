@@ -25,7 +25,7 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | Manos en troncos y rocas al pasar; agarrado a un árbol no pierdes el equilibrio | 2026-12-22 · «Weight» | ¿Se ve natural o como un tic? | La mano queda sobre la corteza | `BodyRig.FindGrips`, `HoldMask` |
 | Acompañantes torpes en el tronco: si corres o te alejas más de 8 m, avisan («wait, slowly!»), caen y se agarran | 2026-12-22 · «Companions on edge» | ¿Se entiende que es por apurarlos? ¿Da tiempo a frenar? | Los ágiles nunca caen; los torpes tardan 2,5–5 s apurados y avisan a la mitad; esperando, cruzan siempre | `CompanionUnease`, `CompanionTuning.HurriesFrom` |
 | **E** junto a un colgado: subirlo | 2026-12-22 · «Companions on edge» | ¿Llegas a tiempo? (12–28 s según su aguante) | Se sube; si nadie va, resbala y sigue desde abajo | `CompanionHelp`, aguante del perfil |
-| **E** desde arriba: izar a quien no puede trepar (hasta 2,6 m) | 2026-12-22 · «Companions on edge» | ¿Se descubre? ¿Se entiende que hay que asomarse al borde? | El peregrino sube a la roca de 1,7 m | `CompanionHelp` |
+| **E** desde arriba: izar a quien no puede trepar (hasta 2,6 m) | 2026-12-22 · «Companions on edge» | ¿Se descubre? ¿Se entiende que hay que asomarse al borde? | El peregrino sube a la roca de 1,7 m; izar a alguien al tronco es también llevarlo hasta el otro lado (añadido en «Simulated players») | `CompanionHelp` |
 | **E** junto a quien no ve camino: acompañarlo por el tronco | 2026-12-22 · «Companions on edge» | ¿Gusta como momento de grupo o es un trámite? | Cruza si no corres | `CompanionHelp`, `CompanionBrain.BeLed` |
 
 ## Hito 6, bloque A · Acompañantes con carácter

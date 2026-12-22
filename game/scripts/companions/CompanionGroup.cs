@@ -73,6 +73,9 @@ public partial class CompanionGroup : Node3D
         return top.Y - OnGround(new NVector2(top.X, top.Z)).Y;
     }
 
+    /// <summary>The player is standing on a log.</summary>
+    public bool LeaderOnNarrow => LeaderRaisedAt >= 0 && Surfaces!.Points[LeaderRaisedAt].Narrow;
+
     /// <summary>Is there a log to walk along so near?</summary>
     public bool LogNear(Vector3 at, float within)
     {
