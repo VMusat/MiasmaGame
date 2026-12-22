@@ -51,6 +51,18 @@ public partial class MiasmaLook : Resource
     [Export] public float WakeDepth = 0.85f;
     [Export] public float WakeCloseSeconds = 1f;
 
+    [ExportGroup("Tear")]
+    /// <summary>
+    /// The tear a Cut leaves in the high haze (only visual): seconds it takes to close once the Cut lets go, how ragged
+    /// its edges are (m), how brightly they shine just after the blow, and how thick the shreds thrown aside are (0 = none).
+    /// </summary>
+    [Export] public float TearCloseSeconds = 4f;
+    [Export] public float TearRagged = 1.1f;
+    [Export] public float TearShine = 0.5f;
+    [Export] public float TearShreds = 0.7f;
+    /// <summary>Light of the blade as it runs along the stroke (0 = none).</summary>
+    [Export] public float TearBlade = 1.5f;
+
     [ExportGroup("Volume")]
     /// <summary>Distance (m) over which the volumetric fog is computed: shorter = more detail.</summary>
     [Export] public float FogLength = 64f;
@@ -78,6 +90,10 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("high_gap", HighGap);
         material.SetShaderParameter("glow", Glow);
         material.SetShaderParameter("glow_color", GlowColor);
+        material.SetShaderParameter("tear_ragged", TearRagged);
+        material.SetShaderParameter("tear_shine", TearShine);
+        material.SetShaderParameter("tear_shreds", TearShreds);
+        material.SetShaderParameter("tear_blade", TearBlade);
         material.SetShaderParameter("wake_radius", WakeRadius);
         material.SetShaderParameter("wake_depth", WakeDepth);
     }

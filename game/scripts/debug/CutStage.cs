@@ -12,7 +12,7 @@ namespace MiasmaGame.DebugTools;
 /// <summary>
 /// For captures and films (scripts/film.ps1), not used in play: a player who stands in front of the miasma, concentrates,
 /// draws a stroke as a hand would and, after a Cut, walks into the way it opened. Seen by the game's own camera.
-/// CUT_STAGE: forest, hollow; CUT_STROKE: up, level, slant, scribble; CUT_WAIT: real seconds concentrating before
+/// CUT_STAGE: forest, hollow, wall, wall2; CUT_STROKE: up, level, slant, scribble; CUT_WAIT: real seconds concentrating before
 /// drawing; CUT_WALK: 0 to stay.
 /// </summary>
 public partial class CutStage : Node
@@ -40,6 +40,8 @@ public partial class CutStage : Node
         (Vector2 at, Vector2 to) = Read("CUT_STAGE", "forest") switch
         {
             "hollow" => (new Vector2(79.5f, 67.5f), new Vector2(88f, 80f)),
+            "wall" => Before(MiasmaGame.Simulation.MiasmaWall.ForPrototype(forest.World)[0]),
+            "wall2" => Before(MiasmaGame.Simulation.MiasmaWall.ForPrototype(forest.World)[1]),
             _ => (new Vector2(64.5f, 52.5f), new Vector2(76.5f, 52.5f)),
         };
         _dir = new Vector3(to.X - at.X, 0f, to.Y - at.Y).Normalized();
@@ -83,6 +85,16 @@ public partial class CutStage : Node
                 if (_real < 6f) _player.Command.Move = _player.Command.Move.Normalized();
                 break;
         }
+    }
+
+    // Nine metres in front of the middle of a wall, looking at it.
+    private static (Vector2 At, Vector2 To) Before(MiasmaGame.Simulation.MiasmaWall wall)
+    {
+        System.Numerics.Vector2 m = (wall.From + wall.To) / 2f, line = System.Numerics.Vector2.Normalize(wall.To - wall.From);
+        var middle = new Vector2(m.X, m.Y);
+        var across = new Vector2(line.Y, -line.X);
+        if (across.X < 0f) across = -across;
+        return (middle - across * 9f, middle);
     }
 
     private void Next()

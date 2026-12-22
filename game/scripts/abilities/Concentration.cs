@@ -56,13 +56,18 @@ public partial class Concentration : CanvasLayer
     /// <summary>Half the width of the corridor a Cut opens (m).</summary>
     [Export] public float CutHalfWidth = 3.5f;
     /// <summary>Speed (m/s of miasma time) at which the Cut keeps pushing after its first impact.</summary>
-    [Export] public float CutSpeed = 14f;
+    [Export] public float CutSpeed = 18f;
     /// <summary>How many times harder the first instant hits.</summary>
-    [Export] public float CutBurst = 3f;
+    [Export] public float CutBurst = 10f;
     /// <summary>How torn and erratic the corridor is (0 = a clean strip, 1 = very ragged).</summary>
     [Export] public float CutTurbulence = 0.8f;
-    /// <summary>Seconds of game the Cut keeps pushing.</summary>
-    [Export] public float CutSeconds = 2f;
+    /// <summary>
+    /// Seconds of game a Cut holds the way open; it stays open a few more by itself, fewer the thicker the miasma. With 3.5,
+    /// a 3.5 m wall is open for about 8 s (Valentin, 2026-12-22).
+    /// </summary>
+    [Export] public float CutSeconds = 3.5f;
+    /// <summary>Power of the Montaraz over the miasma (1 = at the start): Cuts last longer. Progression will raise it.</summary>
+    [Export] public float Montaraz = 1f;
     /// <summary>Longest Cut (m).</summary>
     [Export] public float MaxCutLength = 18f;
     /// <summary>Farthest from the player a stroke touches (m).</summary>
@@ -337,7 +342,7 @@ void fragment() {
         return LastStroke;
     }
 
-    private void PlaceLabel() => _label.Position = new Vector2(12f, GetViewport().GetVisibleRect().Size.Y - 90f);
+    private void PlaceLabel() => _label.Position = new Vector2(GetViewport().GetVisibleRect().Size.X * 0.5f - _label.Size.X * 0.5f, GetViewport().GetVisibleRect().Size.Y - 70f);
 
     private void Say(string text)
     {
@@ -362,7 +367,7 @@ void fragment() {
         if (PlanCut(points) is not { } plan) return "Too short";
         if (Power is not null && !Power.TrySpend(CutCost(plan.Length))) return "Not enough aspect power";
         Vector3 from = OnGround(plan.From), to = OnGround(plan.To);
-        Miasma.StartCut(from, to, CutHalfWidth, CutSpeed, CutSeconds, CutBurst, CutTurbulence);
+        Miasma.StartCut(from, to, new CutStrength(CutHalfWidth, CutSpeed, CutBurst, CutTurbulence, CutSeconds), Montaraz);
         LastCut = (from, to);
         LastPlan = plan;
         return null;

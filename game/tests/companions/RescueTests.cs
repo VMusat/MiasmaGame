@@ -57,7 +57,7 @@ public class RescueTests
         // Cut through it, the way the stroke does (Concentration): wide, along the fallen one.
         Vector3 at = rig.Group.OnGround(Pocket);
         float before = rig.First.Thickness;
-        rig.Miasma.StartCut(at - new Vector3(5f, 0f, 0f), at + new Vector3(5f, 0f, 0f), 1.75f, 20f, 1.2f);
+        rig.Miasma.StartCut(at - new Vector3(5f, 0f, 0f), at + new Vector3(5f, 0f, 0f), new MiasmaGame.Simulation.CutStrength(1.75f, 20f, Hold: 1.2f));
         bool up = false;
         for (int k = 0; k < 60 && !up; k++)
         {

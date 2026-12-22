@@ -52,7 +52,11 @@ public partial class MiasmaFogView : Node3D
     public override void _Ready()
     {
         if (ProvisionalLayer is not null) ProvisionalLayer.Visible = !Visible;
-        if (Miasma is not null) Miasma.Stepped += OnStepped;
+        if (Miasma is not null)
+        {
+            Miasma.Stepped += OnStepped;
+            Miasma.CutStarted += OnCut;
+        }
         if (Performance.HasCustomMonitor("miasma/fog_upload_ms")) Performance.RemoveCustomMonitor("miasma/fog_upload_ms");
         Performance.AddCustomMonitor("miasma/fog_upload_ms", Callable.From(() => UploadMilliseconds));
         ApplyEnvironment();
@@ -60,7 +64,11 @@ public partial class MiasmaFogView : Node3D
 
     public override void _ExitTree()
     {
-        if (Miasma is not null) Miasma.Stepped -= OnStepped;
+        if (Miasma is not null)
+        {
+            Miasma.Stepped -= OnStepped;
+            Miasma.CutStarted -= OnCut;
+        }
         if (Performance.HasCustomMonitor("miasma/fog_upload_ms")) Performance.RemoveCustomMonitor("miasma/fog_upload_ms");
     }
 
@@ -82,7 +90,13 @@ public partial class MiasmaFogView : Node3D
     }
 
     private static readonly StringName CameraPosition = "camera_position";
-    private static readonly StringName WakeUniform = "wake";
+    private static readonly StringName WakeUniform = "wake", TearLines = "tear_line", TearStates = "tear_state";
+
+    /// <summary>The tears of the last Cuts in the high haze.</summary>
+    public MiasmaTears Tears { get; } = new();
+
+    private void OnCut(Vector3 from, Vector3 to, CutStrength strength) => Tears.Start(from, to, strength, Look.TearCloseSeconds);
+
     private const int WakePoints = 8;
     // Seconds between trail points: 8 points cover ~0.6 s of walking (~3 m at walking speed).
     private const double WakeSpacing = 0.08;
@@ -126,8 +140,11 @@ public partial class MiasmaFogView : Node3D
     public override void _Process(double delta)
     {
         UpdateWake(delta);
+        Tears.Advance((float)delta);
         if (_material is not null)
         {
+            _material.SetShaderParameter(TearLines, Tears.Lines);
+            _material.SetShaderParameter(TearStates, Tears.States);
             _material.SetShaderParameter(WakeUniform, _wake);
             if (GetViewport().GetCamera3D() is { } camera) _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
         }

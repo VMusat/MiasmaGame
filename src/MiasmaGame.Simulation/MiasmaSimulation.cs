@@ -145,6 +145,19 @@ public sealed class MiasmaSimulation
         }
     }
 
+    /// <summary>Lays a wall's miasma, as part of the starting state (its pull is in the grid: <see cref="MiasmaGrid.Raise"/>).</summary>
+    public void Lay(MiasmaWall wall)
+    {
+        for (int z = 0; z < Grid.Size; z++)
+        {
+            for (int x = 0; x < Grid.Size; x++)
+            {
+                int i = Grid.Index(x, z);
+                Density[i] = MathF.Max(Density[i], wall.Height * wall.Share(new Vector2(x + 0.5f, z + 0.5f)));
+            }
+        }
+    }
+
     private IReadOnlyList<MiasmaZone> _zones = [];
     private double[] _zoneAmounts = [];
 

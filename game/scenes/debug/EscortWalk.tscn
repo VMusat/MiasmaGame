@@ -7,9 +7,14 @@
 
 [node name="Forest" parent="." instance=ExtResource("1_forest")]
 
+[node name="Miasma" parent="Forest" index="3"]
+Walls = false
+
 [node name="Route" type="Node" parent="."]
 script = ExtResource("2_route")
 Stops = [Vector2(28, 96), Vector2(40, 60), Vector2(64, 60), Vector2(95, 51.5), Vector2(88, 80), Vector2(58, 90), Vector2(28, 96)]
 Sprint = false
 StartAtFirstStop = true
 CameraYawDegrees = 0.0
+
+[editable path="Forest"]

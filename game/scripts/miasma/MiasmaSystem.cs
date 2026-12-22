@@ -45,6 +45,10 @@ public partial class MiasmaSystem : Node
     [Export] public int StartTimeScale;
 
     private IReadOnlyList<MiasmaZone> _zones = [];
+    private IReadOnlyList<MiasmaWall> _walls = [];
+
+    /// <summary>The tall walls of the level. Off in the scenes that only measure walking, whose player cuts nothing.</summary>
+    [Export] public bool Walls = true;
     private double _accumulator;
     private int _timeScaleIndex;
     private double _sinceSettingsCheck;
@@ -70,7 +74,9 @@ public partial class MiasmaSystem : Node
         var grid = MiasmaGrid.FromWorld(world, s);
         Simulation = new MiasmaSimulation(grid, s);
         _zones = MiasmaZone.ForPrototype(world, grid);
-        Simulation.Reset(_zones);
+        if (Walls) _walls = MiasmaWall.ForPrototype(world);
+        foreach (MiasmaWall wall in _walls) grid.Raise(wall, s);
+        Lay();
         Simulation.WindNodes = MiasmaZone.WindForPrototype(_zones);
         _usingTuning = settings is null;
         GD.Print($"Miasma: {grid.Size}×{grid.Size} cells, {_zones.Count} zones, {Simulation.Mass():0} m³");
@@ -98,7 +104,7 @@ public partial class MiasmaSystem : Node
         _watch.Restart();
         while (_accumulator >= dt && steps < MaxStepsPerTick)
         {
-            ApplyForces();
+            _cuts.Apply(Simulation, StepInterval);
             Simulation.Step();
             _accumulator -= dt;
             steps++;
@@ -127,45 +133,36 @@ public partial class MiasmaSystem : Node
     }
 
     /// <summary>
-    /// Starts a Cut along a world segment. The wind that opens the corridor is applied on every step for
-    /// <paramref name="seconds"/> of game time: it hits <paramref name="burst"/> times harder at first and eases off
-    /// (an impact, then a push), torn by <paramref name="turbulence"/> (0..1). Then the miasma closes in by itself.
+    /// Starts a Cut along a line of the map: it runs along it, hits, and holds the way open for as long as the
+    /// Montaraz's power and the place allow (<see cref="CutStrength.With"/>).
     /// </summary>
-    public void StartCut(Vector3 from, Vector3 to, float halfWidth, float speed, float seconds, float burst = 2.5f, float turbulence = 0.8f)
+    public void StartCut(Vector3 from, Vector3 to, CutStrength strength, float power = 1f)
     {
-        _cutSeed++;
-        _cuts.Add(new ActiveCut(new System.Numerics.Vector2(from.X, from.Z), new System.Numerics.Vector2(to.X, to.Z),
-            halfWidth, speed, burst, turbulence, _cutSeed, 0, Mathf.CeilToInt(seconds / StepInterval)));
+        System.Numerics.Vector2 a = new(from.X, from.Z), b = new(to.X, to.Z);
+        CutStrength s = strength.With(power, MiasmaWall.ClosingAlong(_walls, a, b));
+        _cuts.Start(a, b, s);
+        CutStarted?.Invoke(from, to, s);
     }
+
+    /// <summary>A Cut has just struck: where, and how strong it really is there.</summary>
+    public event Action<Vector3, Vector3, CutStrength>? CutStarted;
 
     /// <summary>Cuts still being applied.</summary>
     public int ActiveCuts => _cuts.Count;
 
-    private void ApplyForces()
-    {
-        for (int k = _cuts.Count - 1; k >= 0; k--)
-        {
-            ActiveCut cut = _cuts[k];
-            // Burst: from `Burst` times the speed down to the speed, with a 0.25 s time constant (game time).
-            float elapsed = cut.Step * StepInterval;
-            float speed = cut.Speed * (1f + (cut.Burst - 1f) * Mathf.Exp(-elapsed / 0.25f));
-            Simulation!.Cut(cut.From, cut.To, cut.HalfWidth, speed, cut.Turbulence, cut.Seed);
-            if (cut.Step + 1 >= cut.Steps) _cuts.RemoveAt(k);
-            else _cuts[k] = cut with { Step = cut.Step + 1 };
-        }
-    }
-
-    private readonly record struct ActiveCut(System.Numerics.Vector2 From, System.Numerics.Vector2 To, float HalfWidth,
-        float Speed, float Burst, float Turbulence, int Seed, int Step, int Steps);
-
-    private readonly List<ActiveCut> _cuts = [];
-    private int _cutSeed;
+    private readonly CutForces _cuts = new();
 
     public void ResetToZones()
     {
-        Simulation?.Reset(_zones);
+        if (Simulation is not null) Lay();
         _cuts.Clear();
         _accumulator = 0;
+    }
+
+    private void Lay()
+    {
+        Simulation!.Reset(_zones);
+        foreach (MiasmaWall wall in _walls) Simulation.Lay(wall);
     }
 
     /// <summary>The miasma on a body with its feet at a world position. Off the grid there is none.</summary>

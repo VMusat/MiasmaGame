@@ -43,6 +43,22 @@ uniform vec4 wake[WAKE_POINTS];
 uniform float wake_radius = 1.0;
 uniform float wake_depth = 0.85;
 
+// The tears of the last Cuts in the high haze (MiasmaTears.cs): start and end on the map; how far along the blow has
+// run (0..1), half width (m), height up to which it is open (m), age (s). Half width 0 = none. They never thin the
+// base layer: that one is moved by the simulation, and what looks clear must be clear.
+const int TEARS = 4;
+uniform vec4 tear_line[TEARS];
+uniform vec4 tear_state[TEARS];
+uniform float tear_ragged = 1.1;
+uniform float tear_shine = 0.5;
+uniform float tear_shreds = 0.7;
+uniform float tear_blade = 1.5;
+
+// Cheap smooth noise, about -1..1.
+float ripple(vec3 p) {
+	return (sin(p.x * 1.7 + 1.9 * sin(p.y * 0.9 + p.z * 0.6)) + sin(p.z * 2.1 + 1.6 * sin(p.x * 0.8 - p.y * 1.3)) + sin(p.y * 1.4 + p.x * 0.5 + p.z * 0.9)) * 0.333;
+}
+
 void fog() {
 	vec2 uv = WORLD_POSITION.xz / grid_size;
 	float y = WORLD_POSITION.y;
@@ -68,6 +84,44 @@ void fog() {
 	in_high *= mix(1.0, smoothstep(0.0, high_gap, y - top), present);
 	float haze = high_density * in_high;
 
+	float torn = 0.0;
+	float lip = 0.0;
+	float shreds = 0.0;
+	float blade = 0.0;
+	for (int i = 0; i < TEARS; i++) {
+		vec4 s = tear_state[i];
+		if (s.y <= 0.0) {
+			continue;
+		}
+		vec4 l = tear_line[i];
+		vec2 way = (l.zw - l.xy) * s.x;
+		vec2 to_here = WORLD_POSITION.xz - l.xy;
+		float along = clamp(dot(to_here, way) / max(dot(way, way), 1e-3), 0.0, 1.0);
+		float d = distance(to_here, way * along);
+		if (d > s.y + 9.0) {
+			continue;
+		}
+		// Ragged edges that keep trembling; wider towards the top, like cloth torn open.
+		float rough = ripple(vec3(WORLD_POSITION.x, y * 0.8 - s.w * 0.7, WORLD_POSITION.z) * 0.9);
+		float half_width = s.y * (0.75 + 0.03 * clamp(y - ground, 0.0, 12.0)) + rough * tear_ragged;
+		float below = 1.0 - smoothstep(s.z - 2.5, s.z, y + rough);
+		float open = (1.0 - smoothstep(half_width - 0.5, half_width + 0.5, d)) * below;
+		torn = max(torn, open);
+		// Its lips shine as it is torn, then a trace of it is left while it stays open.
+		float fresh = exp(-s.w * 1.6);
+		lip = max(lip, (1.0 - smoothstep(0.0, 0.9, abs(d - half_width - 0.3))) * below * (fresh + 0.12));
+		// The blade itself: a seam of light that runs along the stroke and is gone at once.
+		float seam = 1.0 - smoothstep(0.0, 0.25 + 3.0 * s.w, d);
+		blade = max(blade, seam * exp(-s.w * 7.0) * (1.0 - smoothstep(5.0, 9.0, y - ground)));
+		// Shreds thrown aside by the blow: they fly out, slow down and thin away.
+		float flown = half_width + 5.0 * (1.0 - exp(-s.w * 2.2));
+		float wisps = smoothstep(0.15, 0.6, ripple(vec3(WORLD_POSITION.x, y * 0.5, WORLD_POSITION.z) * 1.9 + s.w * 0.4));
+		shreds = max(shreds, (1.0 - smoothstep(0.0, 1.6, abs(d - flown))) * wisps * exp(-s.w * 1.3) * below);
+	}
+	haze *= 1.0 - torn;
+	float lit = min(in_high * 2.0, 1.0);
+	haze += shreds * tear_shreds * lit;
+
 	float cell = 1.0 / grid_size;
 	float tx = texture(thickness, uv + vec2(cell, 0.0)).r - texture(thickness, uv - vec2(cell, 0.0)).r;
 	float tz = texture(thickness, uv + vec2(0.0, cell)).r - texture(thickness, uv - vec2(0.0, cell)).r;
@@ -82,5 +136,7 @@ void fog() {
 	float surface = 1.0 - smoothstep(0.0, 0.6, abs(top - y));
 	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
 	EMISSION += glow_color * glow * base * mix(0.5, 1.0, surface);
+	EMISSION += (rainbow * 0.6 + glow_color * 0.4) * lip * lit * tear_shine * 0.25;
+	EMISSION += mix(glow_color, vec3(1.0), 0.5) * blade * tear_blade * max(lit, present * step(y, top + 0.5));
 	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }

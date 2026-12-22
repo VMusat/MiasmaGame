@@ -37,7 +37,7 @@ public sealed class MiasmaGrid
     /// <summary>How freely it moves, 0 to 1: 1 on open ground, lower in forest, almost 0 inside a trunk.</summary>
     public float[] Mobility { get; }
 
-    /// <summary>Determination, 0 to 1 (1 at the centre of the clearing). It repels the miasma.</summary>
+    /// <summary>Determination, 1 at the centre of the clearing. It repels the miasma; below 0 it draws it in (walls).</summary>
     public float[] Determination { get; }
 
     /// <summary>Mobility of the edge between a cell and its east neighbour (harmonic mean; 0 at the border: closed).</summary>
@@ -72,6 +72,17 @@ public sealed class MiasmaGrid
         grid.BuildDetermination(world.Layout);
         grid.BuildEdges();
         return grid;
+    }
+
+    /// <summary>Draws the miasma to a wall's line, deep enough for it to stand as tall as it should. Once, when the level is laid.</summary>
+    public void Raise(MiasmaWall wall, MiasmaSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        for (int z = 0; z < Size; z++)
+        {
+            for (int x = 0; x < Size; x++)
+                Determination[Index(x, z)] -= wall.Height * wall.Share(new Vector2(x + 0.5f, z + 0.5f)) / settings.DeterminationHeight;
+        }
     }
 
     /// <summary>
