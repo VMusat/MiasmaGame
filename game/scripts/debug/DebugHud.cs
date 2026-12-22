@@ -90,7 +90,7 @@ public partial class DebugHud : CanvasLayer
         }
         _text.Append("F1 hide   F2 camera candidate   Q shoulder   Wheel zoom   Shift run   Esc free mouse\n" +
                      "Hold F concentrate, then draw a straight line with the left button: Cut\n" +
-                     "F3 miasma map   F4 miasma time   F6 release miasma   F7 reset miasma   F8 miasma layer");
+                     "F3 miasma map   F4 miasma time   F6 release miasma   F7 reset miasma   F8 miasma layer   F9 other companions");
         _label.Text = _text.ToString();
     }
 }

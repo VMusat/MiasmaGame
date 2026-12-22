@@ -10,7 +10,7 @@ namespace MiasmaGame.DebugTools;
 
 /// <summary>
 /// For captures (Movie Maker), not used in play: the player crosses the log over the hollow. The first companion
-/// follows; the second cannot climb and waits on the rim. Then the first is sent back to the middle of the log.
+/// follows; the second, a pilgrim, cannot climb and waits on the rim. Then the first is sent back to the middle of the log.
 /// </summary>
 public partial class LogWalk : Node
 {
@@ -29,8 +29,8 @@ public partial class LogWalk : Node
         _bridge = forest.World.Obstacle("log_bridge");
         _player.ReadDeviceInput = false;
         _player.Teleport(OnLog(0.03f));
+        _group.Cast(1, new CompanionSheet("Anselm", CompanionTrade.Pilgrim, CompanionRoster.Typical(CompanionTrade.Pilgrim), CompanionQuirk.Steady, Look: 1));
         for (int m = 0; m < 2; m++) _group.Members[m].PlaceAt(_group.OnGround(new NVector2(_bridge.Start.X - 3f - m, _bridge.Start.Z + m * 2f - 1f)));
-        _group.Members[1].SetAbility(new WalkerAbility(0.4f, 0.6f));
         AddChild(_camera);
         _camera.MakeCurrent();
     }
