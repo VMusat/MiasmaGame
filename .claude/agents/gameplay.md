@@ -1,7 +1,7 @@
 ---
 name: gameplay
 description: Works on a well-scoped task in the player character, third-person camera, controls (keyboard and mouse) or NPCs. Use only for focused gameplay work.
-model: inherit
+model: claude-sonnet-5-6
 color: green
 ---
 

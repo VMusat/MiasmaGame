@@ -1,7 +1,7 @@
 ---
 name: fog-sim
 description: Works on a well-scoped task in the miasma simulation core (grid, flow, determination, porosity, conservation, performance). Use only for focused simulation work.
-model: inherit
+model: claude-opus-5-6
 color: purple
 ---
 

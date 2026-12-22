@@ -1,7 +1,7 @@
 ---
 name: tester
 description: Writes and runs automated tests, and independently verifies that a milestone meets its "done when" criteria. Use when finishing a step or milestone, or when a regression is suspected.
-model: sonnet
+model: claude-sonnet-5-6
 color: yellow
 ---
 
