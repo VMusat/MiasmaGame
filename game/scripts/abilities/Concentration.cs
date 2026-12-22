@@ -3,6 +3,7 @@ using Godot;
 using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
+using MiasmaGame.Simulation;
 using MiasmaGame.WorldView;
 
 namespace MiasmaGame.Abilities;
@@ -12,8 +13,8 @@ namespace MiasmaGame.Abilities;
 /// slows time and frees the mouse, and costs aspect power for as long as it is held (starting is free); if it cannot
 /// start (no power, or still resting) a red flash and a brief stumble say so; the camera drifts gently towards the cursor, so the
 /// player feels pulled towards the stroke. One stroke, drawn with the left button, is one ability chosen by its shape,
-/// and it ends the concentration; another one needs a short rest (cooldown). A straight line is <b>Cut</b>: the stroke
-/// is laid on the ground and the miasma is torn away to both sides. Magic and combat will reuse this with their own
+/// and it ends the concentration; another one needs a short rest (cooldown). A straight line is <b>Cut</b>: it lands on
+/// the miasma one sees (<see cref="StrokeAim"/>) and tears it away to both sides: ahead if upright, across if level. Magic and combat will reuse this with their own
 /// keys, costs and strokes.
 /// </summary>
 public partial class Concentration : CanvasLayer
@@ -21,6 +22,8 @@ public partial class Concentration : CanvasLayer
     private static readonly StringName ActionConcentrate = "concentrate";
 
     [Export] public MiasmaSystem? Miasma;
+    /// <summary>The fog as drawn: strokes touch what the eye sees of it.</summary>
+    [Export] public MiasmaFogView? Fog;
     [Export] public ThirdPersonCamera? CameraRig;
     [Export] public Node3D? Player;
     [Export] public AspectPower? Power;
@@ -53,23 +56,22 @@ public partial class Concentration : CanvasLayer
     /// <summary>Half the width of the corridor a Cut opens (m).</summary>
     [Export] public float CutHalfWidth = 3.5f;
     /// <summary>Speed (m/s of miasma time) at which the Cut keeps pushing after its first impact.</summary>
-    [Export] public float CutSpeed = 9f;
+    [Export] public float CutSpeed = 14f;
     /// <summary>How many times harder the first instant hits.</summary>
     [Export] public float CutBurst = 3f;
     /// <summary>How torn and erratic the corridor is (0 = a clean strip, 1 = very ragged).</summary>
     [Export] public float CutTurbulence = 0.8f;
     /// <summary>Seconds of game the Cut keeps pushing.</summary>
     [Export] public float CutSeconds = 2f;
-    /// <summary>Longest Cut (m); a longer stroke is shortened from its end.</summary>
+    /// <summary>Longest Cut (m).</summary>
     [Export] public float MaxCutLength = 18f;
-    /// <summary>Farthest from the player a Cut may start (m).</summary>
+    /// <summary>Farthest from the player a stroke touches (m).</summary>
     [Export] public float MaxCutRange = 25f;
 
     private readonly List<Vector2> _stroke = [];
     private bool _drawing;
     private BodyRig? _rig;
-    private bool _hasStrokeStart;
-    private Vector3 _strokeStart;
+    private readonly List<StrokeHit> _hits = [];
     private ColorRect _tint = null!;
     private Line2D _line = null!;
     private Label _label = null!;
@@ -77,6 +79,11 @@ public partial class Concentration : CanvasLayer
     private double _cooldown;
     private double _failTime;
     private ColorRect _failFlash = null!;
+
+    /// <summary>Where the cursor is, for scenes that draw by themselves: the person's own mouse is left alone. Null in play.</summary>
+    public Vector2? Cursor { get; set; }
+
+    private Vector2 CursorAt => Cursor ?? GetViewport().GetMousePosition();
 
     /// <summary>True while the player is concentrating.</summary>
     public bool Active { get; private set; }
@@ -89,6 +96,9 @@ public partial class Concentration : CanvasLayer
 
     /// <summary>World segment of the last Cut.</summary>
     public (Vector3 From, Vector3 To) LastCut { get; private set; }
+
+    /// <summary>The last Cut as it was worked out from its stroke.</summary>
+    public CutPlan LastPlan { get; private set; }
 
     public override void _Ready()
     {
@@ -185,12 +195,12 @@ void fragment() {
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
             if (button.Pressed) StartStroke(button.Position);
-            else if (_drawing) FinishStroke();
+            else FinishStroke();
             GetViewport().SetInputAsHandled();
         }
         else if (@event is InputEventMouseMotion motion)
         {
-            if (_drawing) AddPoint(motion.Position);
+            DrawTo(motion.Position);
             GetViewport().SetInputAsHandled();
         }
     }
@@ -212,8 +222,11 @@ void fragment() {
         }
         Active = true;
         Engine.TimeScale = SlowTimeScale;
-        Input.MouseMode = Input.MouseModeEnum.Confined;
-        Input.WarpMouse(GetViewport().GetVisibleRect().Size * 0.5f);
+        if (Cursor is null)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Confined;
+            Input.WarpMouse(GetViewport().GetVisibleRect().Size * 0.5f);
+        }
         _tint.Visible = true;
         _label.Text = "Concentrating: draw a straight line to Cut";
         return true;
@@ -226,12 +239,12 @@ void fragment() {
         Active = false;
         _cooldown = CooldownSeconds;
         Engine.TimeScale = 1.0;
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        if (Cursor is null) Input.MouseMode = Input.MouseModeEnum.Captured;
         _tint.Visible = false;
         _drawing = false;
-        _hasStrokeStart = false;
         LowerArm();
         _stroke.Clear();
+        _hits.Clear();
         _line.ClearPoints();
         if (_messageTime <= 0) _label.Text = "";
     }
@@ -240,7 +253,7 @@ void fragment() {
     private void PointAtStroke()
     {
         if (_rig is null || (CameraRig?.Camera ?? GetViewport().GetCamera3D()) is not { } camera) return;
-        Vector2 cursor = GetViewport().GetMousePosition();
+        Vector2 cursor = CursorAt;
         Vector3 at = camera.ProjectRayOrigin(cursor) + camera.ProjectRayNormal(cursor) * 9f;
         _rig.Reaching = at;
         if (_rig.Character is { } character) character.Command.Look = at - character.GlobalPosition;
@@ -257,7 +270,7 @@ void fragment() {
     {
         if (CameraRig is null) return;
         Vector2 size = GetViewport().GetVisibleRect().Size;
-        Vector2 offset = (GetViewport().GetMousePosition() - size * 0.5f) / (size * 0.5f);
+        Vector2 offset = (CursorAt - size * 0.5f) / (size * 0.5f);
         float yaw = DeadZone(offset.X), pitch = DeadZone(offset.Y);
         CameraRig.Drift(-yaw * DriftYawSpeed * realDelta, -pitch * DriftPitchSpeed * realDelta);
     }
@@ -268,14 +281,21 @@ void fragment() {
         return a <= DriftDeadZone ? 0f : Mathf.Sign(v) * Mathf.Min(1f, (a - DriftDeadZone) / (1f - DriftDeadZone));
     }
 
-    private void StartStroke(Vector2 at)
+    /// <summary>Puts the pen down.</summary>
+    public void StartStroke(Vector2 at)
     {
+        if (!Active) return;
         _drawing = true;
         _stroke.Clear();
+        _hits.Clear();
         _line.ClearPoints();
-        // Where the stroke starts on the ground, now: the camera keeps drifting while drawing.
-        _hasStrokeStart = GroundUnder(at, out _strokeStart);
         AddPoint(at);
+    }
+
+    /// <summary>Goes on with the stroke, if the pen is down.</summary>
+    public void DrawTo(Vector2 at)
+    {
+        if (_drawing) AddPoint(at);
     }
 
     private void AddPoint(Vector2 at)
@@ -283,10 +303,14 @@ void fragment() {
         if (_stroke.Count > 0 && _stroke[^1].DistanceSquaredTo(at) < 9f) return;
         _stroke.Add(at);
         _line.AddPoint(at);
+        // What it touches, now: the camera keeps drifting while drawing.
+        if (Touch(at) is { } hit) _hits.Add(hit);
     }
 
-    private void FinishStroke()
+    /// <summary>Lifts the pen: the stroke does what it is.</summary>
+    public void FinishStroke()
     {
+        if (!_drawing) return;
         _drawing = false;
         ApplyStroke(_stroke);
     }
@@ -300,8 +324,8 @@ void fragment() {
         LastStroke = StrokeRecognizer.Recognize(points);
         if (LastStroke == StrokeKind.Line)
         {
-            string? failure = TryCut(points[0], points[^1]);
-            if (failure is null) Say("Cut");
+            string? failure = TryCut(points);
+            if (failure is null) Say(LastPlan.Empty ? "Cut: nothing there" : "Cut");
             else
             {
                 LastStroke = StrokeKind.None;
@@ -322,61 +346,66 @@ void fragment() {
         _messageTime = 1.5;
     }
 
-    /// <summary>Performs a Cut between two screen points. Returns null if it happened, or why it did not.</summary>
-    private string? TryCut(Vector2 screenFrom, Vector2 screenTo)
+    /// <summary>Performs the Cut of a straight stroke. Returns null if it happened, or why it did not.</summary>
+    private string? TryCut(IReadOnlyList<Vector2> points)
     {
         if (Miasma is null) return "...";
-        Vector3 from = _strokeStart;
-        if (!_hasStrokeStart && !GroundUnder(screenFrom, out from)) return "No ground there";
-        if (!GroundUnder(screenTo, out Vector3 to)) return "No ground there";
-        // A stroke drawn towards the horizon reaches as far as the Cut's range in that direction.
-        Vector3 along = to - from;
-        along.Y = 0f;
-        float length = along.Length();
-        if (length < 1f) return "Too short";
-        if (length > MaxCutLength) to = from + along / length * MaxCutLength;
-        if (Player is not null)
+        // Drawn by hand, its points were touched as they were drawn; otherwise (tests) all of them now.
+        if (_hits.Count < 2)
         {
-            Vector3 p = Player.GlobalPosition;
-            if (new Vector2(from.X - p.X, from.Z - p.Z).Length() > MaxCutRange) return "Too far";
+            _hits.Clear();
+            foreach (Vector2 point in points)
+            {
+                if (Touch(point) is { } hit) _hits.Add(hit);
+            }
         }
-        float cutLength = new Vector2(to.X - from.X, to.Z - from.Z).Length();
-        if (Power is not null && !Power.TrySpend(CutCost(cutLength))) return "Not enough aspect power";
+        if (PlanCut(points) is not { } plan) return "Too short";
+        if (Power is not null && !Power.TrySpend(CutCost(plan.Length))) return "Not enough aspect power";
+        Vector3 from = OnGround(plan.From), to = OnGround(plan.To);
         Miasma.StartCut(from, to, CutHalfWidth, CutSpeed, CutSeconds, CutBurst, CutTurbulence);
         LastCut = (from, to);
-        _hasStrokeStart = false;
+        LastPlan = plan;
         return null;
+    }
+
+    private CutShape Shape => new(MaxCutRange, Longest: MaxCutLength);
+
+    private StrokeAim? Aim => Miasma?.Simulation is { } sim && Fog?.Ambient is { } haze ? new StrokeAim(sim, haze.Top, Fog.Look.ToSight(), Shape) : null;
+
+    private Camera3D? Camera => CameraRig?.Camera ?? GetViewport().GetCamera3D();
+
+    /// <summary>The Cut these screen points would make, from what they touched.</summary>
+    private CutPlan? PlanCut(IReadOnlyList<Vector2> points)
+    {
+        if (Aim is not { } aim || Camera is not { } camera || points.Count < 2) return null;
+        Vector2 stroke = (points[^1] - points[0]) / GetViewport().GetVisibleRect().Size.Y;
+        Vector3 ahead = -camera.GlobalBasis.Z, eye = camera.GlobalPosition, player = Player?.GlobalPosition ?? eye;
+        return aim.Plan(_hits, new(stroke.X, stroke.Y), new(ahead.X, ahead.Z), new(eye.X, eye.Z), new(player.X, player.Z));
+    }
+
+    /// <summary>What a point of the screen touches: the miasma one sees there, or the ground or rock behind it. Trunks do not stop it.</summary>
+    private StrokeHit? Touch(Vector2 screen)
+    {
+        if (Aim is not { } aim || Camera is not { } camera) return null;
+        Vector3 origin = camera.ProjectRayOrigin(screen), direction = camera.ProjectRayNormal(screen);
+        _ray ??= new PhysicsRayQueryParameters3D { CollisionMask = PhysicsLayers.World };
+        _ray.From = origin;
+        _ray.To = origin + direction * 80f;
+        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        float solid = hit.Count > 0 ? origin.DistanceTo((Vector3)hit["position"]) : float.MaxValue;
+        return aim.Touch(origin.ToNumerics(), direction.ToNumerics(), (Player?.GlobalPosition ?? origin).ToNumerics(), solid);
+    }
+
+    private PhysicsRayQueryParameters3D? _ray;
+
+    private Vector3 OnGround(System.Numerics.Vector2 at)
+    {
+        var p = new Vector3(at.X, 0f, at.Y);
+        return p with { Y = GroundHeight(p) };
     }
 
     /// <summary>Aspect power a Cut of this length (m) costs.</summary>
     public float CutCost(float length) => CutBaseCost + CutCostPerMetre * length;
-
-    /// <summary>
-    /// The point of the ground under a screen position, seen from the game camera. Where the view ray finds no ground
-    /// within the Cut's range (towards the horizon, or the sky), the point is taken along the ray's direction on the
-    /// ground, at the range's limit from the player (Valentin, 2026-12-21: a stroke aimed far reaches far).
-    /// </summary>
-    private bool GroundUnder(Vector2 screen, out Vector3 point)
-    {
-        point = default;
-        Camera3D? camera = CameraRig?.Camera ?? GetViewport().GetCamera3D();
-        if (camera is null) return false;
-        Vector3 origin = camera.ProjectRayOrigin(screen), direction = camera.ProjectRayNormal(screen);
-        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
-        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        Vector3 anchor = Player?.GlobalPosition ?? origin;
-        if (hit.Count > 0)
-        {
-            point = (Vector3)hit["position"];
-            if (new Vector2(point.X - anchor.X, point.Z - anchor.Z).Length() <= MaxCutRange) return true;
-        }
-        var flat = new Vector2(direction.X, direction.Z);
-        if (flat.LengthSquared() < 1e-6f) return false; // looking straight up or down with nothing there
-        flat = flat.Normalized();
-        Vector3 far = anchor + new Vector3(flat.X, 0f, flat.Y) * MaxCutRange;
-        point = new Vector3(far.X, GroundHeight(far), far.Z);
-        return true;
-    }
 
     private float GroundHeight(Vector3 at)
     {

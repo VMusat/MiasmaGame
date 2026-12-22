@@ -60,6 +60,9 @@ public partial class MiasmaLook : Resource
     public AmbientLayerSettings ToAmbientSettings() =>
         A with { OpenHeight = HighOpen, ForestHeight = HighForest, BlurRadius = HighBlur, Lag = HighLag };
 
+    /// <summary>How the eye sees this fog, for aiming strokes at it.</summary>
+    public FogSight ToSight() => new(BaseDensity, ThinShare, SoftTop, HighDensity, HighFade, HighGap);
+
     /// <summary>Pushes the shader values into a fog material.</summary>
     public void ApplyTo(ShaderMaterial material)
     {
