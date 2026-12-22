@@ -79,6 +79,26 @@ public sealed class MiasmaSimulation
     /// <summary>What a node does not reach, or null if nothing stops it (for the debug view and level maps).</summary>
     public WindShadow? ShadowOf(int node) => _shadows[node];
 
+    /// <summary>
+    /// The wind (m/s) of the nodes at a place and a time (of miasma), with what shelters from it. Any time will do: what
+    /// announces a wind asks for the one to come.
+    /// </summary>
+    public Vector2 NodeWindAt(Vector2 point, float time)
+    {
+        var (x, z) = MiasmaGrid.CellOf(point);
+        if (!Grid.Contains(x, z)) return Vector2.Zero;
+        Vector2 sum = Vector2.Zero;
+        for (int k = 0; k < _windNodes.Count; k++)
+        {
+            Vector2 w = _windNodes[k].WindAt(point, time);
+            if (w == Vector2.Zero) continue;
+            if (_shadows[k] is { } shadow && x >= shadow.X0 && x <= shadow.X1 && z >= shadow.Z0 && z <= shadow.Z1)
+                w *= shadow.Open(x, z, _windNodes[k].Heading(time));
+            sum += w;
+        }
+        return sum;
+    }
+
     /// <summary>Where the level puts miasma. Empty by default.</summary>
     public IReadOnlyList<MiasmaSpring> Springs { get; set; } = [];
 

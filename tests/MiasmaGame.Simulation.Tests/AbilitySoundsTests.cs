@@ -22,6 +22,20 @@ public class AbilitySoundsTests
     }
 
     [Fact]
+    public void TheWhistleOfAWind_IsAudible_AndLoopsWithoutAClick()
+    {
+        float[] low = AbilitySounds.Whistle(260f), high = AbilitySounds.Whistle(980f);
+        foreach (float[] sound in new[] { low, high })
+        {
+            Assert.InRange(sound.Max(MathF.Abs), 0.3f, 1f);
+            Assert.True(MathF.Sqrt(sound.Average(s => s * s)) > 0.03f, "too quiet");
+            Assert.True(MathF.Abs(sound[0] - sound[^1]) < 0.01f);
+        }
+        int Turns(float[] s) => s.Zip(s.Skip(1)).Count(p => p.First < 0f != p.Second < 0f);
+        Assert.True(Turns(high) > Turns(low) * 1.5, "one cannot tell one wind from another");
+    }
+
+    [Fact]
     public void TheCutHitsAtOnce()
     {
         float[] rip = AbilitySounds.Rip();

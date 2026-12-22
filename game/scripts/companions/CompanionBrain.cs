@@ -97,6 +97,9 @@ public partial class CompanionBrain : Node
     /// <summary>True: it leaves the miasma before anything else.</summary>
     public bool WantsOut { get; set; }
 
+    /// <summary>It stays where it is until the player comes for it.</summary>
+    public bool Waiting { get; set; }
+
     public NVector2 Position2D => Body is null ? default : new(Body.GlobalPosition.X, Body.GlobalPosition.Z);
 
     public override void _Ready()
@@ -199,6 +202,11 @@ public partial class CompanionBrain : Node
         if (!Active)
         {
             Body.Command = default;
+            return;
+        }
+        if (Waiting)
+        {
+            Body.Command = new CharacterCommand { Look = _group.Leader.GlobalPosition - Body.GlobalPosition };
             return;
         }
         float dt = (float)delta;

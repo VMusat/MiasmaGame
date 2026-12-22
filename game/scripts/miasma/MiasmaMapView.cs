@@ -5,19 +5,23 @@ namespace MiasmaGame.Miasma;
 
 /// <summary>
 /// Top-down debug map of the miasma grid in a corner of the screen, cycled with miasma_map (F3): off → thickness →
-/// flow → determination → off. One texel per cell, refreshed after every simulation step; the player is a dot.
+/// flow → determination → wind (with the springs and sinks) → off. One texel per cell, refreshed after every simulation step; the player is a dot.
 /// Map orientation: +X to the right, +Z down.
 /// </summary>
 public partial class MiasmaMapView : CanvasLayer
 {
     private static readonly StringName ActionMap = "miasma_map";
 
-    public enum Mode { Off, Thickness, Flow, Determination }
+    public enum Mode { Off, Thickness, Flow, Determination, Wind }
 
     [Export] public MiasmaSystem? Miasma;
     [Export] public Node3D? Player;
     /// <summary>Screen pixels per cell.</summary>
     [Export] public int PixelsPerCell = 3;
+    /// <summary>Small maps are drawn larger, up to about this side (px).</summary>
+    [Export] public int WantedSide = 384;
+    /// <summary>Wind (m/s) shown as the strongest colour.</summary>
+    [Export] public float FullWind = 5f;
     /// <summary>Thickness (m) shown as the strongest colour.</summary>
     [Export] public float FullThickness = 2.5f;
     /// <summary>Speed (m/s) shown as the strongest colour in flow mode.</summary>
@@ -66,7 +70,7 @@ public partial class MiasmaMapView : CanvasLayer
 
     public void Cycle()
     {
-        Current = (Mode)(((int)Current + 1) % 4);
+        Current = (Mode)(((int)Current + 1) % 5);
         Visible = Current != Mode.Off;
         if (Visible) Refresh();
     }
@@ -134,10 +138,36 @@ public partial class MiasmaMapView : CanvasLayer
                 case Mode.Determination:
                     Blend(ref r, ref g, ref b, 0.3f, 0.6f, 1f, grid.Determination[i]);
                     break;
+                case Mode.Wind:
+                {
+                    // Hue = where it blows to; what is sheltered from it stays the colour of the ground.
+                    System.Numerics.Vector2 wind = sim.NodeWindAt(new System.Numerics.Vector2(i % n + 0.5f, i / n + 0.5f), (float)sim.Time);
+                    var c = Color.FromHsv((Mathf.Atan2(wind.Y, wind.X) / Mathf.Tau + 1f) % 1f, 0.8f, 1f);
+                    Blend(ref r, ref g, ref b, c.R, c.G, c.B, Mathf.Clamp(wind.Length() / FullWind, 0f, 1f));
+                    break;
+                }
             }
+            if (Current == Mode.Wind) MarkSources(sim, i % n, i / n, ref r, ref g, ref b);
             _pixels[3 * i] = (byte)(Mathf.Clamp(r, 0f, 1f) * 255f);
             _pixels[3 * i + 1] = (byte)(Mathf.Clamp(g, 0f, 1f) * 255f);
             _pixels[3 * i + 2] = (byte)(Mathf.Clamp(b, 0f, 1f) * 255f);
+        }
+    }
+
+    // Springs as red rings and sinks as black ones, filled while they work.
+    private static void MarkSources(MiasmaSimulation sim, int x, int z, ref float r, ref float g, ref float b)
+    {
+        System.Numerics.Vector2 at = new(x + 0.5f, z + 0.5f);
+        float time = (float)sim.Time;
+        foreach (MiasmaSink sink in sim.Sinks)
+        {
+            float d = System.Numerics.Vector2.Distance(at, sink.Center);
+            if (d < 1.5f || MathF.Abs(d - sink.Radius) < 0.5f) Blend(ref r, ref g, ref b, 0f, 0f, 0f, d < 1.5f ? sink.Pulse(time) : 0.7f);
+        }
+        foreach (MiasmaSpring spring in sim.Springs)
+        {
+            float d = System.Numerics.Vector2.Distance(at, spring.Center);
+            if (d is >= 1.5f and < 3f || MathF.Abs(d - spring.Radius) < 0.5f) Blend(ref r, ref g, ref b, 1f, 0.1f, 0.1f, d < 3f ? spring.Pulse(time) : 0.7f);
         }
     }
 
@@ -150,7 +180,8 @@ public partial class MiasmaMapView : CanvasLayer
 
     private void Place(MiasmaGrid grid)
     {
-        float side = grid.Size * PixelsPerCell;
+        int pixels = Mathf.Max(PixelsPerCell, WantedSide / grid.Size);
+        float side = grid.Size * pixels;
         Vector2 screen = GetViewport().GetVisibleRect().Size;
         _rect.Position = new Vector2(screen.X - side - 12f, 12f);
         _rect.Size = new Vector2(side, side);
@@ -159,10 +190,11 @@ public partial class MiasmaMapView : CanvasLayer
         {
             Mode.Thickness => $"Miasma thickness (violet = {FullThickness:0.#} m+)   F3 next",
             Mode.Flow => $"Miasma flow (hue = direction, strength = speed up to {FullSpeed:0.#} m/s)   F3 next",
-            _ => "Determination (blue = 1)   F3 off",
+            Mode.Determination => "Determination (blue = 1)   F3 next",
+            _ => $"Wind (hue = direction, up to {FullWind:0.#} m/s)\nSprings red, sinks black   F3 off",
         };
         if (Player is null) return;
         Vector3 p = Player.GlobalPosition;
-        _dot.Position = new Vector2(p.X * PixelsPerCell - 3f, p.Z * PixelsPerCell - 3f);
+        _dot.Position = new Vector2(p.X * pixels - 3f, p.Z * pixels - 3f);
     }
 }

@@ -124,7 +124,7 @@ public class MiasmaSystemTests
         using var r = runner;
         var map = runner.Scene().GetNode<MiasmaMapView>("MiasmaMap");
         Check.True(!map.Visible, "the map is visible at start");
-        foreach (var expected in new[] { MiasmaMapView.Mode.Thickness, MiasmaMapView.Mode.Flow, MiasmaMapView.Mode.Determination, MiasmaMapView.Mode.Off })
+        foreach (var expected in new[] { MiasmaMapView.Mode.Thickness, MiasmaMapView.Mode.Flow, MiasmaMapView.Mode.Determination, MiasmaMapView.Mode.Wind, MiasmaMapView.Mode.Off })
         {
             runner.SimulateKeyPressed(Key.F3);
             await runner.SimulateFrames(4);

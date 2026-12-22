@@ -36,17 +36,44 @@ func _run() -> void:
 	var warnings := 0
 	for path in scenes:
 		ei.open_scene_from_path(path)
+		# The first one can take a while: the editor is still starting (seen 2026-12-22 with C# tool scripts).
 		for i in 5: await get_tree().process_frame
 		var root := ei.get_edited_scene_root()
+		var waited := 0
+		while (root == null or root.scene_file_path != path) and waited < 300:
+			if waited % 60 == 59: ei.open_scene_from_path(path)
+			await get_tree().process_frame
+			waited += 1
+			root = ei.get_edited_scene_root()
 		if root == null or root.scene_file_path != path:
 			print("FAIL %s: could not open scene" % path); warnings += 1; continue
 		var tree := _find_scene_tree(ei.get_base_control())
 		if tree and tree.get_root():
 			warnings += _walk(tree.get_root(), path, "")
+		if root.get("ShowLand") != null: warnings += await _check_pieces(root, path)
 		ei.close_scene()
 		for i in 2: await get_tree().process_frame
 	print("RESULT scenes=%d warnings=%d" % [scenes.size(), warnings])
 	get_tree().quit(1 if warnings > 0 else 0)
+
+# A level's pieces are C# tool scripts: in the editor each must draw its outline, and the land must show when asked for.
+func _check_pieces(root: Node, path: String) -> int:
+	await get_tree().create_timer(0.5).timeout
+	var pieces := 0
+	var drawn := 0
+	for group in root.get_children():
+		for piece in group.get_children():
+			pieces += 1
+			if piece.get_child_count(true) > piece.get_child_count(): drawn += 1
+	var before := root.get_child_count(true)
+	root.set("ShowLand", true)
+	await get_tree().process_frame
+	var land := root.get_child_count(true) > before
+	root.set("ShowLand", false)
+	print("PIECES %s: %d of %d drawn, land %s" % [path, drawn, pieces, "shown" if land else "MISSING"])
+	if drawn == pieces and land: return 0
+	print("FAIL %s: the level's pieces do not work in the editor" % path)
+	return 1
 
 func _walk(item: TreeItem, path: String, prefix: String) -> int:
 	var count := 0

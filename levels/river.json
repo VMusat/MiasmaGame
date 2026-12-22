@@ -3,265 +3,191 @@
   "Land": {
     "Seed": 31,
     "Size": 76,
+    "BaseHeight": 6,
+    "Roughness": 0.25,
     "Wood": 0.75,
     "Forms": [
       {
         "Name": "bed",
-        "From": [
-          38,
-          3
-        ],
-        "To": [
-          38,
-          73
-        ],
+        "From": [38, 3],
         "HalfWidth": 4,
         "Slope": 3,
-        "Height": -3.4
+        "Height": -3.4,
+        "To": [38, 73]
       },
       {
         "Name": "ford",
-        "From": [
-          35,
-          30
-        ],
-        "To": [
-          41,
-          30
-        ],
+        "From": [35, 30],
         "HalfWidth": 3,
         "Slope": 8,
-        "Height": -3.4
+        "Height": -3.4,
+        "To": [41, 30]
       }
     ],
     "Stands": [
       {
         "Name": "bare bed",
-        "From": [
-          38,
-          2
-        ],
-        "To": [
-          38,
-          74
-        ],
+        "From": [38, 2],
         "HalfWidth": 9,
         "Fade": 3,
-        "Density": 0
+        "Density": 0,
+        "To": [38, 74]
       },
       {
         "Name": "ford",
-        "From": [
-          22,
-          30
-        ],
-        "To": [
-          54,
-          30
-        ],
+        "From": [22, 30],
         "HalfWidth": 4,
         "Fade": 2,
-        "Density": 0
+        "Density": 0,
+        "To": [54, 30]
       },
       {
         "Name": "log",
-        "From": [
-          24,
-          43
-        ],
-        "To": [
-          52,
-          43
-        ],
+        "From": [24, 43],
         "HalfWidth": 2,
         "Fade": 1,
-        "Density": 0
+        "Density": 0,
+        "To": [52, 43]
       },
       {
         "Name": "mill",
-        "From": [
-          17,
-          49
-        ],
+        "From": [17, 49],
         "HalfWidth": 7,
         "Fade": 2,
         "Density": 0
       }
     ],
-    "Logs": [
-      {
-        "Name": "log over the river",
-        "From": [
-          27,
-          43
-        ],
-        "To": [
-          49,
-          43
-        ],
-        "Radius": 0.6,
-        "Lift": 0.35
-      }
-    ],
     "Rocks": [
       {
         "Name": "west abutment",
-        "At": [
-          25,
-          43
-        ],
-        "Size": [
-          3,
-          1.0,
-          3.4
-        ]
+        "At": [25, 43],
+        "Size": [3, 1, 3.4],
+        "Yaw": 0
       },
       {
         "Name": "east abutment",
-        "At": [
-          51,
-          43
-        ],
-        "Size": [
-          3,
-          1.0,
-          3.4
-        ]
+        "At": [51, 43],
+        "Size": [3, 1, 3.4],
+        "Yaw": 0
       },
       {
         "Name": "mill floor",
-        "At": [
-          17,
-          52
-        ],
-        "Size": [
-          4,
-          3,
-          4
-        ]
+        "At": [17, 52],
+        "Size": [4, 3, 4],
+        "Yaw": 0
+      },
+      {
+        "Name": "exit post north",
+        "At": [69.5, 32.6],
+        "Size": [1, 4, 0.9],
+        "Yaw": 12
+      },
+      {
+        "Name": "exit post south",
+        "At": [69.5, 39.6],
+        "Size": [1.1, 3.3, 0.9],
+        "Yaw": -9
       }
     ],
-    "Steps": [
+    "Logs": [
       {
-        "Name": "mill steps",
-        "Foot": [
-          17,
-          43.8
-        ],
-        "Top": [
-          17,
-          50
-        ],
-        "Height": 3
+        "Name": "log over the river",
+        "From": [27, 43],
+        "To": [49, 43],
+        "Radius": 0.6,
+        "Lift": 0.35
       }
     ],
     "Walls": [
       {
         "Name": "mill wall south",
-        "From": [
-          12,
-          56
-        ],
-        "To": [
-          22,
-          56
-        ],
+        "From": [12, 56],
+        "To": [22, 56],
         "Height": 4,
-        "Decay": 0.6
+        "Decay": 0.6,
+        "Thickness": 1.2
       },
       {
         "Name": "mill wall west",
-        "From": [
-          12,
-          47
-        ],
-        "To": [
-          12,
-          56
-        ],
+        "From": [12, 47],
+        "To": [12, 56],
         "Height": 4,
-        "Decay": 0.8
+        "Decay": 0.8,
+        "Thickness": 1.2
+      }
+    ],
+    "Steps": [
+      {
+        "Name": "mill steps",
+        "Foot": [17, 43.8],
+        "Top": [17, 50],
+        "Height": 3,
+        "Width": 2.4
       }
     ]
   },
+  "Zones": [],
+  "Walls": [],
   "Springs": [
     {
       "Name": "spring",
-      "Center": [
-        38,
-        8
-      ],
+      "Center": [38, 8],
       "Radius": 7,
       "Level": 6.2,
       "Rate": 3,
-      "Period": 14
+      "Period": 14,
+      "Phase": 0
     }
   ],
   "Sinks": [
     {
       "Name": "crack",
-      "Center": [
-        38,
-        67
-      ],
+      "Center": [38, 67],
       "Radius": 7,
-      "Rate": 2
+      "Rate": 2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0
     }
   ],
   "Winds": [
     {
       "Name": "current",
-      "Center": [
-        38,
-        3
-      ],
-      "To": [
-        38,
-        70
-      ],
+      "Center": [38, 3],
       "Radius": 10,
       "Kind": "Current",
       "Strength": 4.25,
-      "Period": 14
+      "Period": 14,
+      "Phase": 0,
+      "Direction": 1,
+      "To": [38, 70],
+      "Sheltered": false
     }
-  ],
-  "Entrance": [
-    9,
-    36
-  ],
-  "Exit": [
-    67,
-    36
   ],
   "Determined": [
     {
       "Name": "entrance",
-      "From": [
-        9,
-        36
-      ],
+      "From": [9, 36],
       "Radius": 7,
       "Value": 1
     },
     {
       "Name": "exit",
-      "From": [
-        67,
-        36
-      ],
+      "From": [67, 36],
       "Radius": 8,
       "Value": 1
     }
   ],
+  "Entrance": [9, 36],
+  "Exit": [67, 36],
+  "ExitRadius": 4,
   "Refuges": [
     {
       "Name": "mill",
-      "At": [
-        17,
-        52
-      ],
+      "At": [17, 52],
       "Radius": 1.5,
       "Lookout": true
     }
-  ]
+  ],
+  "Settle": 40
 }

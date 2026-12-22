@@ -49,7 +49,7 @@ finally {
 
 # Known harmless messages of a headless editor run.
 $noise = 'Plugin is not attached to debugger|Unable to start the timer|RID allocations|ObjectDB instances|resources still in use|^\s+at: '
-$report = $lines | Where-Object { $_ -match '^(WARN|FAIL|RESULT) ' -or ($_ -match '^(ERROR|SCRIPT ERROR|WARNING):' -and $_ -notmatch $noise) }
+$report = $lines | Where-Object { $_ -match '^(WARN|FAIL|RESULT|PIECES) ' -or ($_ -match '^(ERROR|SCRIPT ERROR|WARNING):' -and $_ -notmatch $noise) }
 $report | ForEach-Object { Write-Host $_ }
 
 if (-not ($lines -match '^RESULT ')) {

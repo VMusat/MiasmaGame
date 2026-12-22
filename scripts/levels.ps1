@@ -2,12 +2,23 @@
 #   .\scripts\levels.ps1                     all of them
 #   .\scripts\levels.ps1 -Levels ford,eye    only those
 #   .\scripts\levels.ps1 -Trips 0            only the maps, no simulated players (seconds)
+#   .\scripts\levels.ps1 -Export              first writes levels/*.json from their scenes (game/scenes/levels), which are the original
 # Fails if a level breaks a rule of docs/tech/levels.md. About a minute for the six.
-param([string[]]$Levels = @(), [int]$Trips = 8)
+param([string[]]$Levels = @(), [int]$Trips = 8, [switch]$Export)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
+    if ($Export) {
+        . "$PSScriptRoot\_common.ps1"
+        dotnet build (Join-Path $GameDir 'MiasmaGame.csproj') --nologo -v quiet
+        if ($LASTEXITCODE -ne 0) { throw 'The game does not build.' }
+        $env:LEVELS_DO = 'export'; $env:LEVELS_ONLY = $Levels -join ','
+        & (Get-GodotPath) --headless --path $GameDir --quit-after 600 res://scenes/debug/LevelFiles.tscn | Where-Object { $_ -match '^LEVEL' }
+        $exported = $LASTEXITCODE
+        Remove-Item Env:LEVELS_DO, Env:LEVELS_ONLY -ErrorAction SilentlyContinue
+        if ($exported -ne 0) { throw 'The scenes could not be exported.' }
+    }
     $files = Get-ChildItem levels -Filter *.json | Where-Object { $Levels.Count -eq 0 -or $Levels -contains $_.BaseName }
     if (-not $files) { throw "No such level." }
     dotnet build tools/LevelWorkshop -c Release --nologo -v quiet

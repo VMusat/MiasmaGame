@@ -59,6 +59,15 @@ public static class AbilitySounds
         return (s.Band(Glide(2600f, 1500f, near), 0.3f) * syllables + 0.5f * s.Low(240f)) * near * near * MathF.Min(1f, (2.2f - t) / 0.35f);
     });
 
+    /// <summary>Wind on its way: air with a note of its own, that comes and goes a little. It loops.</summary>
+    /// <param name="note">The note it whistles (hertz): each kind of wind has one.</param>
+    public static float[] Whistle(float note) => Make(3f, 0.5f, 28, (t, s) =>
+    {
+        float turn = MathF.Tau * t / 3f, waver = 1f + 0.05f * MathF.Sin(2f * turn) + 0.03f * MathF.Sin(5f * turn);
+        float air = 0.55f * s.Low(420f) + s.Band(note * waver, 0.05f) * (0.65f + 0.35f * MathF.Sin(3f * turn)) + 0.35f * s.Band(note * 1.51f * waver, 0.08f);
+        return air * MathF.Min(1f, MathF.Min(t, 3f - t) / 0.12f);
+    });
+
     // ---------------------------------------------------------------- Making them
 
     private sealed class Voice(int seed)

@@ -3,10 +3,28 @@
 A level is a JSON file in `levels/` (`LevelData`, core). The land, the solids, the miasma, the winds and the determination are
 data, so a level is simulated, scored and drawn as a map before it exists in 3D.
 
+**Levels that are played have a scene, `game/scenes/levels/<id>.tscn`, and the scene is the original** (river, lung, eye). Edit its
+pieces in Godot (see `godot-tool-scripts.md`), then `.\scripts\levels.ps1 -Export` writes the JSON and scores it. `LevelTests` fails
+if they differ. The other three (vale, ford, gorge) only have a file; `LEVELS_DO=import` in `LevelFiles.tscn` makes their scene.
+
 ## Workflow
 - `.\scripts\levels.ps1` (all six in under a minute), `-Levels ford,eye`, `-Trips 0` for maps only. Maps: `captures/levels/<id>.png`
   (big map plus 8 moments of the cycle). Exit code 1 if a level breaks a rule.
 - `LevelFilesTests` checks the fair window and the refuges of every file in the normal test run.
+
+## In the game
+- `Forest.tscn` is where any level is played: `LevelId`, `MIASMA_LEVEL=lung` (scripts) or **F10** (next level). Empty = the test forest, left as it was.
+- `LevelRun` = objective, errand, whoever waits, arrival and result. `LevelDressing` = looks only. `WindSigns` = leaves, branches and whistle, 2 s ahead of the wind. F3 has a fifth map: wind, springs and sinks.
+- `scripts/playsim.ps1 -Scene LevelSim -Level lung`: 12 simulated games in the whole game (about 40 s). `PLAY_LOGS=1` lets it use logs. Film one: `MIASMA_LEVEL=lung PLAY_NOW=1 PLAY_STAY=1`, `film.ps1 -Scene LevelSim`. Fixed views: `LevelStage`. Frame times: `perf.ps1 -Level lung -Seconds 15`.
+
+### Map against game (2026-12-22, seconds to cross; everybody arrived in the 36 games)
+| | patient | cutter | hurried |
+|---|---|---|---|
+| River: map / game | 24 / 23 | 16 / 14 | 12 / 17 |
+| Lung: map / game | 21 / 25 | 17 / 15 | 16 / 13 |
+| Eye: map / game | 25 / 37 | 28 / 30 | 12 / 21 (map: 75 % arrive; game: 4 of 4) |
+
+The map is good enough to design with. It is optimistic in the Eye, where real bodies fall behind the turning gap. The samples are small (8 trips, 4 games).
 
 ## Pieces
 | Piece | Use | Notes |

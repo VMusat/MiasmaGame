@@ -24,6 +24,10 @@
 [ext_resource type="Script" path="res://scripts/companions/CompanionTuning.cs" id="21_companion_tuning"]
 [ext_resource type="Script" path="res://scripts/companions/CompanionProfile.cs" id="22_profile"]
 
+[ext_resource type="Script" path="res://scripts/levels/LevelRun.cs" id="31_run"]
+[ext_resource type="Script" path="res://scripts/levels/WindSigns.cs" id="32_signs"]
+[ext_resource type="Script" path="res://scripts/levels/LevelDressing.cs" id="33_dressing"]
+
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
 
@@ -167,6 +171,21 @@ Profile = SubResource("Resource_odo")
 [node name="CompanionHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group")]
 script = ExtResource("20_companion_hud")
 Group = NodePath("../Companions")
+
+[node name="Dressing" type="Node3D" parent="." node_paths=PackedStringArray("Miasma")]
+script = ExtResource("33_dressing")
+Miasma = NodePath("../Miasma")
+
+[node name="WindSigns" type="MultiMeshInstance3D" parent="." node_paths=PackedStringArray("Miasma", "Around")]
+script = ExtResource("32_signs")
+Miasma = NodePath("../Miasma")
+Around = NodePath("../Player")
+
+[node name="LevelRun" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group", "Meter", "Player")]
+script = ExtResource("31_run")
+Group = NodePath("../Companions")
+Meter = NodePath("../Dissolution")
+Player = NodePath("../Player")
 
 [editable path="Companions/First"]
 [editable path="Companions/Second"]

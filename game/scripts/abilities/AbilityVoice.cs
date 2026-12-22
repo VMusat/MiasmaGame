@@ -117,7 +117,8 @@ public partial class AbilityVoice : Node
         return player;
     }
 
-    private static AudioStreamWav Stream(float[] samples, bool loop = false)
+    /// <summary>Samples made by code as something Godot plays.</summary>
+    public static AudioStreamWav Stream(float[] samples, bool loop = false)
     {
         var bytes = new byte[samples.Length * 2];
         for (int k = 0; k < samples.Length; k++) BitConverter.TryWriteBytes(bytes.AsSpan(2 * k), (short)(samples[k] * 32000f));

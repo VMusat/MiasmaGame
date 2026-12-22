@@ -12,6 +12,11 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|
 | Los seis niveles, por ahora solo en mapa (con ruinas, rocas y miradores) | 2026-12-22 · «Milestone 5 steps 2 and 3» | Mirando los mapas: ¿cuáles apetece jugar? ¿Te convencen las notas de originalidad y espectacularidad? | Los cinco jugadores simulados; ventana mínima en todos los tramos | `levels/*.json`, `scripts/levels.ps1` |
+| **El Río, El Pulmón y El Ojo en 3D. F10 pasa al siguiente** | 2026-12-22 · «Milestone 5 steps 4 and 5» | Lo primero: ¿divierte o aburre? ¿Se entiende qué hacer sin explicación? ¿Son demasiado cortos o fáciles? | 36 partidas en el juego completo: llegan todas, con los dos acompañantes y sin caídas, en 10–48 s. **Seguramente son demasiado fáciles** | `game/scenes/levels/*.tscn` (nodos), luego `levels.ps1 -Export` |
+| Alguien te espera en el farol (Pulmón) | 2026-12-22 · «Milestone 5 steps 4 and 5» | ¿Apetece ir a buscarlo? ¿Se le ve desde la entrada? | Espera, se une al llegar y sale contigo | `LevelRun`, `SomebodyWaits` en la escena |
+| Avisos del viento: hojas, ramas y silbido 2 s antes; las grietas se encienden | 2026-12-22 · «Milestone 5 steps 4 and 5» | ¿Se nota el aviso? ¿Bastan 2 s? ¿El silbido cansa? **Nadie lo ha escuchado** | Van 2 s por delante; muchas más hojas en el pico que en la calma | `WindSigns` (`Lead`, `Volume`), `branches.gdshader` |
+| Árboles torcidos por el viento, piedras gastadas, faroles y hora del día ✦ | 2026-12-22 · «Milestone 5 steps 4 and 5» | ¿Leen los árboles como pista de por dónde sopla? ¿Gusta el ambiente? | Vídeos y capturas | `LevelDressing`, `LevelMeshes`, grupo *Hour* de cada escena |
+| El tronco del Río: los acompañantes miedosos se quedan y hay que acompañarlos (E) | 2026-12-22 · «Milestone 5 steps 4 and 5» | ¿Compensa frente al vado? | Una partida: cruzó uno, el otro no se atrevió y el jugador simulado no volvió a por él | `river.tscn` |
 
 ## Hito 4 · Corte y Leer
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |

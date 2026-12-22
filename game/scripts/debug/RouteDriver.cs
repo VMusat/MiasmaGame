@@ -42,6 +42,12 @@ public partial class RouteDriver : Node
     public override void _Ready()
     {
         _forest = GetParent().GetNode<Forest>("Forest");
+        if (_forest.Objective.Length > 0)
+        {
+            // In a level: through the middle of it, and back round.
+            System.Numerics.Vector2 a = _forest.Level.Entrance, b = _forest.Level.Exit, m = _forest.Level.Errand ?? (a + b) / 2f;
+            Stops = [new(a.X, a.Y), new(m.X, m.Y), new(b.X, b.Y), new(m.X, m.Y * 1.5f), new(a.X, a.Y), new(m.X, m.Y * 0.5f), new(b.X, b.Y)];
+        }
         var map = new WalkabilityMap(_forest.World, characterRadius: 0.6f);
         for (int s = 0; s + 1 < Stops.Length; s++)
         {

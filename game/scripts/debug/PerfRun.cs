@@ -47,6 +47,7 @@ public partial class PerfRun : Node
         RenderingServer.FramePreDraw += BeforeDrawing;
         RenderingServer.FramePostDraw += AfterDrawing;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        if (float.TryParse(OS.GetEnvironment("PERF_SECONDS"), out float seconds)) MeasureSeconds = seconds;
         _cutting = OS.GetEnvironment("PERF_SCENE") == "cut";
         if (_cutting) StandBeforeWall();
         if (OS.GetEnvironment("PERF_MEMORY") == "1") _memory = new MemoryWatch();

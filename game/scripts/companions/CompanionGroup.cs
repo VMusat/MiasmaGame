@@ -228,12 +228,34 @@ public partial class CompanionGroup : Node3D
         if (Leader is null || Finder is null) return;
         for (int k = 0; k < _members.Count; k++)
         {
-            if (!_members[k].Active) continue;
+            if (!_members[k].Active || _members[k].Waiting) continue;
             float side = k % 2 == 0 ? 1f : -1f;
             NVector2 beside = LeaderPosition + new NVector2(side * 2f, 2f + k);
             Finder.NearestReachable(Core(OnGround(LeaderPosition)), Core(OnGround(beside)), out System.Numerics.Vector3 at);
             _members[k].PlaceAt(OnGround(new NVector2(at.X, at.Z)));
         }
+    }
+
+    /// <summary>The last one is not with the player yet: it waits somewhere to be fetched.</summary>
+    public void LeaveWaiting(NVector2 at)
+    {
+        if (_members.Count == 0) return;
+        CompanionBrain last = _members[^1];
+        last.Waiting = true;
+        last.PlaceAt(OnGround(at));
+    }
+
+    /// <summary>The player has come for whoever waited: it follows like the rest. Null if nobody did.</summary>
+    public CompanionBrain? Fetch()
+    {
+        foreach (CompanionBrain member in _members)
+        {
+            if (!member.Waiting) continue;
+            member.Waiting = false;
+            member.Obey(Order == CompanionOrder.GoThere ? CompanionOrder.Free : Order);
+            return member;
+        }
+        return null;
     }
 
     /// <summary>To the core's own vectors, and back.</summary>
@@ -328,7 +350,10 @@ public partial class CompanionGroup : Node3D
     public void Give(CompanionOrder order)
     {
         Order = order;
-        foreach (CompanionBrain member in _members) member.Obey(order);
+        foreach (CompanionBrain member in _members)
+        {
+            if (!member.Waiting) member.Obey(order);
+        }
         Ordered?.Invoke(order, true);
     }
 
@@ -351,7 +376,7 @@ public partial class CompanionGroup : Node3D
         for (int k = 0; k < _members.Count; k++)
         {
             CompanionBrain member = _members[k];
-            if (!member.Active || member.Finder is null) continue;
+            if (!member.Active || member.Waiting || member.Finder is null) continue;
             float side = _members.Count == 1 ? 0f : (k % 2 == 0 ? 1f : -1f) * 0.9f;
             NVector2 own = at + across * side;
             var place = new Vector3(own.X, raised >= 0 ? point.Y : OnGround(own).Y, own.Y);

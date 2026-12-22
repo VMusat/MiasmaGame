@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using MiasmaGame.Simulation;
-using MiasmaGame.World;
 
 namespace MiasmaGame.Miasma;
 
@@ -44,15 +43,13 @@ public partial class MiasmaSystem : Node
     /// <summary>Time multiplier at start: 0 = ×1, 1 = ×4, 2 = ×16 (the capture scene runs fast).</summary>
     [Export] public int StartTimeScale;
 
-    private IReadOnlyList<MiasmaZone> _zones = [];
-    private IReadOnlyList<MiasmaWall> _walls = [];
+    private LevelData _level = new();
 
     /// <summary>The tall walls of the level. Off in the scenes that only measure walking, whose player cuts nothing.</summary>
     [Export] public bool Walls = true;
     private double _accumulator;
     private int _timeScaleIndex;
     private double _sinceSettingsCheck;
-    private bool _usingTuning;
     private readonly Stopwatch _watch = new();
 
     public MiasmaSimulation? Simulation { get; private set; }
@@ -66,21 +63,21 @@ public partial class MiasmaSystem : Node
     /// <summary>Mean cost of the steps of the last tick that stepped (ms).</summary>
     public double StepMilliseconds { get; private set; }
 
-    /// <summary>Builds the grid and the simulation for this world and lays the prototype's zones.</summary>
-    public void Start(WorldData world, MiasmaSettings? settings = null)
+    /// <summary>The settings a level starts with: the tuning resource's.</summary>
+    public MiasmaSettings StartSettings => (Tuning ??= new MiasmaTuning()).ToSettings();
+
+    /// <summary>Builds the grid and the simulation of a level, with its miasma as the player finds it.</summary>
+    public void Start(LevelData level)
     {
-        Tuning ??= new MiasmaTuning();
-        MiasmaSettings s = settings ?? Tuning.ToSettings();
-        var grid = MiasmaGrid.FromWorld(world, s);
-        Simulation = new MiasmaSimulation(grid, s);
-        _zones = MiasmaZone.ForPrototype(world, grid);
-        if (Walls) _walls = MiasmaWall.ForPrototype(world);
-        foreach (MiasmaWall wall in _walls) grid.Raise(wall, s);
-        Lay();
-        Simulation.WindNodes = MiasmaZone.WindForPrototype(_zones);
-        _usingTuning = settings is null;
-        GD.Print($"Miasma: {grid.Size}×{grid.Size} cells, {_zones.Count} zones, {Simulation.Mass():0} m³");
+        ArgumentNullException.ThrowIfNull(level);
+        _level = Walls ? level : level with { Walls = [] };
+        MiasmaSettings s = StartSettings;
+        Simulation = _level.NewSimulation(s);
+        GD.Print($"Miasma: {level.Name}, {Simulation.Grid.Size}×{Simulation.Grid.Size} cells, {Simulation.Mass():0} m³");
     }
+
+    /// <summary>The level it was started with.</summary>
+    public LevelData Level => _level;
 
     public override void _Ready()
     {
@@ -140,7 +137,7 @@ public partial class MiasmaSystem : Node
     public CutStrength StartCut(Vector3 from, Vector3 to, CutStrength strength, float power = 1f)
     {
         System.Numerics.Vector2 a = new(from.X, from.Z), b = new(to.X, to.Z);
-        CutStrength s = strength.With(power, MiasmaWall.ClosingAlong(_walls, a, b));
+        CutStrength s = strength.With(power, MiasmaWall.ClosingAlong(_level.Walls, a, b));
         _cuts.Start(a, b, s);
         CutStarted?.Invoke(from, to, s);
         return s;
@@ -163,15 +160,9 @@ public partial class MiasmaSystem : Node
 
     public void ResetToZones()
     {
-        if (Simulation is not null) Lay();
+        if (Simulation is not null) _level.Lay(Simulation);
         _cuts.Clear();
         _accumulator = 0;
-    }
-
-    private void Lay()
-    {
-        Simulation!.Reset(_zones);
-        foreach (MiasmaWall wall in _walls) Simulation.Lay(wall);
     }
 
     /// <summary>The miasma on a body with its feet at a world position. Off the grid there is none.</summary>
@@ -190,7 +181,7 @@ public partial class MiasmaSystem : Node
 
     private void ApplyTuningChanges(double delta)
     {
-        if (!_usingTuning || Tuning is null) return;
+        if (Tuning is null) return;
         _sinceSettingsCheck += delta;
         if (_sinceSettingsCheck < 1.0) return;
         _sinceSettingsCheck = 0;

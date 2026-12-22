@@ -96,6 +96,9 @@ public partial class MiasmaFogView : Node3D
     /// <summary>Somebody is concentrating: the harmful layer stands out and the haze steps back.</summary>
     public bool Focused { get; set; }
 
+    /// <summary>How much more the sky lights the fog here: with a low sun the haze in the shade of the trees would be a black band.</summary>
+    public float SkyShare { get; set; } = 1f;
+
     private float _focus;
 
     /// <summary>The tears of the last Cuts in the high haze.</summary>
@@ -198,7 +201,7 @@ public partial class MiasmaFogView : Node3D
         env.VolumetricFogEnabled = Visible;
         env.VolumetricFogDensity = 0f; // only the miasma adds fog
         env.VolumetricFogLength = Look.FogLength;
-        env.VolumetricFogAmbientInject = Look.AmbientLight;
+        env.VolumetricFogAmbientInject = Look.AmbientLight * SkyShare;
     }
 
     private void OnStepped()

@@ -1,4 +1,5 @@
 using Godot;
+using MiasmaGame.Levels;
 using MiasmaGame.World;
 using NVector2 = System.Numerics.Vector2;
 using NVector3 = System.Numerics.Vector3;
@@ -14,20 +15,32 @@ public partial class WorldBuilder : Node3D
     public WorldData? World { get; private set; }
 
     /// <summary>Removes any previous build and creates the nodes for <paramref name="world"/>.</summary>
-    public void Build(WorldData world)
+    /// <param name="dressed">A level: stones and steps get their worn shapes, and its trees are drawn by LevelDressing.</param>
+    public void Build(WorldData world, bool dressed = false)
     {
         foreach (Node child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
         World = world;
-        AddChild(BuildTerrain(world));
-        AddChild(BuildTrees(world.Trees));
-        AddChild(BuildObstacles(world.Obstacles));
+        AddChild(BuildTerrain(world, dressed));
+        AddChild(BuildTrees(world.Trees, drawn: !dressed));
+        AddChild(BuildObstacles(world.Obstacles, dressed));
+        Frost.SetShaderParameter("grid_size", (float)world.Layout.Cells);
+    }
+
+    /// <summary>The same nodes under one of their own, for the preview of a level in the editor.</summary>
+    public static Node3D Nodes(WorldData world)
+    {
+        var root = new Node3D { Name = "Preview" };
+        root.AddChild(BuildTerrain(world));
+        root.AddChild(BuildTrees(world.Trees));
+        root.AddChild(BuildObstacles(world.Obstacles));
+        return root;
     }
 
     private static Vector3 ToGodot(NVector3 v) => new(v.X, v.Y, v.Z);
 
     // ---------------------------------------------------------------- Terrain
 
-    private static StaticBody3D BuildTerrain(WorldData world)
+    private static StaticBody3D BuildTerrain(WorldData world, bool dressed = false)
     {
         Heightfield t = world.Terrain;
         int n = t.Resolution;
@@ -50,7 +63,7 @@ public partial class WorldBuilder : Node3D
                 float hl = t[Mathf.Max(ix - 1, 0), iz], hr = t[Mathf.Min(ix + 1, n - 1), iz];
                 float hd = t[ix, Mathf.Max(iz - 1, 0)], hu = t[ix, Mathf.Min(iz + 1, n - 1)];
                 normals[i] = new Vector3(hl - hr, 2f * t.CellSize, hd - hu).Normalized();
-                colors[i] = TerrainColor(world, ix, iz, normals[i]);
+                colors[i] = dressed ? LevelColor(world, ix, iz, normals[i]) : TerrainColor(world, ix, iz, normals[i]);
             }
         }
         var indices = new int[(n - 1) * (n - 1) * 6];
@@ -96,6 +109,27 @@ public partial class WorldBuilder : Node3D
 
     public override void _ExitTree() => _frost = null;
 
+    public static readonly Color ForestFloor = new(0.33f, 0.31f, 0.25f);
+
+    /// <summary>Worn stone, with the frost of the miasma.</summary>
+    public static StandardMaterial3D Stone() => new() { AlbedoColor = new Color(0.52f, 0.51f, 0.49f), VertexColorUseAsAlbedo = true, Roughness = 1f, NextPass = Frost };
+
+    public static StandardMaterial3D Bark() => new() { AlbedoColor = new Color(0.27f, 0.22f, 0.18f), VertexColorUseAsAlbedo = true, Roughness = 1f, NextPass = Frost };
+
+    // A level's ground: litter under the trees, grass by the way in, ash where the miasma lies low, rock where it is steep.
+    private static Color LevelColor(WorldData world, int ix, int iz, Vector3 normal)
+    {
+        WorldLayout l = world.Layout;
+        var p = new NVector2(ix, iz);
+        float slope = Mathf.RadToDeg(normal.AngleTo(Vector3.Up)), depth = l.BaseHeight - world.Terrain[ix, iz];
+        Color c = ForestFloor.Lerp(new Color(0.38f, 0.42f, 0.28f), 0.8f * (1f - Mathf.SmoothStep(4f, 11f, NVector2.Distance(p, l.ClearingCenter))));
+        c = c.Lerp(new Color(0.27f, 0.27f, 0.29f), Mathf.SmoothStep(0.4f, 2.5f, depth));
+        c = c.Lerp(new Color(0.42f, 0.40f, 0.38f), Mathf.SmoothStep(24f, 42f, slope));
+        // Patches, always the same.
+        float patch = 0.5f + 0.25f * (Mathf.Sin(ix * 0.7f + 1.3f * Mathf.Sin(iz * 0.41f)) + Mathf.Sin(iz * 0.9f + 1.7f * Mathf.Sin(ix * 0.37f)));
+        return c * Mathf.Lerp(0.86f, 1.12f, patch);
+    }
+
     /// <summary>Placeholder colours that make the terrain readable: clearing, slopes, steep faces, hollow.</summary>
     private static Color TerrainColor(WorldData world, int ix, int iz, Vector3 normal)
     {
@@ -116,11 +150,18 @@ public partial class WorldBuilder : Node3D
 
     // ---------------------------------------------------------------- Trees
 
-    private static Node3D BuildTrees(IReadOnlyList<TreeTrunk> trees)
+    private static Node3D BuildTrees(IReadOnlyList<TreeTrunk> trees, bool drawn = true)
     {
         var root = new Node3D { Name = "Trees" };
 
-        // Drawing: one MultiMesh of unit cylinders scaled per trunk (cheap to render thousands).
+        if (drawn) root.AddChild(DrawTrunks(trees));
+        root.AddChild(BuildTrunkColliders(trees));
+        return root;
+    }
+
+    private static MultiMeshInstance3D DrawTrunks(IReadOnlyList<TreeTrunk> trees)
+    {
+        // One MultiMesh of unit cylinders scaled per trunk (cheap to render thousands).
         var multimesh = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -134,8 +175,11 @@ public partial class WorldBuilder : Node3D
             multimesh.SetInstanceTransform(i, new Transform3D(basis, ToGodot(t.Base) + new Vector3(0f, t.Height * 0.5f, 0f)));
         }
         var trunkMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.26f, 0.20f), Roughness = 1f, NextPass = Frost };
-        root.AddChild(new MultiMeshInstance3D { Name = "TrunkMeshes", Multimesh = multimesh, MaterialOverride = trunkMaterial });
+        return new MultiMeshInstance3D { Name = "TrunkMeshes", Multimesh = multimesh, MaterialOverride = trunkMaterial };
+    }
 
+    private static StaticBody3D BuildTrunkColliders(IReadOnlyList<TreeTrunk> trees)
+    {
         // Collision: one static body with a cylinder shape per trunk, on the "trees" layer.
         var body = new StaticBody3D { Name = "TrunkColliders", CollisionLayer = PhysicsLayers.Trees, CollisionMask = 0 };
         foreach (TreeTrunk t in trees)
@@ -149,13 +193,12 @@ public partial class WorldBuilder : Node3D
                 Position = ToGodot(t.Base) + new Vector3(0f, t.Height * 0.5f, 0f),
             });
         }
-        root.AddChild(body);
-        return root;
+        return body;
     }
 
     // ---------------------------------------------------------------- Obstacles
 
-    private static Node3D BuildObstacles(IReadOnlyList<Obstacle> obstacles)
+    private static Node3D BuildObstacles(IReadOnlyList<Obstacle> obstacles, bool dressed = false)
     {
         var root = new Node3D { Name = "Obstacles" };
         var rockMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.54f, 0.52f), Roughness = 1f, NextPass = Frost };
@@ -168,9 +211,12 @@ public partial class WorldBuilder : Node3D
         };
         var logMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.20f), Roughness = 1f, NextPass = Frost };
 
+        if (dressed) rockMaterial = rampMaterial = Stone();
+        ulong seed = 0;
         foreach (Obstacle o in obstacles)
         {
             var body = new StaticBody3D { Name = o.Name, CollisionLayer = PhysicsLayers.World, CollisionMask = 0 };
+            seed++;
             switch (o.Kind)
             {
                 case ObstacleKind.Rock:
@@ -178,14 +224,14 @@ public partial class WorldBuilder : Node3D
                         Basis.FromEuler(new Vector3(Mathf.DegToRad(o.PitchDegrees), Mathf.DegToRad(o.YawDegrees), 0f)), ToGodot(o.Center));
                     var size = ToGodot(o.Size);
                     body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-                    body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = rockMaterial });
+                    body.AddChild(new MeshInstance3D { Mesh = dressed ? LevelMeshes.Stone(size, seed, courses: size.Z < 2.5f && size.X > 2f) : new BoxMesh { Size = size }, MaterialOverride = rockMaterial });
                     break;
 
                 case ObstacleKind.Ramp:
                     body.Transform = new Transform3D(Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(o.YawDegrees), 0f)), ToGodot(o.Center));
                     Vector3[] wedge = WedgePoints(o.Size.X, o.Size.Y, o.Size.Z);
                     body.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = wedge } });
-                    body.AddChild(new MeshInstance3D { Mesh = WedgeMesh(wedge), MaterialOverride = rampMaterial });
+                    body.AddChild(new MeshInstance3D { Mesh = dressed ? LevelMeshes.Steps(ToGodot(o.Size), seed) : WedgeMesh(wedge), MaterialOverride = rampMaterial });
                     break;
 
                 case ObstacleKind.Log:
