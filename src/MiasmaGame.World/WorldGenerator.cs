@@ -16,7 +16,7 @@ public static class WorldGenerator
         obstacles.AddRange(ObstacleCourse.Build(layout));
         obstacles.Add(BridgeLog(layout, terrain));
         obstacles.AddRange(ScatterLogs(layout, terrain, random, obstacles));
-        List<TreeTrunk> trees = PlaceTrees(layout, terrain, random, obstacles);
+        List<TreeTrunk> trees = PlaceTrees(layout, terrain, random, obstacles, p => TreeDensity(layout, p), layout.TreeAttempts);
         return new WorldData(layout, terrain, trees, obstacles);
     }
 
@@ -72,7 +72,7 @@ public static class WorldGenerator
     }
 
     /// <summary>Smooth value noise in [0, 1].</summary>
-    private static float ValueNoise(ulong seed, Vector2 p)
+    internal static float ValueNoise(ulong seed, Vector2 p)
     {
         int x0 = (int)MathF.Floor(p.X), z0 = (int)MathF.Floor(p.Y);
         float tx = p.X - x0, tz = p.Y - z0;
@@ -133,14 +133,16 @@ public static class WorldGenerator
 
     // ---------------------------------------------------------------- Trees
 
-    private static List<TreeTrunk> PlaceTrees(WorldLayout l, Heightfield terrain, DeterministicRandom random, List<Obstacle> obstacles)
+    /// <param name="densityAt">0 = no trees, 1 = the densest forest.</param>
+    internal static List<TreeTrunk> PlaceTrees(WorldLayout l, Heightfield terrain, DeterministicRandom random, List<Obstacle> obstacles,
+        Func<Vector2, float> densityAt, int attempts)
     {
         var trees = new List<TreeTrunk>();
         const float cell = 4f;
         int gridSide = (int)MathF.Ceiling(l.Size / cell);
         var grid = new List<int>[gridSide * gridSide];
 
-        for (int attempt = 0; attempt < l.TreeAttempts; attempt++)
+        for (int attempt = 0; attempt < attempts; attempt++)
         {
             Vector2 p = new(random.Range(0.5f, l.Size - 0.5f), random.Range(0.5f, l.Size - 0.5f));
             float u = random.NextFloat();
@@ -148,7 +150,7 @@ public static class WorldGenerator
             float height = random.Range(l.TreeMinHeight, l.TreeMaxHeight);
             float accept = random.NextFloat();
 
-            float density = TreeDensity(l, p);
+            float density = densityAt(p);
             if (accept >= density) continue;
             if (obstacles.Any(o => o.DistanceToFootprint(p) < r + 1.5f)) continue;
 

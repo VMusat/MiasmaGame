@@ -1,0 +1,12 @@
+{
+  "Name": "The Gorge",
+  "Land": { "Seed": 61, "Size": 80, "Wood": 0.7,
+    "Forms": [ { "Name": "north side", "From": [0, 16], "To": [80, 16], "HalfWidth": 12, "Slope": 4, "Height": 6 },
+               { "Name": "south side", "From": [0, 64], "To": [80, 64], "HalfWidth": 12, "Slope": 4, "Height": 6 } ],
+    "Stands": [ { "Name": "gorge floor", "From": [0, 40], "To": [80, 40], "HalfWidth": 11, "Fade": 2, "Density": 0.05 } ],
+    "Rocks": [ { "Name": "rock 1", "At": [24, 36], "Size": [3, 3, 6] }, { "Name": "rock 2", "At": [38, 45], "Size": [3, 3, 6] }, { "Name": "rock 3", "At": [52, 37], "Size": [3, 3, 6] } ] },
+  "Springs": [ { "Name": "mouth", "Center": [74, 40], "Radius": 8, "Level": 2, "Rate": 0.4 } ],
+  "Sinks": [ { "Name": "west crack", "Center": [12, 47], "Radius": 4, "Rate": 0.6 } ],
+  "Winds": [ { "Name": "blast", "Center": [76, 40], "To": [8, 40], "Radius": 14, "Kind": "Burst", "Strength": 14, "Period": 14, "Sheltered": true } ],
+  "Entrance": [5, 36], "Exit": [75, 40]
+}

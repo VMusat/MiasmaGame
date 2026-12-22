@@ -17,6 +17,7 @@ public sealed class MiasmaGrid
         Forest = new float[count];
         Mobility = new float[count];
         Determination = new float[count];
+        Top = new float[count];
         MobilityEast = new float[count];
         MobilitySouth = new float[count];
         ForestEast = new float[count];
@@ -40,6 +41,9 @@ public sealed class MiasmaGrid
     /// <summary>Determination, 1 at the centre of the clearing. It repels the miasma; below 0 it draws it in (walls).</summary>
     public float[] Determination { get; }
 
+    /// <summary>Highest solid thing in the cell (world m): the ground, or a thick trunk on it. What stops the wind.</summary>
+    public float[] Top { get; }
+
     /// <summary>Mobility of the edge between a cell and its east neighbour (harmonic mean; 0 at the border: closed).</summary>
     public float[] MobilityEast { get; }
 
@@ -60,7 +64,8 @@ public sealed class MiasmaGrid
     public static (int X, int Z) CellOf(Vector2 world) => ((int)MathF.Floor(world.X), (int)MathF.Floor(world.Y));
 
     /// <summary>Builds the fields from the world: one cell per metre over the whole terrain.</summary>
-    public static MiasmaGrid FromWorld(WorldData world, MiasmaSettings settings)
+    /// <param name="determination">The painted determination; without it, the clearing's own (the forest of Milestones 1 to 4).</param>
+    public static MiasmaGrid FromWorld(WorldData world, MiasmaSettings settings, DeterminationMap? determination = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(settings);
@@ -69,7 +74,9 @@ public sealed class MiasmaGrid
         grid.BuildGround(world);
         bool[] trunkCore = grid.BuildForest(world, settings);
         grid.BuildMobility(world, settings, trunkCore);
-        grid.BuildDetermination(world.Layout);
+        if (determination is null) grid.BuildDetermination(world.Layout);
+        else grid.Paint(determination);
+        grid.BuildTop(world);
         grid.BuildEdges();
         return grid;
     }
@@ -210,6 +217,27 @@ public sealed class MiasmaGrid
                 float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), layout.ClearingCenter);
                 Determination[Index(x, z)] = 1f - SmoothStep(0.3f * layout.ClearingRadius, layout.ClearingRadius + 6f, distance);
             }
+        }
+    }
+
+    private void Paint(DeterminationMap map)
+    {
+        for (int z = 0; z < Size; z++)
+        {
+            for (int x = 0; x < Size; x++) Determination[Index(x, z)] = map.At(new Vector2(x + 0.5f, z + 0.5f));
+        }
+    }
+
+    // Thinner trunks let the wind by.
+    private const float ThickTrunk = 0.5f;
+
+    private void BuildTop(WorldData world)
+    {
+        Array.Copy(Ground, Top, Count);
+        foreach (TreeTrunk tree in world.Trees)
+        {
+            var (x, z) = CellOf(new Vector2(tree.Base.X, tree.Base.Z));
+            if (tree.Radius >= ThickTrunk && Contains(x, z)) Top[Index(x, z)] = MathF.Max(Top[Index(x, z)], tree.Base.Y + tree.Height);
         }
     }
 

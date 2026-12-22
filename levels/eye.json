@@ -1,0 +1,13 @@
+{
+  "Name": "The Eye",
+  "Land": { "Seed": 51, "Size": 80, "Wood": 0.7,
+    "Forms": [ { "Name": "basin", "From": [40, 40], "HalfWidth": 21, "Slope": 8, "Height": -1.8 },
+               { "Name": "eye mound", "From": [40, 40], "HalfWidth": 3, "Slope": 6, "Height": -0.9 } ],
+    "Stands": [ { "Name": "open basin", "From": [40, 40], "HalfWidth": 25, "Fade": 4, "Density": 0 } ],
+    "Rocks": [ { "Name": "rock north", "At": [40, 27], "Size": [3, 2, 3], "Yaw": 20 }, { "Name": "rock south", "At": [41, 53], "Size": [3, 2, 3], "Yaw": 50 } ] },
+  "Zones": [ { "Name": "ring", "Center": [40, 40], "Radius": 22, "Thickness": 1.6 } ],
+  "Springs": [ { "Name": "west spring", "Center": [24, 40], "Radius": 6, "Level": 1.8, "Rate": 0.2 } ],
+  "Winds": [ { "Name": "the eye", "Center": [40, 40], "Radius": 26, "Kind": "Swirl", "Strength": 7, "Period": 14, "Sheltered": true } ],
+  "Determined": [],
+  "Entrance": [7, 40], "Exit": [73, 40]
+}

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 using MiasmaGame.World;
 
 namespace MiasmaGame.Simulation;
@@ -12,6 +13,7 @@ namespace MiasmaGame.Simulation;
 /// A source: while the zone holds less than it was laid with, it is topped up at this share of the missing amount per
 /// second (0 = no source). Keeps a level's pockets alive however long the player stays, while the wind moves them.
 /// </param>
+[method: JsonConstructor]
 public readonly record struct MiasmaZone(string Name, Vector2 Center, float Radius, float Thickness, float Refill = 0f)
 {
     /// <summary>

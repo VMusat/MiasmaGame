@@ -66,8 +66,24 @@ public sealed class MiasmaSimulation
     public IReadOnlyList<WindNode> WindNodes
     {
         get => _windNodes;
-        set => _windNodes = value ?? throw new ArgumentNullException(nameof(value));
+        set
+        {
+            _windNodes = value ?? throw new ArgumentNullException(nameof(value));
+            _shadows = new WindShadow?[value.Count];
+            for (int k = 0; k < value.Count; k++) _shadows[k] = value[k].Sheltered ? new WindShadow(Grid, value[k]) : null;
+        }
     }
+
+    private WindShadow?[] _shadows = [];
+
+    /// <summary>What a node does not reach, or null if nothing stops it (for the debug view and level maps).</summary>
+    public WindShadow? ShadowOf(int node) => _shadows[node];
+
+    /// <summary>Where the level puts miasma. Empty by default.</summary>
+    public IReadOnlyList<MiasmaSpring> Springs { get; set; } = [];
+
+    /// <summary>Where the level takes it away. Empty by default.</summary>
+    public IReadOnlyList<MiasmaSink> Sinks { get; set; } = [];
 
     /// <summary>The miasma's own wind this step (global swirls plus the wind nodes), per cell (m/s).</summary>
     public float[] AmbientX => _ambientX;
@@ -121,10 +137,19 @@ public sealed class MiasmaSimulation
     public double Released { get; private set; }
 
     /// <summary>All the miasma created since the last reset (m³).</summary>
-    public double Created => Grown + Released + Refilled;
+    public double Created => Grown + Released + Refilled + Sprung;
 
-    /// <summary>Net change by explicit rules since the last reset (m³): mass = initial mass + Created − Dissipated.</summary>
-    public double NetChange => Created - Dissipated;
+    /// <summary>Miasma put in by springs so far (m³), part of <see cref="Created"/>.</summary>
+    public double Sprung { get; private set; }
+
+    /// <summary>Miasma taken away by sinks so far (m³), chimneys included.</summary>
+    public double Drained { get; private set; }
+
+    /// <summary>The part of <see cref="Drained"/> that chimneys lifted to the high haze (m³).</summary>
+    public double Risen { get; private set; }
+
+    /// <summary>Net change by explicit rules since the last reset (m³): mass = initial mass + Created − Dissipated − Drained.</summary>
+    public double NetChange => Created - Dissipated - Drained;
 
     // ------------------------------------------------------------------------------------------- State
 
@@ -241,6 +266,9 @@ public sealed class MiasmaSimulation
         Released = 0;
         Dissipated = 0;
         Refilled = 0;
+        Sprung = 0;
+        Drained = 0;
+        Risen = 0;
         _zones = [];
         _zoneAmounts = [];
     }
@@ -258,11 +286,17 @@ public sealed class MiasmaSimulation
         target.Settings = _settings;
         target.StepCount = StepCount;
         target.Time = Time;
-        target.WindNodes = _windNodes;
+        target._windNodes = _windNodes;
+        target._shadows = _shadows;
+        target.Springs = Springs;
+        target.Sinks = Sinks;
         target.Grown = Grown;
         target.Released = Released;
         target.Dissipated = Dissipated;
         target.Refilled = Refilled;
+        target.Sprung = Sprung;
+        target.Drained = Drained;
+        target.Risen = Risen;
         target._zones = _zones;
         target._zoneAmounts = _zoneAmounts;
     }
@@ -352,6 +386,15 @@ public sealed class MiasmaSimulation
             h ^= (ulong)BitConverter.DoubleToInt64Bits(value);
             h *= 1099511628211UL;
         }
+        // Only where there are springs or sinks, so that a level without them keeps the hash it had before they existed.
+        if (Sprung != 0 || Drained != 0)
+        {
+            foreach (double value in (ReadOnlySpan<double>)[Sprung, Drained, Risen])
+            {
+                h ^= (ulong)BitConverter.DoubleToInt64Bits(value);
+                h *= 1099511628211UL;
+            }
+        }
         return h;
     }
 
@@ -378,6 +421,8 @@ public sealed class MiasmaSimulation
         if (_settings.GrowthRate > 0f) Grow();
         if (_settings.ThinThreshold > 0f) DissipateThin();
         if (_zones.Count > 0) RefillZones();
+        if (Springs.Count > 0) Fill();
+        if (Sinks.Count > 0) Drain();
         FadeWind();
         StepCount++;
         Time += _settings.Dt;
@@ -439,13 +484,17 @@ public sealed class MiasmaSimulation
         for (int k = 0; k < _windNodes.Count; k++)
         {
             WindNode node = _windNodes[k];
-            int x0 = Math.Max(0, (int)MathF.Floor(node.Center.X - node.Radius)), x1 = Math.Min(n - 1, (int)MathF.Ceiling(node.Center.X + node.Radius));
-            int z0 = Math.Max(0, (int)MathF.Floor(node.Center.Y - node.Radius)), z1 = Math.Min(n - 1, (int)MathF.Ceiling(node.Center.Y + node.Radius));
+            (Vector2 min, Vector2 max) = node.Bounds;
+            int x0 = Math.Max(0, (int)MathF.Floor(min.X)), x1 = Math.Min(n - 1, (int)MathF.Ceiling(max.X));
+            int z0 = Math.Max(0, (int)MathF.Floor(min.Y)), z1 = Math.Min(n - 1, (int)MathF.Ceiling(max.Y));
+            WindShadow? shadow = _shadows[k];
+            float heading = node.Heading(t);
             for (int z = z0; z <= z1; z++)
             {
                 for (int x = x0; x <= x1; x++)
                 {
                     Vector2 w = node.WindAt(new Vector2(x + 0.5f, z + 0.5f), t);
+                    if (shadow is not null) w *= shadow.Open(x, z, heading);
                     int i = z * n + x;
                     ax[i] += w.X;
                     az[i] += w.Y;
@@ -633,6 +682,61 @@ public sealed class MiasmaSimulation
             h[i] = next;
         }
         Dissipated += gone;
+    }
+
+    /// <summary>Springs top up what is under their level, less where determination is high. Counted in <see cref="Sprung"/>.</summary>
+    private void Fill()
+    {
+        float dt = _settings.Dt, t = (float)Time;
+        double added = 0;
+        for (int k = 0; k < Springs.Count; k++)
+        {
+            MiasmaSpring spring = Springs[k];
+            float share = MathF.Min(1f, spring.Rate * dt) * spring.Pulse(t);
+            if (share <= 0f) continue;
+            var (x0, x1, z0, z1) = Bounds(spring.Center, spring.Radius);
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), spring.Center);
+                    if (distance >= spring.Radius) continue;
+                    int i = Grid.Index(x, z);
+                    float level = spring.Level * MathF.Min(1f, 2f * (1f - distance / spring.Radius)) * (1f - Math.Clamp(Grid.Determination[i], 0f, 1f));
+                    float add = share * (level - Density[i]);
+                    if (add <= 0f) continue;
+                    Density[i] += add;
+                    added += add;
+                }
+            }
+        }
+        Sprung += added;
+    }
+
+    /// <summary>Sinks take a share of what is over them. Counted in <see cref="Drained"/>.</summary>
+    private void Drain()
+    {
+        float dt = _settings.Dt;
+        for (int k = 0; k < Sinks.Count; k++)
+        {
+            MiasmaSink sink = Sinks[k];
+            double taken = 0;
+            var (x0, x1, z0, z1) = Bounds(sink.Center, sink.Radius);
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), sink.Center);
+                    if (distance >= sink.Radius) continue;
+                    int i = Grid.Index(x, z);
+                    float take = Density[i] * MathF.Min(1f, sink.Rate * dt * MathF.Min(1f, 2f * (1f - distance / sink.Radius)));
+                    Density[i] -= take;
+                    taken += take;
+                }
+            }
+            Drained += taken;
+            if (sink.Rises) Risen += taken;
+        }
     }
 
     private void FadeWind()

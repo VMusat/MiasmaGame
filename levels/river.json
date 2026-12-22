@@ -1,0 +1,23 @@
+{
+  "Name": "The River",
+  "Land": {
+    "Seed": 31, "Size": 72, "Wood": 0.75,
+    "Forms": [
+      { "Name": "bed, upper", "From": [36, 4], "To": [34, 30], "HalfWidth": 4.5, "Slope": 4, "Height": -1.6 },
+      { "Name": "bed, narrows", "From": [34, 30], "To": [38, 40], "HalfWidth": 2, "Slope": 3, "Height": -2.0 },
+      { "Name": "bed, lower", "From": [38, 40], "To": [36, 66], "HalfWidth": 4.5, "Slope": 4, "Height": -2.6 }
+    ],
+    "Stands": [
+      { "Name": "bare bed", "From": [36, 2], "To": [36, 70], "HalfWidth": 8, "Fade": 3, "Density": 0 }
+    ],
+    "Logs": [ { "Name": "log over the river", "From": [25, 52], "To": [48, 54], "Lift": 0.05 } ]
+  },
+  "Springs": [ { "Name": "spring", "Center": [36, 6], "Radius": 6, "Level": 2.6, "Rate": 0.8, "Period": 14 } ],
+  "Sinks": [ { "Name": "crack", "Center": [36, 67], "Radius": 5, "Rate": 1.2 } ],
+  "Winds": [
+    { "Name": "current, upper", "Center": [36, 4], "To": [34, 30], "Radius": 9, "Kind": "Current", "Strength": 1.6, "Period": 14 },
+    { "Name": "current, narrows", "Center": [34, 30], "To": [38, 40], "Radius": 7, "Kind": "Current", "Strength": 1.8, "Period": 14 },
+    { "Name": "current, lower", "Center": [38, 40], "To": [36, 66], "Radius": 9, "Kind": "Current", "Strength": 1.6, "Period": 14 }
+  ],
+  "Entrance": [9, 36], "Exit": [63, 36]
+}

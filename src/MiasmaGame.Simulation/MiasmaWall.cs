@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 using MiasmaGame.World;
 
 namespace MiasmaGame.Simulation;
@@ -10,6 +11,7 @@ namespace MiasmaGame.Simulation;
 /// <param name="HalfWidth">Half its thickness across, where it is full (m); it slopes down over 2.5 m more.</param>
 /// <param name="Height">How tall it stands (m).</param>
 /// <param name="Closing">How fast it closes after a Cut, against the usual (1).</param>
+[method: JsonConstructor]
 public readonly record struct MiasmaWall(string Name, Vector2 From, Vector2 To, float Height = 3.5f, float HalfWidth = 1.5f, float Closing = 1f)
 {
     private const float Slope = 2.5f;
