@@ -188,6 +188,9 @@ All verified on 2026-12-20. Run from the repository root; `$env:GODOT` is the co
 | Test run fails at exit with thousands of *Leaked unsafe reference PhysicsRayQueryParameters3D* | A new query object created every frame | Create query objects once and reuse them |
 | *WARNING: 2 ObjectDB instances were leaked at exit* (capture.ps1 then fails) | A Godot resource kept in a C# `static` field (a `ShaderMaterial` and its `Shader`) is never released | Clear the static field in `_ExitTree`, or keep resources in instance fields (2026-12-21) |
 | Same warning only in Movie Maker: *Leaked instance: AudioStreamGenerator / AudioStreamGeneratorPlayback* (`--verbose`) | Movie Maker's audio driver keeps the generator's playback even after `Stop()` and disposing it; a normal run exits clean | Don't start generated audio when `Engine.GetWriteMoviePath()` is not empty (captures record no sound) (2026-12-21) |
+| A short flash of light inside the volumetric fog is not seen | Temporal reprojection (0.9) blends each frame with the ones before | Draw what must be sharp as a mesh; lower `VolumetricFogTemporalReprojectionAmount` for a moment when the fog changes at once |
+| *WARNING: [Physics interpolation] MultiMesh interpolation is being triggered from outside physics process*, and the instances lag | A `MultiMesh` moved every frame in `_Process` with physics interpolation on | `PhysicsInterpolationMode = Off` on its node, before giving it the `Multimesh` |
+| In headless runs strokes and cursor positions make no sense | The headless viewport is tiny (about 64 px), and `--resolution` does not change it | Give every screen distance as a share of `GetViewport().GetVisibleRect().Size`, never in pixels |
 | GdUnit4Net: *You must return a &lt;Task&gt; for an asynchronously specified method* | Expression-bodied test `public Task X() => Foo()` without `async` | `public async Task X() => await Foo()` |
 
 ### Working pitfalls (how not to waste Valentin's time)

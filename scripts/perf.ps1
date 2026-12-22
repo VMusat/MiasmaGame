@@ -10,9 +10,11 @@
 .EXAMPLE
     .\scripts\perf.ps1
     .\scripts\perf.ps1 -Resolutions 1920x1080
+    .\scripts\perf.ps1 -Scene cut -Resolutions 1920x1080   # reading and cutting a tall wall over and over
 #>
 param(
     [string[]]$Resolutions = @('1280x720', '1920x1080'),
+    [ValidateSet('route', 'cut')][string]$Scene = 'route',
     [int]$TimeoutSeconds = 120,
     [switch]$NoBuild
 )
@@ -26,6 +28,7 @@ if (-not $NoBuild) {
     Assert-ExitCode 'dotnet build'
 }
 
+$env:PERF_SCENE = $Scene
 foreach ($resolution in $Resolutions) {
     Write-Step "Measuring at $resolution"
     $out = [IO.Path]::GetTempFileName()
@@ -40,3 +43,4 @@ foreach ($resolution in $Resolutions) {
         Remove-Item $out, $err -ErrorAction SilentlyContinue
     }
 }
+Remove-Item Env:PERF_SCENE -ErrorAction SilentlyContinue

@@ -18,6 +18,8 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | Gestos (mano a la sien, tajo según la inclinación, respingo) y sonidos del Corte | 2026-12-22 · «Milestone 4 step 5» | ¿El tajo acompaña? ¿Los sonidos gustan, cansan, están equilibrados? ¿El susurro avisa a tiempo del cierre? | No saturan ni chasquean; nadie los ha escuchado | `BodyAnimator.Slash`, `AbilitySounds`, `AbilityVoice.Volume` |
 | Reconocer línea, círculo, zigzag y punto | 2026-12-22 · «Milestone 4 step 3» | Dibujar cada forma unas 20 veces: se graban solas en `user://strokes.jsonl` para ajustar | Trazos generados: ≥ 90 % de acierto y < 2 % de cortes falsos | `StrokeShapes` |
 
+**Cruces simulados de los dos muros** (`scripts/playsim.ps1 -Scene WallSim`, 30 partidas, 2026-12-22): cruzan siempre los tres y nadie cae; 24 de 30 con un solo corte (unos 16 de aspecto). **A vigilar:** con la orden «a su aire», alguno vuelve paseando hacia el muro recién cruzado; y volver a cortar cerca puede echarte miasma encima (15 % de disolución en el peor caso).
+
 ## Hito 6, bloque B · Cuerpos y movimiento con peso
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|

@@ -280,6 +280,46 @@ public class ConcentrationTests
     }
 
     [TestCase, RequireGodotRuntime]
+    public async Task HangingByTheHands_OneCanRead_ButNotCut()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(2);
+        var forest = (MiasmaGame.WorldView.Forest)runner.Scene();
+        var concentration = forest.GetNode<Concentration>("Concentration");
+        MobilityCharacter player = forest.Player;
+        player.ReadDeviceInput = false;
+        var ledge = forest.World.Obstacle("ledge_2.2");
+        float z = ledge.Center.Z + ledge.Size.Z * 0.5f + 1.2f;
+        player.Teleport(new Vector3(ledge.Center.X, forest.World.Terrain.SampleHeight(ledge.Center.X, z) + 0.02f, z));
+        try
+        {
+            for (int k = 0; k < 200 && player.State != MobilityState.Hanging; k++)
+            {
+                player.Command = new CharacterCommand { Move = Vector3.Forward, JumpPressed = k is > 20 and < 24 };
+                await runner.SimulateFrames(1);
+            }
+            Check.Equal(MobilityState.Hanging, player.State);
+            player.Command = default;
+            Vector2 size = forest.GetViewport().GetVisibleRect().Size;
+            concentration.Cursor = size * 0.5f;
+            Check.True(concentration.Begin(), "could not concentrate while hanging");
+            await runner.SimulateFrames(100); // past ReadAfter (1.2 s)
+            Check.Equal(MobilityState.Hanging, player.State);
+            Check.True(concentration.Active, "hanging broke the concentration");
+            Check.True(concentration.Ahead.Visible, "the future is not shown");
+            concentration.StartStroke(size * new Vector2(0.5f, 0.3f));
+            concentration.DrawTo(size * new Vector2(0.5f, 0.7f));
+            concentration.FinishStroke();
+            Check.True(concentration.Active, "a stroke was accepted while hanging");
+        }
+        finally
+        {
+            concentration.End();
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
     public async Task ConcentratingOneWalksSlowly_AndRunningBreaksIt()
     {
         using var runner = ISceneRunner.Load(Forest, true);

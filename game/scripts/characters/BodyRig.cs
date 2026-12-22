@@ -55,7 +55,7 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
     // A hand to the head only with the feet on the ground: holding on or falling, the hands have other things to do.
     private BodyGesture GestureNow =>
         Helping is not null ? BodyGesture.Help
-        : Character.State != MobilityState.Grounded ? BodyGesture.None
+        : Character?.State != MobilityState.Grounded ? BodyGesture.None
         : _strike != BodyGesture.None ? _strike
         : Reaching is not null ? BodyGesture.Reach
         : Focusing ? BodyGesture.Focus : BodyGesture.None;

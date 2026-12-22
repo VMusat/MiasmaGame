@@ -34,6 +34,7 @@ public partial class FlowMotes : MultiMeshInstance3D
     public override void _Ready()
     {
         TopLevel = true;
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // it moves them itself, every frame
         CastShadow = ShadowCastingSetting.Off;
         var material = new ShaderMaterial
         {

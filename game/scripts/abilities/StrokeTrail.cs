@@ -84,11 +84,11 @@ public partial class StrokeTrail : MeshInstance3D
         Fate = fate;
         _age = 0f;
         Visible = _points.Count > 1;
-        Set("state", (int)fate);
-        Set("age", 0f);
+        Tell("state", (int)fate);
+        Tell("age", 0f);
     }
 
-    private void Set(StringName name, Variant value)
+    private void Tell(StringName name, Variant value)
     {
         _material.SetShaderParameter(name, value);
         _through.SetShaderParameter(name, value);
@@ -98,7 +98,7 @@ public partial class StrokeTrail : MeshInstance3D
     {
         if (!Visible || Fate == StrokeFate.Drawing) return;
         _age += (float)(delta / Mathf.Max(Engine.TimeScale, 0.01));
-        Set("age", _age);
+        Tell("age", _age);
         if (_age > FadeSeconds) Visible = false;
     }
 
