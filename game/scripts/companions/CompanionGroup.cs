@@ -57,6 +57,37 @@ public partial class CompanionGroup : Node3D
         LostTheWay?.Invoke(who);
     }
 
+    /// <summary>Raised when one says something: who and what.</summary>
+    public event Action<CompanionBrain, string>? Said;
+
+    internal void OnSaid(CompanionBrain who, string what)
+    {
+        GD.Print($"Companions: {who.DisplayName}: {what}");
+        Said?.Invoke(who, what);
+    }
+
+    /// <summary>Metres from the top of a log or rock down to the ground under it.</summary>
+    public float DropBelow(int raised)
+    {
+        System.Numerics.Vector3 top = Surfaces!.Points[raised].Position;
+        return top.Y - OnGround(new NVector2(top.X, top.Z)).Y;
+    }
+
+    /// <summary>Is there a log to walk along so near?</summary>
+    public bool LogNear(Vector3 at, float within)
+    {
+        foreach (RaisedPoint p in Surfaces!.Points)
+        {
+            if (p.Narrow && Scene(p.Position).DistanceTo(at) < within) return true;
+        }
+        return false;
+    }
+
+    private CompanionHelp? _help;
+
+    /// <summary>What the rescue key would do for somebody on their feet.</summary>
+    public CompanionHelp Help => _help ??= new CompanionHelp(this);
+
     internal void OnStateChanged(CompanionCondition who, CompanionState before)
     {
         if (who.Fate.State == CompanionState.Lost) who.Brain!.Gone = true;
@@ -239,7 +270,7 @@ public partial class CompanionGroup : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        UpdateHelp();
+        UpdateHelp((float)delta);
         // In the air (jumping about on the log) the last answer stands.
         if (Surfaces is not null && Leader?.State == MobilityState.Grounded) LeaderRaisedAt = Surfaces.RaisedAt(Core(LeaderFeet));
         if (Finder is not null && _lookout.Watch(this, (float)delta, out CompanionBrain who, out NVector2 from))
@@ -257,7 +288,7 @@ public partial class CompanionGroup : Node3D
     private BodyRig? _leaderRig;
 
     /// <summary>Holding the rescue key next to a fallen one helps the nearest.</summary>
-    private void UpdateHelp()
+    private void UpdateHelp(float dt)
     {
         InReach = null;
         float nearest = Tuning.HelpReach;
@@ -269,10 +300,12 @@ public partial class CompanionGroup : Node3D
             nearest = d;
             InReach = condition;
         }
-        if (InReach is not null) InReach.Helped = Input.IsActionPressed(ActionRescue);
+        bool held = Input.IsActionPressed(ActionRescue);
+        if (InReach is not null) InReach.Helped = held;
+        Help.Update(dt, InReach is not null, held);
         // The player kneels down over them.
         _leaderRig ??= Leader?.GetNodeOrNull<BodyRig>("Visual/Rig");
-        Vector3? over = InReach is { Helped: true } ? InReach.Brain!.Body!.GlobalPosition : null;
+        Vector3? over = InReach is { Helped: true } ? InReach.Brain!.Body!.GlobalPosition : Help.HandsAt;
         if (_leaderRig is null || Leader is null || over is null && _leaderRig.Helping is null) return;
         _leaderRig.Helping = over;
         Leader.Command.Look = over is null ? Vector3.Zero : over.Value - Leader.GlobalPosition;

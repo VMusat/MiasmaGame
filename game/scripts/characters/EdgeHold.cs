@@ -26,6 +26,8 @@ public sealed class EdgeHold(MotionProbe probe)
     /// <summary>From the feet to the edge while hanging (m).</summary>
     public float Reach { get; set; } = 1.75f;
     public float CatchSeconds { get; set; } = 0.18f;
+    /// <summary>Hauled up by somebody: from the ground to their hands.</summary>
+    public float LiftSeconds { get; set; } = 0.55f;
     public float PullSeconds { get; set; } = 2.3f;
     public float LowerSeconds { get; set; } = 1.2f;
 
@@ -91,11 +93,15 @@ public sealed class EdgeHold(MotionProbe probe)
         return true;
     }
 
+    /// <summary>It is being lifted from where it stood, not catching itself.</summary>
+    public bool Lifted { get; set; }
+
     public void StartPulling() => Begin(HoldPhase.Pulling);
 
     private void Begin(HoldPhase phase)
     {
         Phase = phase;
+        if (phase != HoldPhase.Catching) Lifted = false;
         _time = 0f;
         if (phase == HoldPhase.Pulling) _from = _hang;
     }
@@ -109,7 +115,7 @@ public sealed class EdgeHold(MotionProbe probe)
         {
             case HoldPhase.Catching:
             {
-                float t = Mathf.Min(1f, _time / CatchSeconds);
+                float t = Mathf.Min(1f, _time / (Lifted ? LiftSeconds : CatchSeconds));
                 if (t >= 1f) Begin(HoldPhase.Holding);
                 return _from.Lerp(_hang, Mathf.SmoothStep(0f, 1f, t));
             }

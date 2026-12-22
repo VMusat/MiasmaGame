@@ -108,7 +108,7 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
             WeightProgress = Character.Weight.Progress,
             GripL = _grips[0]?.ToNumerics(),
             GripR = _grips[1]?.ToNumerics(),
-            Lean = Character.Footing.Lean.ToNumerics(),
+            Lean = (Character.Footing.Lean + Character.Sway).ToNumerics(),
             Careful = Character.State == MobilityState.Grounded && (Character.Command.Steady || Character.Footing.Narrow),
             GestureRate = 1f / Mathf.Max((float)Engine.TimeScale, 0.05f),
             Edge = (hanging ? Character.Hold.Edge : ledge.Edge).ToNumerics(),

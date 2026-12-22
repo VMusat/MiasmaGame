@@ -183,7 +183,10 @@ public partial class MobilityCharacter : CharacterBody3D
     private Footing _footing = null!;
     private Handhold _handhold = null!;
     private float _peakY;
-    private bool _heldForward, _heldBack, _byJump;
+    private bool _heldForward, _heldBack, _byJump, _helpedUp;
+
+    /// <summary>Swaying shown by the body besides its own <see cref="Footing"/> (a companion's unease).</summary>
+    public Vector3 Sway { get; set; }
     private float _radius = 0.35f;
     private float _coyote;
     private float _jumpBuffer;
@@ -509,8 +512,49 @@ public partial class MobilityCharacter : CharacterBody3D
         return true;
     }
 
+    /// <summary>
+    /// Loses its balance on somebody else's word (a companion's nerves). Catches the edge if it can, with its strength
+    /// renewed by the fright; otherwise it falls that way.
+    /// </summary>
+    public bool LoseBalance(Vector3 outward)
+    {
+        FallCount++;
+        Stamina.Refill();
+        _footing.FaceDrop(outward);
+        if (TryHangFromTop(falling: true))
+        {
+            CaughtCount++;
+            return true;
+        }
+        Velocity = outward * 2.5f;
+        State = MobilityState.Airborne;
+        _grounded = false;
+        return false;
+    }
+
+    /// <summary>Somebody on top gives it a hand: up it goes, without spending its own strength.</summary>
+    public bool PullFromAbove()
+    {
+        if (State != MobilityState.Hanging || _hold.Phase != HoldPhase.Holding) return false;
+        _helpedUp = true;
+        _hold.StartPulling();
+        return true;
+    }
+
+    /// <summary>From the foot of a wall to the hands of somebody on top, and up. False if there is no room.</summary>
+    public bool HaulUp(Vector3 stand, Vector3 edge, Vector3 outward)
+    {
+        if (State != MobilityState.Grounded || !_hold.TryFromTop(GlobalTransform, stand, edge, outward, _radius, falling: true)) return false;
+        _hold.Lifted = true;
+        StartHanging(-outward);
+        _byJump = false;
+        _helpedUp = true;
+        return true;
+    }
+
     private void StartHanging(Vector3 inward)
     {
+        _helpedUp = false;
         _byJump = true;
         State = MobilityState.Hanging;
         Velocity = Vector3.Zero;
@@ -531,11 +575,16 @@ public partial class MobilityCharacter : CharacterBody3D
         }
         if (_hold.Phase == HoldPhase.Pulling)
         {
-            Stamina.Spend(PullStamina / _hold.PullSeconds * dt);
+            if (!_helpedUp) Stamina.Spend(PullStamina / _hold.PullSeconds * dt);
             return;
         }
-        Stamina.Spend(HangStamina * dt);
+        if (!_helpedUp) Stamina.Spend(HangStamina * dt);
         if (_hold.Phase != HoldPhase.Holding) return;
+        if (_helpedUp)
+        {
+            _hold.StartPulling();
+            return;
+        }
         if (_hold.ToGround)
         {
             LetGo();

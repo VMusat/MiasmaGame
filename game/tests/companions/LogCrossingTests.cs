@@ -158,7 +158,7 @@ public class LogCrossingTests
     // ---- With character.
 
     [TestCase, RequireGodotRuntime]
-    public async Task AClumsyOneTakesItsTimeOnTheLog_ANimbleOneDoesNot()
+    public async Task AClumsyOneTakesItsTimeOnTheLog_AndCrossesIfThePlayerWaits()
     {
         Stage s = await Load();
         using ISceneRunner runner = s.Runner;
@@ -170,7 +170,9 @@ public class LogCrossingTests
         long start = s.Player.TickCount;
         for (int k = 0; k < 260 && across.Any(t => t == 0f); k++)
         {
-            s.Player.Command = new CharacterCommand { Move = s.Player.GlobalPosition.X < s.Bridge.End.X + 5f ? Vector3.Right : Vector3.Zero };
+            // Never more than 6 m ahead of the slow one.
+            bool goes = s.Player.GlobalPosition.X < s.Bridge.End.X + 3f && s.Player.GlobalPosition.X - s.Group.Members[1].Position2D.X < 6f;
+            s.Player.Command = new CharacterCommand { Move = goes ? Vector3.Right : Vector3.Zero };
             await runner.SimulateFrames(6);
             for (int m = 0; m < 2; m++)
             {
@@ -180,7 +182,8 @@ public class LogCrossingTests
         }
         GD.Print($"    across the log: hunter {across[0]:0.0} s, peddler {across[1]:0.0} s");
         Check.True(across.All(t => t > 0f), "not everybody got across: " + Where(s));
-        CheckExtra.Above(across[0] + 3f, across[1], "seconds the peddler took, against the hunter's");
+        CheckExtra.Above(across[0], across[1], "seconds the peddler took, against the hunter's");
+        Check.True(s.Group.Members.All(m => m.Body!.FallCount == 0), "somebody fell with the player waiting for them");
     }
 
     [TestCase, RequireGodotRuntime]

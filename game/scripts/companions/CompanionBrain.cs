@@ -123,11 +123,15 @@ public partial class CompanionBrain : Node
         Stats = sheet.Effective;
         QuirkKnown = !sheet.QuirkHidden;
         SetAbility(sheet.Ability);
+        _sawNoWay = float.NegativeInfinity;
         Body!.MoveSpeed = Stats.Walk;
         Body.RunSpeed = Stats.Run;
         Body.JumpHeight = Stats.Jump;
         Body.MaxLedgeHeight = Stats.Climb;
-        Body.BalanceEnabled = Body.WeightEnabled = false;
+        Body.BalanceEnabled = false; // on a log, its nerves decide (Unease)
+        Body.Weight.StumbleRise = float.MaxValue; // it does not choose where it runs: no tripping
+        Body.Weight.SlipDegrees = 90f;
+        BeLed(false);
         Body.MaxHangHeight = 0f; // only the player pulls itself up from high edges
         Body.MaxStamina = Mathf.Lerp(60f, 140f, Stats.Stamina);
         Body.LedgeClimbEnabled = Stats.Climb >= Body.MinLedgeHeight;
@@ -179,6 +183,9 @@ public partial class CompanionBrain : Node
         _path.Clear();
         _raisedAt = -1;
         NoWay = false;
+        Unease.Reset();
+        Body.Sway = Vector3.Zero;
+        BeLed(false);
         _noWayFor = _linkTime = 0f;
         _moving = false;
         _untilPath = 0f;
@@ -199,6 +206,23 @@ public partial class CompanionBrain : Node
         NVector2 here = Position2D;
         bool grounded = Body.State == MobilityState.Grounded;
         if (grounded) _raisedAt = _group.Surfaces!.RaisedAt(CompanionGroup.Core(Body.GlobalPosition));
+        if (Body.State == MobilityState.Hanging)
+        {
+            // Holds on and waits for a hand; what it was up to, later.
+            Body.Command = default;
+            _path.Clear();
+            _untilPath = _linkTime = 0f;
+            _moving = false;
+            ResetStuck();
+            return;
+        }
+        if (Body.Weight.Down)
+        {
+            Body.Command = default;
+            return;
+        }
+        _called -= dt;
+        if (UpdateNerves(dt, here, grounded)) return;
         if (_wait > 0f)
         {
             // It has heard: looks at the player for a moment, then acts.
@@ -236,7 +260,7 @@ public partial class CompanionBrain : Node
             if (OnNarrow || NextIsNarrow)
             {
                 sprint = false;
-                amount *= Mathf.Lerp(1f, 0.4f, Stats.Clumsiness);
+                amount *= Mathf.Lerp(1f, 0.4f, Mathf.Max(Stats.Clumsiness, Unease.Value));
             }
             if (_linkTime <= 0f) along = Sway(here, along, remaining);
         }
@@ -254,6 +278,7 @@ public partial class CompanionBrain : Node
             Sprint = sprint,
             JumpPressed = jump,
             Look = amount > 0f ? Vector3.Zero : LookAround(here, dt),
+            Steady = OnNarrow, // shown by the body
         };
     }
 
@@ -281,6 +306,17 @@ public partial class CompanionBrain : Node
         bool follows = false;
         if (WantsOut && g.NearestClear(here, out NVector2 clear)) goal = clear;
         else if (_detourLeft > 0f) goal = _detour;
+        else if (_called > 0f)
+        {
+            goal = new NVector2(_calledTo.X, _calledTo.Z);
+        }
+        else if (Led)
+        {
+            goal = default;
+            exact = g.LeaderFeet;
+            follows = true;
+            _stopShort = 1.3f;
+        }
         else if (Order == CompanionOrder.GoThere)
         {
             goal = default;
@@ -342,6 +378,83 @@ public partial class CompanionBrain : Node
         if (!_partial && !_path[^1].Raised) _path[^1] = _path[^1] with { Position = to };
     }
 
+    // ---- Nerves and helping hands.
+
+    /// <summary>On a log over a drop: how near it is to falling.</summary>
+    public CompanionUnease Unease { get; } = new();
+
+    /// <summary>The player is taking it across something it would not dare alone.</summary>
+    public bool Led { get; private set; }
+
+    /// <summary>Not long ago it saw no way after the player: once they are back by its side, they can take it.</summary>
+    public bool WouldBeLed => !Led && _time - _sawNoWay < 60f;
+
+    private float _sawNoWay = float.NegativeInfinity;
+    private float _called, _ledFor, _offFor;
+    private Vector3 _calledTo;
+    private bool _ledOverIt;
+
+    /// <summary>The player beckons it to a place (the foot of a wall), for a moment.</summary>
+    public void Call(Vector3 to)
+    {
+        if (_called <= 0f || _calledTo.DistanceTo(to) > 0.6f) _untilPath = 0f;
+        _called = 0.5f;
+        _calledTo = to;
+        _wait = 0f;
+        NoWay = false;
+        _noWayFor = 0f;
+    }
+
+    /// <summary>With the player by its side it dares: right behind them, wherever they go, until the log is over.</summary>
+    public void BeLed(bool led)
+    {
+        if (Led == led) return;
+        Led = led;
+        _ledFor = _offFor = 0f;
+        _ledOverIt = false;
+        SetAbility(led ? Sheet.Ability with { Narrow = true, NarrowCost = 0f } : Sheet.Ability);
+        NoWay = false;
+        _noWayFor = 0f;
+        _untilPath = 0f;
+        if (led) Heard?.Invoke();
+    }
+
+    /// <summary>True if it has just lost its balance.</summary>
+    private bool UpdateNerves(float dt, NVector2 here, bool grounded)
+    {
+        float away = NVector2.Distance(here, _group!.LeaderPosition);
+        if (Led)
+        {
+            _ledFor += dt;
+            _ledOverIt |= OnNarrow;
+            _offFor = _ledOverIt && !Raised && _group.LeaderRaisedAt < 0 ? _offFor + dt : 0f;
+            if (_offFor > 2f) _sawNoWay = float.NegativeInfinity;
+            // Never half way: without the player's word it could not take another step up there.
+            if (_offFor > 2f || away > 12f && !Raised || !_ledOverIt && _ledFor > 25f) BeLed(false);
+        }
+        bool exposed = OnNarrow && grounded && _group.DropBelow(_raisedAt) > 1.2f;
+        if (!exposed)
+        {
+            Unease.Reset();
+            Body!.Sway = Vector3.Zero;
+            return false;
+        }
+        bool hurried = away > _group.Tuning.HurriesFrom || away < 14f && _group.LeaderVelocity.Length() > 5.2f;
+        // Taken across against its fears it is worse on its feet than it would be.
+        Unease.Update(dt, Led ? Mathf.Max(Stats.Clumsiness, 0.6f) : Stats.Clumsiness, hurried);
+        if (Unease.Warns) _group.OnSaid(this, "wait, slowly!");
+        NVector2 along = Along;
+        var side = new Vector3(-along.Y, 0f, along.X) * (Mathf.Sin(_time * 0.8f + _swayPhase) >= 0f ? 1f : -1f);
+        Body!.Sway = new Vector3(-along.Y, 0f, along.X) * (Unease.Value * Mathf.Sin(_time * 3.2f + _swayPhase));
+        if (!Unease.Falls) return false;
+        Unease.Reset();
+        Body.Sway = Vector3.Zero;
+        BeLed(false);
+        bool caught = Body.LoseBalance(side);
+        _group.OnSaid(this, caught ? "help, I'm slipping!" : "aaah!");
+        return true;
+    }
+
     private bool _partial;
     private NVector2 _noWayLeader;
 
@@ -364,6 +477,7 @@ public partial class CompanionBrain : Node
         NoWay = now;
         _noWayLeader = _group!.LeaderPosition;
         if (!now) return;
+        _sawNoWay = _time;
         _group.OnNoWay(this);
         if (_group.LeaderRaisedAt < 0) return;
         ShowQuirk(CompanionQuirk.AfraidOfHeights);

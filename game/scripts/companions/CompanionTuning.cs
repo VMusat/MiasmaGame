@@ -45,6 +45,10 @@ public partial class CompanionTuning : Resource
     [Export] public float ReactionMin = 0.15f;
     [Export] public float ReactionMax = 0.55f;
 
+    [ExportGroup("Logs")]
+    /// <summary>A clumsy one on a log feels hurried with the player further away than this (or running).</summary>
+    [Export] public float HurriesFrom = 8f;
+
     [ExportGroup("Dissolution and rescue")]
     /// <summary>Dissolution (0..1) from which it leaves the miasma by itself, unless told to stay close.</summary>
     [Export] public float LeavesAt = 0.4f;

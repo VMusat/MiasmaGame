@@ -59,6 +59,13 @@ public sealed class Footing(MotionProbe probe)
         Lean = Vector3.Zero;
     }
 
+    /// <summary>Something else (a companion's nerves) decides that it falls, and where to.</summary>
+    public void FaceDrop(Vector3 outward) => Outward = outward;
+
+    /// <summary>The edge in a direction, for hands to reach down from; false if the ground goes on.</summary>
+    public bool FindEdge(Vector3 feet, Vector3 direction, float within, out Vector3 edge)
+        => _sense.Distance(feet, direction, within, 0.3f, out edge) < within - 0.01f;
+
     /// <summary>The edge itself in the direction it falls, for the hands.</summary>
     public Vector3 EdgePoint(Vector3 feet)
     {

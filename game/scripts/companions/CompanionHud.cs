@@ -69,6 +69,7 @@ public partial class CompanionHud : CanvasLayer
         Group.LostTheWay += OnLostTheWay;
         Group.QuirkFound += OnQuirkFound;
         Group.Warned += OnWarned;
+        Group.Said += OnSaid;
         Group.PeopleChanged += ShowPeople;
         ShowPeople();
     }
@@ -81,6 +82,7 @@ public partial class CompanionHud : CanvasLayer
         Group.LostTheWay -= OnLostTheWay;
         Group.QuirkFound -= OnQuirkFound;
         Group.Warned -= OnWarned;
+        Group.Said -= OnSaid;
         Group.PeopleChanged -= ShowPeople;
     }
 
@@ -95,6 +97,12 @@ public partial class CompanionHud : CanvasLayer
     }
 
     private void OnLostTheWay(CompanionBrain who) => Say($"{who.DisplayName}: I see no way across", Amber);
+
+    private void OnSaid(CompanionBrain who, string what)
+    {
+        _said.Clear(); // this cannot wait
+        Say($"{who.DisplayName}: {what}", Amber);
+    }
 
     private void OnQuirkFound(CompanionBrain who) => Say($"{who.DisplayName}: {CompanionSheet.Describe(who.Sheet.Quirk)}", Colors.White);
 
@@ -175,14 +183,35 @@ public partial class CompanionHud : CanvasLayer
     private void ShowHelp(Vector2 screen)
     {
         CompanionCondition? who = Group!.InReach;
-        _help.Visible = who is not null;
-        if (who is null) return;
+        CompanionHelp help = Group.Help;
+        _help.Visible = who is not null || help.Kind != HelpKind.None;
+        _help.Position = new Vector2(screen.X * 0.5f - 250f, screen.Y * 0.68f);
+        _help.Size = new Vector2(500f, 30f);
+        if (who is null)
+        {
+            if (help.Who is not null) _help.Text = Offer(help);
+            return;
+        }
         string name = who.Brain!.DisplayName;
         if (!who.Fate.CanBeHelped(who.Thickness)) _help.Text = $"Clear the miasma to help {name}";
         else if (who.Fate.Help > 0f) _help.Text = $"Helping {name}  {who.Fate.Help * 100f:0}%";
         else _help.Text = $"Hold E to help {name}";
-        _help.Position = new Vector2(screen.X * 0.5f - 250f, screen.Y * 0.68f);
-        _help.Size = new Vector2(500f, 30f);
+    }
+
+    /// <summary>The help line (for tests).</summary>
+    public string HelpLine => _help.Visible ? _help.Text : "";
+
+    private static string Offer(CompanionHelp help)
+    {
+        string name = help.Who!.DisplayName;
+        if (help.Coming) return $"{name} is coming...";
+        string what = help.Kind switch
+        {
+            HelpKind.PullUp => $"pull {name} up",
+            HelpKind.Haul => $"haul {name} up",
+            _ => $"lead {name} across",
+        };
+        return help.Progress > 0f ? $"{char.ToUpper(what[0])}{what[1..]}  {help.Progress * 100f:0}%" : $"Hold E to {what}";
     }
 
     private void OnOrdered(CompanionOrder order, bool possible)
