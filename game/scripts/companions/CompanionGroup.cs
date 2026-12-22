@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using MiasmaGame.CameraRig;
+using MiasmaGame.Characters;
+using MiasmaGame.Miasma;
+using MiasmaGame.Simulation;
+using MiasmaGame.World;
+using MiasmaGame.WorldView;
+using NVector2 = System.Numerics.Vector2;
+
+namespace MiasmaGame.Companions;
+
+/// <summary>
+/// The player's companions (Milestone 6): holds what they share (who they follow, the paths, where the miasma is) and
+/// passes on the orders, always to the whole group (Valentin, 2026-12-22): 1 close, 2 keep distance, 3 go where the
+/// camera points, 4 free. Its children with a <see cref="CompanionBrain"/> are the members.
+/// </summary>
+public partial class CompanionGroup : Node3D
+{
+    private static readonly StringName ActionClose = "order_close", ActionDistance = "order_distance",
+        ActionGo = "order_go", ActionFree = "order_free", ActionRescue = "rescue", ActionReset = "miasma_reset";
+
+    [Export] public MobilityCharacter? Leader;
+    [Export] public ThirdPersonCamera? CameraRig;
+    [Export] public MiasmaSystem? Miasma;
+    [Export] public CompanionTuning Tuning = new();
+
+    // How far (m) from the point asked for they may end up: in a dense forest the exact spot is often a trunk.
+    private const float SendTolerance = 3.5f;
+
+    private readonly List<CompanionBrain> _members = [];
+    private readonly List<CompanionCondition> _conditions = [];
+    private WorldData? _world;
+    private float[] _noMiasma = [];
+    private NVector2 _heading = new(0f, -1f);
+
+    public IReadOnlyList<CompanionBrain> Members => _members;
+
+    /// <summary>What the miasma has done to each one, in the order of <see cref="Members"/>.</summary>
+    public IReadOnlyList<CompanionCondition> Conditions => _conditions;
+
+    /// <summary>The fallen one the player could help up from where they stand, if any.</summary>
+    public CompanionCondition? InReach { get; private set; }
+
+    /// <summary>Raised when one falls, starts to scar, is lost or gets up: who, and how it was before.</summary>
+    public event Action<CompanionCondition, CompanionState>? StateChanged;
+
+    internal void OnStateChanged(CompanionCondition who, CompanionState before)
+    {
+        if (who.Fate.State == CompanionState.Lost) who.Brain!.Gone = true;
+        GD.Print($"Companions: {who.Brain!.DisplayName} {before} -> {who.Fate.State}");
+        StateChanged?.Invoke(who, before);
+    }
+
+    /// <summary>Everybody back, on their feet, unscarred and next to the player (debug: with the miasma's reset, F7).</summary>
+    public void Restore()
+    {
+        foreach (CompanionCondition condition in _conditions)
+        {
+            condition.Fate.Reset();
+            condition.Brain!.Gone = false;
+            condition.Brain.Active = true;
+        }
+        GatherAroundLeader();
+    }
+
+    /// <summary>The player has been assimilated and is back in the clearing: those on their feet come back too.</summary>
+    public void ComeBackWithLeader()
+    {
+        foreach (CompanionCondition condition in _conditions)
+        {
+            if (condition.Fate.State == CompanionState.Standing) condition.Fate.Dissolution.Reset();
+        }
+        GatherAroundLeader();
+    }
+
+    /// <summary>Shared by all: they search in turns, on the physics thread.</summary>
+    public CompanionPathfinder? Finder { get; private set; }
+
+    public CompanionOrder Order { get; private set; } = CompanionOrder.Free;
+
+    /// <summary>Where they were last sent (world), with <see cref="CompanionOrder.GoThere"/>.</summary>
+    public Vector3 OrderPoint { get; private set; }
+
+    /// <summary>Raised after an order: the order, and whether it can be done.</summary>
+    public event Action<CompanionOrder, bool>? Ordered;
+
+    public NVector2 LeaderPosition => Leader is null ? default : new(Leader.GlobalPosition.X, Leader.GlobalPosition.Z);
+
+    public NVector2 LeaderVelocity => Leader is null ? default : new(Leader.Velocity.X, Leader.Velocity.Z);
+
+    /// <summary>Where the player is heading, smoothed: a glance to the side does not send everybody running round.</summary>
+    public NVector2 LeaderHeading => _heading;
+
+    /// <summary>The miasma's thickness per cell, live.</summary>
+    public float[] Thickness => Miasma?.Simulation?.Density ?? _noMiasma;
+
+    /// <summary>Called by the level once the world exists: puts the companions around the player.</summary>
+    public void Start(WorldData world)
+    {
+        _world = world;
+        // The body is 0.35 m in radius: the rest is margin, because paths go from cell to cell.
+        Finder = new CompanionPathfinder(new WalkabilityMap(world, characterRadius: 0.6f));
+        _noMiasma = new float[Finder.Map.Cells * Finder.Map.Cells];
+        foreach (Node child in GetChildren())
+        {
+            foreach (Node inner in child.GetChildren())
+            {
+                if (inner is CompanionBrain brain) _members.Add(brain);
+                else if (inner is CompanionCondition condition) _conditions.Add(condition);
+                else if (inner is FogSilhouette outline) outline.Miasma = Miasma;
+            }
+        }
+        for (int k = 0; k < _members.Count; k++) _members[k].Join(this, k);
+        foreach (CompanionCondition condition in _conditions) condition.Join(this);
+        GatherAroundLeader();
+    }
+
+    /// <summary>Puts every standing companion next to the player (level start, coming back after the end).</summary>
+    public void GatherAroundLeader()
+    {
+        if (Leader is null || Finder is null) return;
+        for (int k = 0; k < _members.Count; k++)
+        {
+            if (!_members[k].Active) continue;
+            float side = k % 2 == 0 ? 1f : -1f;
+            Finder.NearestReachable(LeaderPosition, LeaderPosition + new NVector2(side * 2f, 2f + k), out NVector2 at);
+            _members[k].PlaceAt(OnGround(at));
+        }
+    }
+
+    public Vector3 OnGround(NVector2 p) => new(p.X, (_world?.Terrain.SampleHeight(p.X, p.Y) ?? 0f) + 0.05f, p.Y);
+
+    public float ThicknessAt(NVector2 p)
+    {
+        int n = Finder?.Map.Cells ?? 0;
+        var (x, z) = MiasmaGrid.CellOf(p);
+        return x < 0 || z < 0 || x >= n || z >= n ? 0f : Thickness[z * n + x];
+    }
+
+    /// <summary>The nearest walkable place without miasma, up to 12 m away.</summary>
+    public bool NearestClear(NVector2 from, out NVector2 clear)
+    {
+        clear = from;
+        if (Finder is null) return false;
+        var (cx, cz) = MiasmaGrid.CellOf(from);
+        float best = float.MaxValue;
+        for (int z = cz - 12; z <= cz + 12; z++)
+        {
+            for (int x = cx - 12; x <= cx + 12; x++)
+            {
+                if (!Finder.Map.IsWalkable(x, z)) continue;
+                var at = new NVector2(x + 0.5f, z + 0.5f);
+                float d = NVector2.DistanceSquared(at, from);
+                if (d >= best || ThicknessAt(at) > 0.03f) continue;
+                best = d;
+                clear = at;
+            }
+        }
+        return best < float.MaxValue;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        UpdateHelp();
+        NVector2 v = LeaderVelocity;
+        if (v.Length() < 0.5f) return;
+        NVector2 blended = _heading + (NVector2.Normalize(v) - _heading) * Mathf.Min(1f, 2.5f * (float)delta);
+        // Turning right round: the blend passes through nothing.
+        _heading = NVector2.Normalize(blended.Length() > 0.05f ? blended : v);
+    }
+
+    /// <summary>Holding the rescue key next to a fallen one helps the nearest.</summary>
+    private void UpdateHelp()
+    {
+        InReach = null;
+        float nearest = Tuning.HelpReach;
+        foreach (CompanionCondition condition in _conditions)
+        {
+            condition.Helped = false;
+            float d = NVector2.Distance(condition.Brain!.Position2D, LeaderPosition);
+            if (!condition.Fate.IsDown || d > nearest) continue;
+            nearest = d;
+            InReach = condition;
+        }
+        if (InReach is not null) InReach.Helped = Input.IsActionPressed(ActionRescue);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed(ActionReset)) Restore();
+        if (@event.IsActionPressed(ActionClose)) Give(CompanionOrder.Close);
+        else if (@event.IsActionPressed(ActionDistance)) Give(CompanionOrder.KeepDistance);
+        else if (@event.IsActionPressed(ActionFree)) Give(CompanionOrder.Free);
+        else if (@event.IsActionPressed(ActionGo) && PointedAt(out Vector3 point)) SendTo(point);
+    }
+
+    /// <summary>Close, keep distance or free, for everybody.</summary>
+    public void Give(CompanionOrder order)
+    {
+        Order = order;
+        foreach (CompanionBrain member in _members) member.Obey(order);
+        Ordered?.Invoke(order, true);
+    }
+
+    /// <summary>
+    /// Sends everybody to a point, side by side, to wait there. If nobody can get there the previous order stands and
+    /// <see cref="Ordered"/> says so.
+    /// </summary>
+    public bool SendTo(Vector3 point)
+    {
+        if (Finder is null) return false;
+        var at = new NVector2(point.X, point.Z);
+        NVector2 way = at - LeaderPosition;
+        NVector2 across = way.Length() > 0.1f ? new NVector2(-way.Y, way.X) / way.Length() : NVector2.UnitX;
+        bool anyone = false;
+        for (int k = 0; k < _members.Count; k++)
+        {
+            CompanionBrain member = _members[k];
+            if (!member.Active) continue;
+            float side = _members.Count == 1 ? 0f : (k % 2 == 0 ? 1f : -1f) * 0.9f;
+            if (!Finder.NearestReachable(member.Position2D, at + across * side, out NVector2 place)) continue;
+            if (NVector2.Distance(place, at) > SendTolerance) continue; // that is somewhere else
+            member.Obey(CompanionOrder.GoThere, place);
+            anyone = true;
+        }
+        if (anyone)
+        {
+            Order = CompanionOrder.GoThere;
+            OrderPoint = OnGround(at);
+        }
+        Ordered?.Invoke(CompanionOrder.GoThere, anyone);
+        return anyone;
+    }
+
+    /// <summary>The ground in the middle of the view; beyond the range (or at the sky), the furthest place that way.</summary>
+    private bool PointedAt(out Vector3 point)
+    {
+        point = default;
+        Camera3D? camera = CameraRig?.Camera ?? GetViewport().GetCamera3D();
+        if (camera is null || Leader is null) return false;
+        Vector3 origin = camera.GlobalPosition, direction = -camera.GlobalBasis.Z, anchor = Leader.GlobalPosition;
+        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * 400f, PhysicsLayers.World);
+        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count > 0)
+        {
+            point = (Vector3)hit["position"];
+            if (new Vector2(point.X - anchor.X, point.Z - anchor.Z).Length() <= Tuning.GoRange) return true;
+        }
+        var flat = new Vector2(direction.X, direction.Z);
+        if (flat.LengthSquared() < 1e-6f) return false;
+        flat = flat.Normalized() * Tuning.GoRange;
+        float edge = (Finder?.Map.Cells ?? 1) - 0.5f;
+        point = OnGround(new NVector2(Mathf.Clamp(anchor.X + flat.X, 0.5f, edge), Mathf.Clamp(anchor.Z + flat.Y, 0.5f, edge)));
+        return true;
+    }
+}

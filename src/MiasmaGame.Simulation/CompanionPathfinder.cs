@@ -43,6 +43,8 @@ public sealed class CompanionPathfinder
     private readonly byte[] _exits;
     private readonly int[] _offset = new int[8];
     private readonly float[] _cost, _priority;
+    // Which connected area each walkable cell belongs to (-1 = not walkable): gaps closed off by trunks lead nowhere.
+    private readonly int[] _area;
     private readonly int[] _parent, _seen, _closed, _heap, _heapSlot, _chain;
     private int _stamp, _heapCount;
 
@@ -71,47 +73,79 @@ public sealed class CompanionPathfinder
                 _exits[i] |= (byte)(1 << k);
             }
         }
+        _area = new int[count];
+        LabelAreas();
+    }
+
+    private void LabelAreas()
+    {
+        Array.Fill(_area, -1);
+        int areas = 0;
+        for (int first = 0; first < _area.Length; first++)
+        {
+            if (_area[first] >= 0 || !_map.IsWalkable(first % _n, first / _n)) continue;
+            int pending = 0;
+            _area[first] = areas;
+            _heap[pending++] = first; // the search's own buffer, free until the first search
+            while (pending > 0)
+            {
+                int i = _heap[--pending];
+                for (int k = 0; k < 8; k++)
+                {
+                    int n = i + _offset[k];
+                    if ((_exits[i] & (1 << k)) == 0 || _area[n] >= 0) continue;
+                    _area[n] = areas;
+                    _heap[pending++] = n;
+                }
+            }
+            areas++;
+        }
     }
 
     public WalkabilityMap Map => _map;
 
     /// <summary>
     /// Fills <paramref name="path"/> with the points to walk through, from near <paramref name="from"/> to
-    /// <paramref name="to"/>. Ends that are not walkable move to the nearest walkable cell. False (and an empty path)
-    /// when there is no way.
+    /// <paramref name="to"/>. Ends that are not walkable, or a goal closed off from the start, move to the nearest cell
+    /// that will do, so the path ends as near as one can get. False (and an empty path) when there is nowhere to walk.
     /// </summary>
     /// <param name="thickness">The miasma's thickness per cell (<see cref="MiasmaSimulation.Density"/>).</param>
     public bool Find(Vector2 from, Vector2 to, float[] thickness, MiasmaAversion aversion, List<Vector2> path)
     {
         path.Clear();
         if (thickness.Length != _n * _n) throw new ArgumentException("the miasma's grid and the walkability map differ in size", nameof(thickness));
-        int start = NearestWalkableCell(from), goal = NearestWalkableCell(to);
-        if (start < 0 || goal < 0) return false;
+        int start = NearestWalkableCell(from);
+        int goal = start < 0 ? -1 : NearestWalkableCell(to, _area[start]);
+        if (goal < 0) return false;
         if (!Search(start, goal, thickness, aversion)) return false;
         Straighten(goal, thickness, aversion, path);
         return true;
     }
 
-    /// <summary>The walkable point nearest to <paramref name="p"/>: itself if its cell is walkable, else a cell centre.</summary>
-    public bool NearestWalkable(Vector2 p, out Vector2 point)
+    /// <summary>
+    /// The point nearest to <paramref name="p"/> that can be walked to from <paramref name="from"/>: itself if its cell
+    /// will do, else a cell centre.
+    /// </summary>
+    public bool NearestReachable(Vector2 from, Vector2 p, out Vector2 point)
     {
         point = p;
-        if (!float.IsFinite(p.X) || !float.IsFinite(p.Y)) return false;
-        if (_map.IsWalkable((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y))) return true;
-        int cell = NearestWalkableCell(p);
+        int start = NearestWalkableCell(from);
+        int cell = start < 0 ? -1 : NearestWalkableCell(p, _area[start]);
         if (cell < 0) return false;
-        point = Centre(cell);
+        if (cell != (int)MathF.Floor(p.Y) * _n + (int)MathF.Floor(p.X) || p.X < 0f || p.X >= _n) point = Centre(cell);
         return true;
     }
 
     /// <summary>Can a walker go straight from one point to the other (every cell the line touches is walkable)?</summary>
     public bool IsClear(Vector2 from, Vector2 to) => WorstOnLine(from, to, null, default) >= 0f;
 
-    private int NearestWalkableCell(Vector2 p)
+    /// <summary>The nearest walkable cell, of one area only if given; ties by index.</summary>
+    private int NearestWalkableCell(Vector2 p, int area = -1)
     {
         if (!float.IsFinite(p.X) || !float.IsFinite(p.Y)) return -1;
         int cx = Math.Clamp((int)MathF.Floor(p.X), 0, _n - 1), cz = Math.Clamp((int)MathF.Floor(p.Y), 0, _n - 1);
-        if (_map.IsWalkable(cx, cz)) return cz * _n + cx;
+        bool Fits(int x, int z) => _map.IsWalkable(x, z) && (area < 0 || _area[z * _n + x] == area);
+        if (Fits(cx, cz)) return cz * _n + cx;
         for (int r = 1; r < _n; r++)
         {
             int best = -1;
@@ -120,7 +154,7 @@ public sealed class CompanionPathfinder
             {
                 for (int x = cx - r; x <= cx + r; x++)
                 {
-                    if (Math.Max(Math.Abs(x - cx), Math.Abs(z - cz)) != r || !_map.IsWalkable(x, z)) continue;
+                    if (Math.Max(Math.Abs(x - cx), Math.Abs(z - cz)) != r || !Fits(x, z)) continue;
                     float d = Vector2.DistanceSquared(p, new Vector2(x + 0.5f, z + 0.5f));
                     if (d >= bestDistance) continue;
                     bestDistance = d;

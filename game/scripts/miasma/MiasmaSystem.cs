@@ -7,6 +7,11 @@ using MiasmaGame.World;
 
 namespace MiasmaGame.Miasma;
 
+/// <summary>The miasma's base layer where a body stands.</summary>
+/// <param name="Thickness">Thickness of the layer there (m); 0 off the grid.</param>
+/// <param name="FeetAboveGround">Height (m) of the feet over the ground there.</param>
+public readonly record struct MiasmaContact(float Thickness, float FeetAboveGround);
+
 /// <summary>
 /// The miasma in the game: owns the simulation (pure C#, src/MiasmaGame.Simulation), lays the level's zones and steps
 /// it at its own fixed rate (20 Hz) from <c>_PhysicsProcess</c> (docs/tech/godot-4.8.md §8). Debug keys:
@@ -161,6 +166,16 @@ public partial class MiasmaSystem : Node
         Simulation?.Reset(_zones);
         _cuts.Clear();
         _accumulator = 0;
+    }
+
+    /// <summary>The miasma on a body with its feet at a world position. Off the grid there is none.</summary>
+    public MiasmaContact ContactAt(Vector3 feet)
+    {
+        if (Simulation is not { } sim) return default;
+        var (x, z) = MiasmaGrid.CellOf(new System.Numerics.Vector2(feet.X, feet.Z));
+        if (!sim.Grid.Contains(x, z)) return default;
+        int i = sim.Grid.Index(x, z);
+        return new MiasmaContact(sim.Density[i], feet.Y - sim.Grid.Ground[i]);
     }
 
     /// <summary>Thickness of the miasma at a world position (m).</summary>

@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/Player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/miasma/FogSilhouette.cs" id="2_outline"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionBrain.cs" id="3_brain"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionCondition.cs" id="4_condition"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionLook.cs" id="5_look"]
+
+[node name="Companion" instance=ExtResource("1_player")]
+RunSpeed = 7.6
+
+[node name="Brain" type="Node" parent="." node_paths=PackedStringArray("Body")]
+script = ExtResource("3_brain")
+Body = NodePath("..")
+
+[node name="FogSilhouette" type="Node" parent="." node_paths=PackedStringArray("Body")]
+script = ExtResource("2_outline")
+Body = NodePath("../Visual/Body")
+
+[node name="Condition" type="Node" parent="." node_paths=PackedStringArray("Brain")]
+script = ExtResource("4_condition")
+Brain = NodePath("../Brain")
+
+[node name="Look" type="Node" parent="." node_paths=PackedStringArray("Brain", "Condition", "Body", "Visor")]
+script = ExtResource("5_look")
+Brain = NodePath("../Brain")
+Condition = NodePath("../Condition")
+Body = NodePath("../Visual/Body")
+Visor = NodePath("../Visual/Visor")

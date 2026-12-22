@@ -38,6 +38,9 @@ public partial class DissolutionMeter : Node
     /// <summary>How grey the screen is during the end (0..1).</summary>
     public float EndFade { get; private set; }
 
+    /// <summary>Raised when the player is put back at <see cref="RespawnPoint"/>.</summary>
+    public event System.Action? CameBack;
+
     private double _endTime;
     private bool _respawned, _readInputBefore;
 
@@ -54,19 +57,9 @@ public partial class DissolutionMeter : Node
             AdvanceEnd(delta);
             return;
         }
-        MiasmaSimulation? sim = Miasma?.Simulation;
-        if (sim is null || Player is null) return;
-        Vector3 p = Player.GlobalPosition;
-        var (x, z) = MiasmaGrid.CellOf(new System.Numerics.Vector2(p.X, p.Z));
-        if (sim.Grid.Contains(x, z))
-        {
-            int i = sim.Grid.Index(x, z);
-            State.Update(sim.Density[i], p.Y - sim.Grid.Ground[i], (float)delta);
-        }
-        else
-        {
-            State.Update(0f, 0f, (float)delta); // off the grid there is no miasma: it recovers
-        }
+        if (Miasma?.Simulation is null || Player is null) return;
+        MiasmaContact contact = Miasma.ContactAt(Player.GlobalPosition);
+        State.Update(contact.Thickness, contact.FeetAboveGround, (float)delta);
         if (State.Assimilated) BeginEnd();
     }
 
@@ -95,6 +88,7 @@ public partial class DissolutionMeter : Node
             _respawned = true;
             Player!.Teleport(RespawnPoint);
             State.Reset();
+            CameBack?.Invoke();
         }
         if (_endTime >= fade * 2 + hold)
         {

@@ -254,7 +254,7 @@ public partial class MobilityCharacter : CharacterBody3D
         float moveAmount = Mathf.Min(move.Length(), 1f);
         Vector3 moveDir = moveAmount > 1e-3f ? move.Normalized() : Vector3.Zero;
         Vector3 desired = moveDir * ((Command.Sprint ? RunSpeed : MoveSpeed) * moveAmount);
-        FaceTowards(moveDir);
+        FaceTowards(moveDir == Vector3.Zero ? Command.Look : moveDir);
 
         Vector3 velocity = Velocity;
         Vector3 horizontal = new(velocity.X, 0f, velocity.Z);

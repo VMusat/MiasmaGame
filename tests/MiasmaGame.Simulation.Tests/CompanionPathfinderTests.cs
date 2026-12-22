@@ -103,13 +103,38 @@ public class CompanionPathfinderTests
         var finder = new CompanionPathfinder(Map);
         TreeTrunk tree = TestWorld.World.Trees[0];
         var inside = new Vector2(tree.Base.X, tree.Base.Z);
-        Assert.True(finder.NearestWalkable(inside, out Vector2 free));
+        Assert.True(finder.NearestReachable(West, inside, out Vector2 free));
         Assert.True(Map.IsWalkable((int)free.X, (int)free.Y));
         Assert.InRange(Vector2.Distance(free, inside), 0.01f, 4f);
         var path = new List<Vector2>();
         Assert.True(finder.Find(inside, inside, new float[N * N], MiasmaAversion.Careful, path));
         Assert.False(finder.Find(new Vector2(float.NaN, 0f), East, new float[N * N], MiasmaAversion.Careful, path));
         Assert.Empty(path);
+        Assert.False(finder.NearestReachable(West, new Vector2(float.NaN, 0f), out _));
+    }
+
+    [Fact]
+    public void AGapClosedOffByTrunks_IsNotAPlaceToGo()
+    {
+        // Walkable cells with no walkable neighbour: they exist in the dense forest.
+        var finder = new CompanionPathfinder(Map);
+        var path = new List<Vector2>();
+        int closed = 0;
+        for (int z = 1; z < N - 1; z++)
+        {
+            for (int x = 1; x < N - 1; x++)
+            {
+                if (!Map.IsWalkable(x, z) || Map.IsWalkable(x - 1, z) || Map.IsWalkable(x + 1, z) || Map.IsWalkable(x, z - 1) || Map.IsWalkable(x, z + 1)) continue;
+                closed++;
+                var gap = new Vector2(x + 0.5f, z + 0.5f);
+                Assert.True(finder.NearestReachable(West, gap, out Vector2 near));
+                Assert.NotEqual(gap, near);
+                Assert.True(finder.Find(West, gap, new float[N * N], MiasmaAversion.Careful, path));
+                Assert.Equal(near, path[^1]);
+                if (closed >= 5) return;
+            }
+        }
+        Assert.True(closed > 0, "the test forest has no closed gap: this test checks nothing");
     }
 
     [Fact]

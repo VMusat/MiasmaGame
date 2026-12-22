@@ -17,6 +17,10 @@
 [ext_resource type="Script" path="res://scripts/survival/DissolutionMeter.cs" id="15_dissolution"]
 [ext_resource type="Script" path="res://scripts/survival/DissolutionOverlay.cs" id="16_overlay"]
 [ext_resource type="Script" path="res://scripts/survival/MiasmaAmbience.cs" id="17_ambience"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Companion.tscn" id="18_companion"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionGroup.cs" id="19_group"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionHud.cs" id="20_companion_hud"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionTuning.cs" id="21_companion_tuning"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -36,6 +40,9 @@ ambient_light_source = 3
 tonemap_mode = 2
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.0
+
+[sub_resource type="Resource" id="Resource_companions"]
+script = ExtResource("21_companion_tuning")
 
 [node name="Forest" type="Node3D"]
 script = ExtResource("1_forest")
@@ -117,3 +124,29 @@ Power = NodePath("../AspectPower")
 [node name="Ambience" type="Node" parent="." node_paths=PackedStringArray("Meter")]
 script = ExtResource("17_ambience")
 Meter = NodePath("../Dissolution")
+
+[node name="Companions" type="Node3D" parent="." node_paths=PackedStringArray("Leader", "CameraRig", "Miasma")]
+script = ExtResource("19_group")
+Leader = NodePath("../Player")
+CameraRig = NodePath("../CameraRig")
+Miasma = NodePath("../Miasma")
+Tuning = SubResource("Resource_companions")
+
+[node name="Teal" parent="Companions" instance=ExtResource("18_companion")]
+
+[node name="Brain" parent="Companions/Teal" index="2"]
+DisplayName = "Teal"
+
+[node name="Violet" parent="Companions" instance=ExtResource("18_companion")]
+
+[node name="Brain" parent="Companions/Violet" index="2"]
+DisplayName = "Violet"
+Color = Color(0.55, 0.32, 0.8, 1)
+Seed = 2
+
+[node name="CompanionHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group")]
+script = ExtResource("20_companion_hud")
+Group = NodePath("../Companions")
+
+[editable path="Companions/Teal"]
+[editable path="Companions/Violet"]

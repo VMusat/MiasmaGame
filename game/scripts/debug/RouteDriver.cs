@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using MiasmaGame.Characters;
+using MiasmaGame.Companions;
 using MiasmaGame.World;
 using MiasmaGame.WorldView;
 using NVector2 = System.Numerics.Vector2;
@@ -55,6 +56,7 @@ public partial class RouteDriver : Node
         {
             Vector2 s0 = Stops[0];
             _forest.Player.Teleport(new Vector3(s0.X, _forest.World.Terrain.SampleHeight(s0.X, s0.Y) + 0.05f, s0.Y));
+            _forest.GetNodeOrNull<CompanionGroup>("Companions")?.GatherAroundLeader();
         }
         _forest.GetNode<CanvasLayer>("DebugHud").Visible = ShowHud;
         // Also from the environment: with --write-movie, Godot did not pass the user arguments after "--" (2026-12-20).

@@ -16,4 +16,7 @@ public struct CharacterCommand
 
     /// <summary>True while running (sprint held). No stamina yet: it arrives with the survival systems.</summary>
     public bool Sprint;
+
+    /// <summary>Horizontal direction to face while standing still (AI); zero = keep facing the same way.</summary>
+    public Vector3 Look;
 }
