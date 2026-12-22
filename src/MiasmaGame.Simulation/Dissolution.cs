@@ -10,9 +10,9 @@ namespace MiasmaGame.Simulation;
 /// <param name="AnkleShare">Share of the rate already felt with the miasma at the ankles (the rest grows with how much of the body it covers).</param>
 public sealed record DissolutionSettings(
     float BodyHeight = 1.8f,
-    float MistRate = 1f / 90f,
-    float FogRate = 1f / 25f,
-    float HeartRate = 1f / 5f,
+    float MistRate = 1f / 30f,
+    float FogRate = 1f / 6f,
+    float HeartRate = 1f / 2f,
     float RecoveryRate = 1f / 40f,
     float InsideFrom = 0.03f,
     float AnkleShare = 0.4f)

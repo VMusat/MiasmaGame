@@ -50,6 +50,19 @@ public sealed record LevelData
     /// <summary>A place to reach before the exit (a lantern, somebody to fetch), if there is one.</summary>
     public Vector2? Errand { get; init; }
 
+    /// <summary>
+    /// How many times faster than in the test forest its miasma lives: it flows, blows, springs up and closes a Cut that
+    /// much sooner (Valentin, 2026-12-22: the levels felt still).
+    /// </summary>
+    public float Pace { get; init; } = 1f;
+
+    /// <summary>The settings it runs with.</summary>
+    public MiasmaSettings At(MiasmaSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return Pace == 1f ? settings : settings with { Dt = settings.Dt * Pace };
+    }
+
     /// <summary>Seconds of miasma time it runs before the player comes in, so that its cycle is already going.</summary>
     public float Settle { get; init; } = 40f;
 
@@ -71,7 +84,7 @@ public sealed record LevelData
     /// <summary>The simulation as the player finds it.</summary>
     public MiasmaSimulation NewSimulation(MiasmaSettings settings, MiasmaGrid? grid = null)
     {
-        var sim = new MiasmaSimulation(grid ?? NewGrid(settings), settings);
+        var sim = new MiasmaSimulation(grid ?? NewGrid(settings), At(settings));
         Lay(sim);
         return sim;
     }

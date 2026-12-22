@@ -2,31 +2,45 @@
   "Name": "The Lung",
   "Land": {
     "Seed": 41,
-    "Size": 80,
+    "Size": 92,
     "BaseHeight": 6,
     "Roughness": 0.25,
     "Wood": 0.8,
     "Forms": [
       {
         "Name": "hollow",
-        "From": [40, 40],
-        "HalfWidth": 18,
-        "Slope": 10,
-        "Height": -4
+        "From": [46, 46],
+        "HalfWidth": 23,
+        "Slope": 9,
+        "Height": -3.5
       },
       {
         "Name": "lantern mound",
-        "From": [40, 40],
+        "From": [46, 46],
         "HalfWidth": 2.5,
-        "Slope": 6.5,
+        "Slope": 5,
         "Height": -1.2
+      },
+      {
+        "Name": "west mound",
+        "From": [29, 46],
+        "HalfWidth": 2,
+        "Slope": 4,
+        "Height": -1
+      },
+      {
+        "Name": "east mound",
+        "From": [63, 46],
+        "HalfWidth": 2,
+        "Slope": 4,
+        "Height": -1
       }
     ],
     "Stands": [
       {
         "Name": "bare hollow",
-        "From": [40, 40],
-        "HalfWidth": 24,
+        "From": [46, 46],
+        "HalfWidth": 31,
         "Fade": 4,
         "Density": 0
       }
@@ -34,13 +48,13 @@
     "Rocks": [
       {
         "Name": "exit post north",
-        "At": [73.5, 36.6],
+        "At": [85.5, 42.6],
         "Size": [1, 4, 0.9],
         "Yaw": 12
       },
       {
         "Name": "exit post south",
-        "At": [73.5, 43.6],
+        "At": [85.5, 49.6],
         "Size": [1.1, 3.3, 0.9],
         "Yaw": -9
       }
@@ -48,20 +62,36 @@
     "Logs": [],
     "Walls": [
       {
-        "Name": "inner ring north",
-        "From": [34, 28],
-        "To": [46, 28],
-        "Height": 3.5,
-        "Decay": 0.5,
-        "Thickness": 1.2
+        "Name": "west ruin north",
+        "From": [26, 41.6],
+        "To": [32, 41.6],
+        "Height": 4.5,
+        "Decay": 0.3,
+        "Thickness": 1.4
       },
       {
-        "Name": "inner ring south",
-        "From": [34, 52],
-        "To": [46, 52],
-        "Height": 3.5,
+        "Name": "west ruin south",
+        "From": [26, 50.4],
+        "To": [32, 50.4],
+        "Height": 4.5,
         "Decay": 0.5,
-        "Thickness": 1.2
+        "Thickness": 1.4
+      },
+      {
+        "Name": "east ruin north",
+        "From": [60, 41.6],
+        "To": [66, 41.6],
+        "Height": 4.5,
+        "Decay": 0.5,
+        "Thickness": 1.4
+      },
+      {
+        "Name": "east ruin south",
+        "From": [60, 50.4],
+        "To": [66, 50.4],
+        "Height": 4.5,
+        "Decay": 0.3,
+        "Thickness": 1.4
       }
     ],
     "Steps": []
@@ -70,125 +100,867 @@
   "Walls": [],
   "Springs": [
     {
-      "Name": "vent 1",
-      "Center": [52.3, 46.7],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 1 a",
+      "Center": [69.7, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.017,
+      "Share": 0.16
     },
     {
-      "Name": "vent 2",
-      "Center": [40.3, 54],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 1 b",
+      "Center": [69.7, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.782,
+      "Share": 0.16
     },
     {
-      "Name": "vent 3",
-      "Center": [28, 47.3],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 1 c",
+      "Center": [69.7, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.547,
+      "Share": 0.16
     },
     {
-      "Name": "vent 4",
-      "Center": [27.7, 33.3],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 2 a",
+      "Center": [63.3, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.146,
+      "Share": 0.16
     },
     {
-      "Name": "vent 5",
-      "Center": [39.7, 26],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 2 b",
+      "Center": [63.3, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.911,
+      "Share": 0.16
     },
     {
-      "Name": "vent 6",
-      "Center": [52, 32.7],
-      "Radius": 9.5,
-      "Level": 3.6,
-      "Rate": 1.6,
-      "Period": 15,
-      "Phase": 0
+      "Name": "outer vent 2 c",
+      "Center": [63.3, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.676,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 3 a",
+      "Center": [52.3, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.371,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 3 b",
+      "Center": [52.3, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.136,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 3 c",
+      "Center": [52.3, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.901,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 4 a",
+      "Center": [39.7, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.629,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 4 b",
+      "Center": [39.7, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.394,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 4 c",
+      "Center": [39.7, 69.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.159,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 5 a",
+      "Center": [28.7, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.854,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 5 b",
+      "Center": [28.7, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.619,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 5 c",
+      "Center": [28.7, 63.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.384,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 6 a",
+      "Center": [22.3, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.983,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 6 b",
+      "Center": [22.3, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.748,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 6 c",
+      "Center": [22.3, 52.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.513,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 7 a",
+      "Center": [22.3, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.983,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 7 b",
+      "Center": [22.3, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.748,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 7 c",
+      "Center": [22.3, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.513,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 8 a",
+      "Center": [28.7, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.854,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 8 b",
+      "Center": [28.7, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.619,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 8 c",
+      "Center": [28.7, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.384,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 9 a",
+      "Center": [39.7, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.629,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 9 b",
+      "Center": [39.7, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.394,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 9 c",
+      "Center": [39.7, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.159,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 10 a",
+      "Center": [52.3, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.371,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 10 b",
+      "Center": [52.3, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.136,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 10 c",
+      "Center": [52.3, 22.3],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.901,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 11 a",
+      "Center": [63.3, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.146,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 11 b",
+      "Center": [63.3, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.911,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 11 c",
+      "Center": [63.3, 28.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.676,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 12 a",
+      "Center": [69.7, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.017,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 12 b",
+      "Center": [69.7, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.782,
+      "Share": 0.16
+    },
+    {
+      "Name": "outer vent 12 c",
+      "Center": [69.7, 39.7],
+      "Radius": 9,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.547,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 1 a",
+      "Center": [56, 46],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.34,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 1 b",
+      "Center": [56, 46],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.105,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 1 c",
+      "Center": [56, 46],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.87,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 2 a",
+      "Center": [52.2, 53.8],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.34,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 2 b",
+      "Center": [52.2, 53.8],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.105,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 2 c",
+      "Center": [52.2, 53.8],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.87,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 3 a",
+      "Center": [43.8, 55.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.67,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 3 b",
+      "Center": [43.8, 55.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.435,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 3 c",
+      "Center": [43.8, 55.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.2,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 4 a",
+      "Center": [37, 50.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.67,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 4 b",
+      "Center": [37, 50.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.435,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 4 c",
+      "Center": [37, 50.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.2,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 5 a",
+      "Center": [37, 41.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.67,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 5 b",
+      "Center": [37, 41.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.435,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 5 c",
+      "Center": [37, 41.7],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.2,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 6 a",
+      "Center": [43.8, 36.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.67,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 6 b",
+      "Center": [43.8, 36.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.435,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 6 c",
+      "Center": [43.8, 36.3],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.2,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 7 a",
+      "Center": [52.2, 38.2],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.34,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 7 b",
+      "Center": [52.2, 38.2],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.105,
+      "Share": 0.16
+    },
+    {
+      "Name": "inner vent 7 c",
+      "Center": [52.2, 38.2],
+      "Radius": 7.5,
+      "Level": 9,
+      "Rate": 14,
+      "Period": 16,
+      "Phase": 0.87,
+      "Share": 0.16
+    },
+    {
+      "Name": "west seal a",
+      "Center": [29, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west seal b",
+      "Center": [29, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0.5,
+      "Share": 0.5
+    },
+    {
+      "Name": "lantern seal a",
+      "Center": [46, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "lantern seal b",
+      "Center": [46, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0.5,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal a",
+      "Center": [63, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal b",
+      "Center": [63, 46],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 16,
+      "Phase": 0.5,
+      "Share": 0.5
     }
   ],
   "Sinks": [
     {
-      "Name": "crack 1",
-      "Center": [52.3, 46.7],
+      "Name": "outer vent 1 crack",
+      "Center": [69.7, 52.3],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "crack 2",
-      "Center": [40.3, 54],
+      "Name": "outer vent 2 crack",
+      "Center": [63.3, 63.3],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "crack 3",
-      "Center": [28, 47.3],
+      "Name": "outer vent 3 crack",
+      "Center": [52.3, 69.7],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "crack 4",
-      "Center": [27.7, 33.3],
+      "Name": "outer vent 4 crack",
+      "Center": [39.7, 69.7],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "crack 5",
-      "Center": [39.7, 26],
+      "Name": "outer vent 5 crack",
+      "Center": [28.7, 63.3],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "crack 6",
-      "Center": [52, 32.7],
+      "Name": "outer vent 6 crack",
+      "Center": [22.3, 52.3],
       "Radius": 10,
-      "Rate": 1.6,
+      "Rate": 1.9,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 7 crack",
+      "Center": [22.3, 39.7],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 8 crack",
+      "Center": [28.7, 28.7],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 9 crack",
+      "Center": [39.7, 22.3],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 10 crack",
+      "Center": [52.3, 22.3],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 11 crack",
+      "Center": [63.3, 28.7],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer vent 12 crack",
+      "Center": [69.7, 39.7],
+      "Radius": 10,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 1 crack",
+      "Center": [56, 46],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 2 crack",
+      "Center": [52.2, 53.8],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 3 crack",
+      "Center": [43.8, 55.7],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 4 crack",
+      "Center": [37, 50.3],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 5 crack",
+      "Center": [37, 41.7],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 6 crack",
+      "Center": [43.8, 36.3],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner vent 7 crack",
+      "Center": [52.2, 38.2],
+      "Radius": 8.5,
+      "Rate": 1.9,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west seal crack",
+      "Center": [29, 46],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "lantern seal crack",
+      "Center": [46, 46],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal crack",
+      "Center": [63, 46],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     }
   ],
   "Winds": [
     {
       "Name": "breath",
-      "Center": [40, 40],
-      "Radius": 27,
+      "Center": [46, 46],
+      "Radius": 34,
       "Kind": "Breath",
-      "Strength": 2,
-      "Period": 15,
-      "Phase": 0.5,
+      "Strength": 4,
+      "Period": 8,
+      "Phase": 0,
       "Direction": 1,
       "Sheltered": false
     }
@@ -196,34 +968,59 @@
   "Determined": [
     {
       "Name": "entrance",
-      "From": [9, 40],
+      "From": [8, 46],
       "Radius": 7,
       "Value": 1
     },
     {
       "Name": "exit",
-      "From": [71, 40],
+      "From": [83, 46],
       "Radius": 8,
       "Value": 1
     },
     {
       "Name": "lantern",
-      "From": [40, 40],
-      "Radius": 8,
+      "From": [46, 46],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "west cairn",
+      "From": [29, 46],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "east cairn",
+      "From": [63, 46],
+      "Radius": 7,
       "Value": 1
     }
   ],
-  "Entrance": [9, 40],
-  "Exit": [71, 40],
+  "Entrance": [8, 46],
+  "Exit": [83, 46],
   "ExitRadius": 4,
   "Refuges": [
     {
+      "Name": "west ruin",
+      "At": [29, 46],
+      "Radius": 1.5,
+      "Lookout": false
+    },
+    {
       "Name": "lantern",
-      "At": [40, 40],
+      "At": [46, 46],
       "Radius": 2,
+      "Lookout": false
+    },
+    {
+      "Name": "east ruin",
+      "At": [63, 46],
+      "Radius": 1.5,
       "Lookout": false
     }
   ],
-  "Errand": [40, 40],
+  "Errand": [46, 46],
+  "Pace": 2,
   "Settle": 40
 }

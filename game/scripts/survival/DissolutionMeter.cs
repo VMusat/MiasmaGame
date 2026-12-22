@@ -16,9 +16,9 @@ public partial class DissolutionMeter : Node
     [Export] public MiasmaSystem? Miasma;
     [Export] public MobilityCharacter? Player;
     /// <summary>Seconds fully inside to be assimilated: mist (≤ 0.3 m), fog (~1 m), heart (≥ 3 m); and to recover outside.</summary>
-    [Export] public float MistSeconds = 90f;
-    [Export] public float FogSeconds = 25f;
-    [Export] public float HeartSeconds = 5f;
+    [Export] public float MistSeconds = 30f;
+    [Export] public float FogSeconds = 6f;
+    [Export] public float HeartSeconds = 2f;
     [Export] public float RecoverySeconds = 40f;
     /// <summary>The end: fade to grey, hold, fade back (seconds).</summary>
     [Export] public float EndFadeSeconds = 1.5f;

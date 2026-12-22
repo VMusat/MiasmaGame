@@ -21,7 +21,7 @@ public sealed class Recording
     public static Recording Of(LevelData level, int cycles = 3)
     {
         MiasmaSimulation sim = level.NewSimulation(Settings);
-        float cycle = CycleOf(level) / TimeRate;
+        float cycle = CycleOf(level) / (TimeRate * level.Pace);
         var take = new Recording { Start = sim.Clone(), Frames = [], Mass = [], CycleSeconds = cycle };
         int frames = (int)MathF.Ceiling(cycle * cycles / FrameSeconds) + 1;
         for (int k = 0; k < frames; k++)

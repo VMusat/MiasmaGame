@@ -17,14 +17,16 @@ if they differ. The other three (vale, ford, gorge) only have a file; `LEVELS_DO
 - `LevelRun` = objective, errand, whoever waits, arrival and result. `LevelDressing` = looks only. `WindSigns` = leaves, branches and whistle, 2 s ahead of the wind. F3 has a fifth map: wind, springs and sinks.
 - `scripts/playsim.ps1 -Scene LevelSim -Level lung`: 12 simulated games in the whole game (about 40 s). `PLAY_LOGS=1` lets it use logs. Film one: `MIASMA_LEVEL=lung PLAY_NOW=1 PLAY_STAY=1`, `film.ps1 -Scene LevelSim`. Fixed views: `LevelStage`. Frame times: `perf.ps1 -Level lung -Seconds 15`.
 
-### Map against game (2026-12-22, seconds to cross; everybody arrived in the 36 games)
-| | patient | cutter | hurried |
-|---|---|---|---|
-| River: map / game | 24 / 23 | 16 / 14 | 12 / 17 |
-| Lung: map / game | 21 / 25 | 17 / 15 | 16 / 13 |
-| Eye: map / game | 25 / 37 | 28 / 30 | 12 / 21 (map: 75 % arrive; game: 4 of 4) |
+### Map against game (2026-12-22, after the levels were made harder; 60 games, 4 per cell)
+Share that arrives without being assimilated once (map / game):
 
-The map is good enough to design with. It is optimistic in the Eye, where real bodies fall behind the turning gap. The samples are small (8 trips, 4 games).
+| | patient (reads, knows the cycle) | cutter (reads) | newcomer | slasher (cuts blindly) | hurried |
+|---|---|---|---|---|---|
+| River | 100 / 100 % | 75 / 75 % | 25 / 50 % | 88 / 50 % | 25 / 50 % |
+| Lung | 100 / 100 % | 88 / 100 % | 38 / 50 % | 25 / 50 % | 0 / 0 % |
+| Eye | 88 / 100 % | 75 / 100 % | 0 / 0 % | 12 / 50 % | 50 / 75 % |
+
+Those who read: 23 of 24. Those who only see the present: 13 of 36. Before the change the patient, cutter and hurried arrived in 36 of 36 (the other two were not tried). Small samples.
 
 ## Pieces
 | Piece | Use | Notes |
@@ -41,7 +43,16 @@ The map is good enough to design with. It is optimistic in the Eye, where real b
 ## Rules (measured)
 - **Fair window (G10):** per compulsory stretch, at least 3 s per cycle to set out, never over 45 s of waiting, walking, ≤ 10 % dissolution, last of the group 1.5 s behind.
 - **Refuges:** three people waiting a whole cycle dissolve ≤ 4 %.
-- **At least two ways** that work (≥ 60 % success) and use their own means; none best at everything; ≤ 35 % of the time waiting; the patient player always succeeds.
+- **One must read (Valentin, 2026-12-22):** of those who only see the present (newcomer, hurried, careless) at most 25 % get through; cutting blindly may work, but costs at least 45 of aspect.
+- **One must use the land:** with no walls, rocks, steps, logs, cairns or lanterns, at most 35 % of those who read get through.
+- **At least two ways** that work (≥ 60 % success) and use their own means; none best at everything; ≤ 45 % of the time waiting; the patient player succeeds ≥ 85 %.
+
+## How a level forces one to read and to take shelter
+- **False calm:** two (or three) short waves from the same crack, unevenly apart (`Share`, `Phase`). One calm is long enough to cross, the others are not, and they look the same. `Share` ≈ 0.16-0.24, second wave a quarter to a third of a cycle later.
+- **Each stretch opens after the last:** next band about a third of a cycle later, so nobody goes straight through.
+- **Cracks under the shelters**, held shut by the cairn or lantern: without them there is nowhere to stand. Their sink keeps the shelter dry.
+- **`Pace`** (1.9-2 in these levels; the test forest stays at 1) speeds up flow, wind, springs and how soon a Cut closes, all at once.
+- Deadlier miasma alone did not make them harder: 62-100 % still got through without reading. The rhythm did.
 
 ## Lessons
 - What makes a good level is miasma in **waves with bare ground between them**: a pulsing spring, something that moves it, and a sink. A steady pool has no windows; too much mass closes them all.

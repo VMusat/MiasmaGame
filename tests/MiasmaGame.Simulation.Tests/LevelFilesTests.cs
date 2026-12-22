@@ -4,7 +4,7 @@ using MiasmaGame.World;
 
 namespace MiasmaGame.Simulation.Tests;
 
-/// <summary>The levels in levels/: anybody can get through, at least once per cycle and with no aspect spent (risk G10).</summary>
+/// <summary>The levels one can play (those with a scene; the others are drafts from before the miasma got deadlier): anybody can get through, at least once per cycle and with no aspect spent (risk G10).</summary>
 public class LevelFilesTests
 {
     private static string Folder()
@@ -14,7 +14,7 @@ public class LevelFilesTests
         return Path.Combine(at!, "levels");
     }
 
-    public static TheoryData<string> Files() => [.. Directory.GetFiles(Folder(), "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!)];
+    public static TheoryData<string> Files() => [.. Directory.GetFiles(Path.Combine(Folder(), "..", "game", "scenes", "levels"), "*.tscn").Select(f => Path.GetFileNameWithoutExtension(f)!)];
 
     [Theory]
     [MemberData(nameof(Files))]

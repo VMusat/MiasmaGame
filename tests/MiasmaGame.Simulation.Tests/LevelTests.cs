@@ -185,7 +185,7 @@ public class LevelSolverTests
         Assert.True(way.Max(s => s.Dissolution) <= 0.1f);
         Assert.Null(Solver.Find(Ends.From, Ends.To, Gate(60, _ => false), 0, Crossers.Escort, 40f));
         // Thin miasma is walked through by whoever puts up with it.
-        Assert.NotNull(Solver.Find(Ends.From, Ends.To, Gate(60, _ => false, 1f), 0, Crossers.Escort, 40f));
+        Assert.NotNull(Solver.Find(Ends.From, Ends.To, Gate(60, _ => false, 0.5f), 0, Crossers.Escort, 40f));
     }
 
     [Fact]

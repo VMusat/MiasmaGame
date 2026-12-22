@@ -51,7 +51,7 @@ public partial class CompanionTuning : Resource
 
     [ExportGroup("Dissolution and rescue")]
     /// <summary>Dissolution (0..1) from which it leaves the miasma by itself, unless told to stay close.</summary>
-    [Export] public float LeavesAt = 0.4f;
+    [Export] public float LeavesAt = 0.15f;
     /// <summary>Time to rescue a fallen one before the scars start, and time they take to cover it (read at level start).</summary>
     [Export] public float RescueSeconds = 20f;
     [Export] public float AssimilationSeconds = 15f;

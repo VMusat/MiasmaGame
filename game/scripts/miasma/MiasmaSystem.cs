@@ -137,7 +137,7 @@ public partial class MiasmaSystem : Node
     public CutStrength StartCut(Vector3 from, Vector3 to, CutStrength strength, float power = 1f)
     {
         System.Numerics.Vector2 a = new(from.X, from.Z), b = new(to.X, to.Z);
-        CutStrength s = strength.With(power, MiasmaWall.ClosingAlong(_level.Walls, a, b));
+        CutStrength s = strength.With(power, _level.Pace * MiasmaWall.ClosingAlong(_level.Walls, a, b));
         _cuts.Start(a, b, s);
         CutStarted?.Invoke(from, to, s);
         return s;
@@ -185,7 +185,7 @@ public partial class MiasmaSystem : Node
         _sinceSettingsCheck += delta;
         if (_sinceSettingsCheck < 1.0) return;
         _sinceSettingsCheck = 0;
-        MiasmaSettings fromTuning = Tuning.ToSettings();
+        MiasmaSettings fromTuning = _level.At(Tuning.ToSettings());
         if (fromTuning != Simulation!.Settings) Simulation.Settings = fromTuning;
     }
 }

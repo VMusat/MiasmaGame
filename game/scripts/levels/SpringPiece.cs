@@ -15,10 +15,12 @@ public partial class SpringPiece : LevelPiece
     /// <summary>Seconds of miasma time (about three times slower than the game's); 0 = steady.</summary>
     [Export] public float Period;
     [Export(PropertyHint.Range, "0,1")] public float Phase;
+    /// <summary>Share of the period its wave lasts.</summary>
+    [Export(PropertyHint.Range, "0.05,0.5")] public float Share = 0.5f;
 
     protected override Color Tint => new(1f, 0.35f, 0.35f);
     protected override void Sketch() { Circle(Radius); Circle(Radius * 0.3f); }
 
-    public MiasmaSpring ToData() => new(Name, At, Radius, Level, Rate, Period, Phase);
-    public static SpringPiece From(MiasmaSpring d) => new() { Radius = d.Radius, Level = d.Level, Rate = d.Rate, Period = d.Period, Phase = d.Phase };
+    public MiasmaSpring ToData() => new(Name, At, Radius, Level, Rate, Period, Phase, Share);
+    public static SpringPiece From(MiasmaSpring d) => new() { Radius = d.Radius, Level = d.Level, Rate = d.Rate, Period = d.Period, Phase = d.Phase, Share = d.Share };
 }

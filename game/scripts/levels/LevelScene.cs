@@ -27,6 +27,8 @@ public partial class LevelScene : Node3D
     [Export(PropertyHint.Range, "0,1")] public float Wood = 0.6f;
     /// <summary>Seconds of miasma time it runs before the player comes in.</summary>
     [Export] public float Settle = 40f;
+    /// <summary>How many times faster than in the test forest its miasma flows, blows and closes.</summary>
+    [Export(PropertyHint.Range, "0.5,2.5")] public float Pace = 1f;
     [ExportGroup("Hour")]
     /// <summary>Height of the sun (degrees) and where it comes from.</summary>
     [Export] public float SunHeight = 16f;
@@ -86,7 +88,21 @@ public partial class LevelScene : Node3D
             ExitRadius = exit.Radius,
             Errand = errand?.At,
             Settle = Settle,
+            Pace = Pace,
         };
+    }
+
+    /// <summary>What is not in the data: words, light and marks, from the scene it takes the place of.</summary>
+    public void LooksLike(LevelScene before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        (Objective, SomebodyWaits) = (before.Objective, before.SomebodyWaits);
+        (SunHeight, SunFrom, SunColor, SunEnergy, Sky, Horizon) = (before.SunHeight, before.SunFrom, before.SunColor, before.SunEnergy, before.Sky, before.Horizon);
+        Dictionary<string, DeterminedPiece.Mark> marks = before.Marks();
+        foreach (DeterminedPiece piece in All<DeterminedPiece>())
+        {
+            if (marks.TryGetValue(piece.Name, out DeterminedPiece.Mark mark)) piece.Shows = mark;
+        }
     }
 
     /// <summary>What stands at each determined place, by its name.</summary>
@@ -103,7 +119,7 @@ public partial class LevelScene : Node3D
         var root = new LevelScene
         {
             Name = level.Name.Replace(" ", ""), Title = level.Name, Seed = (int)land.Seed, Size = land.Size, BaseHeight = land.BaseHeight,
-            Roughness = land.Roughness, Wood = land.Wood, Settle = level.Settle,
+            Roughness = land.Roughness, Wood = land.Wood, Settle = level.Settle, Pace = level.Pace,
         };
         void Group(string name, IEnumerable<(string Name, NVector2 At, LevelPiece Piece)> pieces)
         {

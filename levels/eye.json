@@ -2,31 +2,45 @@
   "Name": "The Eye",
   "Land": {
     "Seed": 51,
-    "Size": 84,
+    "Size": 88,
     "BaseHeight": 6,
     "Roughness": 0.25,
     "Wood": 0.7,
     "Forms": [
       {
         "Name": "basin",
-        "From": [42, 42],
-        "HalfWidth": 24,
-        "Slope": 8,
+        "From": [44, 44],
+        "HalfWidth": 26,
+        "Slope": 7,
         "Height": -3
       },
       {
         "Name": "eye",
-        "From": [42, 42],
+        "From": [44, 44],
         "HalfWidth": 3,
-        "Slope": 8,
-        "Height": 0
+        "Slope": 6,
+        "Height": -0.5
+      },
+      {
+        "Name": "west mound",
+        "From": [26, 44],
+        "HalfWidth": 2.5,
+        "Slope": 6,
+        "Height": -0.8
+      },
+      {
+        "Name": "east mound",
+        "From": [62, 44],
+        "HalfWidth": 2.5,
+        "Slope": 6,
+        "Height": -0.8
       }
     ],
     "Stands": [
       {
         "Name": "open basin",
-        "From": [42, 42],
-        "HalfWidth": 27,
+        "From": [44, 44],
+        "HalfWidth": 30,
         "Fade": 4,
         "Density": 0
       }
@@ -34,19 +48,19 @@
     "Rocks": [
       {
         "Name": "standing stone",
-        "At": [42, 39.2],
+        "At": [44, 41.2],
         "Size": [1.5, 5.5, 1],
         "Yaw": 8
       },
       {
         "Name": "exit post north",
-        "At": [78.5, 38.6],
+        "At": [82.5, 40.6],
         "Size": [1, 4, 0.9],
         "Yaw": 12
       },
       {
         "Name": "exit post south",
-        "At": [78.5, 45.6],
+        "At": [82.5, 47.6],
         "Size": [1.1, 3.3, 0.9],
         "Yaw": -9
       }
@@ -55,16 +69,16 @@
     "Walls": [
       {
         "Name": "west pillar",
-        "From": [24, 38],
-        "To": [24, 44],
+        "From": [23, 40],
+        "To": [29, 40],
         "Height": 5,
         "Decay": 0.2,
         "Thickness": 2
       },
       {
         "Name": "east pillar",
-        "From": [60, 40],
-        "To": [60, 46],
+        "From": [59, 48],
+        "To": [65, 48],
         "Height": 5,
         "Decay": 0.2,
         "Thickness": 2
@@ -76,123 +90,585 @@
   "Walls": [],
   "Springs": [
     {
-      "Name": "arm 1",
-      "Center": [60, 42],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 1 a",
+      "Center": [67, 44],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0
+      "Phase": 0,
+      "Share": 0.2
     },
     {
-      "Name": "arm 2",
-      "Center": [51, 57.6],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 1 b",
+      "Center": [67, 44],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0.833
+      "Phase": 0.64,
+      "Share": 0.2
     },
     {
-      "Name": "arm 3",
-      "Center": [33, 57.6],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 2 a",
+      "Center": [62.6, 57.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0.667
+      "Phase": 0.9,
+      "Share": 0.2
     },
     {
-      "Name": "arm 4",
-      "Center": [24, 42],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 2 b",
+      "Center": [62.6, 57.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0.5
+      "Phase": 0.54,
+      "Share": 0.2
     },
     {
-      "Name": "arm 5",
-      "Center": [33, 26.4],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 3 a",
+      "Center": [51.1, 65.9],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0.333
+      "Phase": 0.8,
+      "Share": 0.2
     },
     {
-      "Name": "arm 6",
-      "Center": [51, 26.4],
-      "Radius": 10,
-      "Level": 4.2,
-      "Rate": 2,
+      "Name": "outer arm 3 b",
+      "Center": [51.1, 65.9],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
       "Period": 15,
-      "Phase": 0.167
+      "Phase": 0.44,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 4 a",
+      "Center": [36.9, 65.9],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.7,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 4 b",
+      "Center": [36.9, 65.9],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.34,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 5 a",
+      "Center": [25.4, 57.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.6,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 5 b",
+      "Center": [25.4, 57.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.24,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 6 a",
+      "Center": [21, 44],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.5,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 6 b",
+      "Center": [21, 44],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.14,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 7 a",
+      "Center": [25.4, 30.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.4,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 7 b",
+      "Center": [25.4, 30.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.04,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 8 a",
+      "Center": [36.9, 22.1],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.3,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 8 b",
+      "Center": [36.9, 22.1],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.94,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 9 a",
+      "Center": [51.1, 22.1],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.2,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 9 b",
+      "Center": [51.1, 22.1],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.84,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 10 a",
+      "Center": [62.6, 30.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.1,
+      "Share": 0.2
+    },
+    {
+      "Name": "outer arm 10 b",
+      "Center": [62.6, 30.5],
+      "Radius": 8,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.74,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 1 a",
+      "Center": [56, 44],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.6,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 1 b",
+      "Center": [56, 44],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.24,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 2 a",
+      "Center": [50, 54.4],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.433,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 2 b",
+      "Center": [50, 54.4],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.073,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 3 a",
+      "Center": [38, 54.4],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.267,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 3 b",
+      "Center": [38, 54.4],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.907,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 4 a",
+      "Center": [32, 44],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.1,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 4 b",
+      "Center": [32, 44],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.74,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 5 a",
+      "Center": [38, 33.6],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.933,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 5 b",
+      "Center": [38, 33.6],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.573,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 6 a",
+      "Center": [50, 33.6],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.767,
+      "Share": 0.2
+    },
+    {
+      "Name": "inner arm 6 b",
+      "Center": [50, 33.6],
+      "Radius": 6.5,
+      "Level": 8,
+      "Rate": 12,
+      "Period": 15,
+      "Phase": 0.407,
+      "Share": 0.2
+    },
+    {
+      "Name": "west seal a",
+      "Center": [26, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west seal b",
+      "Center": [26, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0.5,
+      "Share": 0.5
+    },
+    {
+      "Name": "eye seal a",
+      "Center": [44, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "eye seal b",
+      "Center": [44, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0.5,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal a",
+      "Center": [62, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal b",
+      "Center": [62, 44],
+      "Radius": 5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 15,
+      "Phase": 0.5,
+      "Share": 0.5
     }
   ],
   "Sinks": [
     {
-      "Name": "gap 1",
-      "Center": [60, 42],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 1 crack",
+      "Center": [67, 44],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.5
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "gap 2",
-      "Center": [51, 57.6],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 2 crack",
+      "Center": [62.6, 57.5],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.333
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "gap 3",
-      "Center": [33, 57.6],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 3 crack",
+      "Center": [51.1, 65.9],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.167
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "gap 4",
-      "Center": [24, 42],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 4 crack",
+      "Center": [36.9, 65.9],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "gap 5",
-      "Center": [33, 26.4],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 5 crack",
+      "Center": [25.4, 57.5],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.833
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     },
     {
-      "Name": "gap 6",
-      "Center": [51, 26.4],
-      "Radius": 9.5,
-      "Rate": 2,
+      "Name": "outer arm 6 crack",
+      "Center": [21, 44],
+      "Radius": 9,
+      "Rate": 2.2,
       "Rises": false,
-      "Period": 15,
-      "Phase": 0.667
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer arm 7 crack",
+      "Center": [25.4, 30.5],
+      "Radius": 9,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer arm 8 crack",
+      "Center": [36.9, 22.1],
+      "Radius": 9,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer arm 9 crack",
+      "Center": [51.1, 22.1],
+      "Radius": 9,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "outer arm 10 crack",
+      "Center": [62.6, 30.5],
+      "Radius": 9,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 1 crack",
+      "Center": [56, 44],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 2 crack",
+      "Center": [50, 54.4],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 3 crack",
+      "Center": [38, 54.4],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 4 crack",
+      "Center": [32, 44],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 5 crack",
+      "Center": [38, 33.6],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "inner arm 6 crack",
+      "Center": [50, 33.6],
+      "Radius": 7.5,
+      "Rate": 2.2,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west seal crack",
+      "Center": [26, 44],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "eye seal crack",
+      "Center": [44, 44],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east seal crack",
+      "Center": [62, 44],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     }
   ],
   "Winds": [
     {
       "Name": "the eye",
-      "Center": [42, 42],
-      "Radius": 31,
+      "Center": [44, 44],
+      "Radius": 33,
       "Kind": "Swirl",
-      "Strength": 7,
+      "Strength": 9,
       "Period": 15,
       "Phase": 0,
       "Direction": 1,
@@ -202,34 +678,59 @@
   "Determined": [
     {
       "Name": "entrance",
-      "From": [8, 42],
+      "From": [8, 44],
       "Radius": 7,
       "Value": 1
     },
     {
       "Name": "exit",
-      "From": [76, 42],
+      "From": [80, 44],
       "Radius": 8,
       "Value": 1
     },
     {
       "Name": "standing stone",
-      "From": [42, 42],
-      "Radius": 6,
-      "Value": 0.8
+      "From": [44, 44],
+      "Radius": 9.5,
+      "Value": 1
+    },
+    {
+      "Name": "west cairn",
+      "From": [26, 44],
+      "Radius": 8.5,
+      "Value": 1
+    },
+    {
+      "Name": "east cairn",
+      "From": [62, 44],
+      "Radius": 8.5,
+      "Value": 1
     }
   ],
-  "Entrance": [8, 42],
-  "Exit": [76, 42],
+  "Entrance": [8, 44],
+  "Exit": [80, 44],
   "ExitRadius": 4,
   "Refuges": [
     {
+      "Name": "west pillar",
+      "At": [26, 44],
+      "Radius": 1.5,
+      "Lookout": false
+    },
+    {
       "Name": "the eye",
-      "At": [42, 42],
-      "Radius": 2.5,
+      "At": [44, 44],
+      "Radius": 1.5,
+      "Lookout": false
+    },
+    {
+      "Name": "east pillar",
+      "At": [62, 44],
+      "Radius": 1.5,
       "Lookout": false
     }
   ],
-  "Errand": [42, 42],
+  "Errand": [44, 44],
+  "Pace": 1.9,
   "Settle": 40
 }

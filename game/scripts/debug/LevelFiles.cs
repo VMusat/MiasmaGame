@@ -9,7 +9,7 @@ namespace MiasmaGame.DebugTools;
 
 /// <summary>
 /// Between the levels' scenes and their data (scripts/levels.ps1): LEVELS_DO=export writes levels/*.json from
-/// scenes/levels/*.tscn; import makes the scene of a level that only has a file. LEVELS_ONLY: names, with commas.
+/// scenes/levels/*.tscn; import makes the scene from the file (keeping its words, light and marks). LEVELS_ONLY: names, with commas.
 /// </summary>
 public partial class LevelFiles : Node
 {
@@ -51,9 +51,16 @@ public partial class LevelFiles : Node
     private static void Import(string id, string file)
     {
         LevelScene scene = LevelScene.FromData(LevelData.FromJson(File.ReadAllText(file)));
+        string path = $"res://scenes/levels/{id}.tscn";
+        if (ResourceLoader.Exists(path))
+        {
+            var before = GD.Load<PackedScene>(path).Instantiate<LevelScene>();
+            scene.LooksLike(before);
+            before.Free();
+        }
         using var packed = new PackedScene();
         Error error = packed.Pack(scene);
-        if (error == Error.Ok) error = ResourceSaver.Save(packed, $"res://scenes/levels/{id}.tscn");
+        if (error == Error.Ok) error = ResourceSaver.Save(packed, path);
         scene.Free();
         if (error != Error.Ok) throw new IOException($"{id}: {error}");
     }

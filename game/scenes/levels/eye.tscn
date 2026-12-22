@@ -12,241 +12,663 @@
 [ext_resource type="Script" path="res://scripts/levels/DeterminedPiece.cs" id="10_lc57i"]
 [ext_resource type="Script" path="res://scripts/levels/RockPiece.cs" id="90_rock"]
 
-[node name="TheEye" type="Node3D" unique_id=546635249]
+[node name="TheEye" type="Node3D" unique_id=1786529880]
 script = ExtResource("1_to537")
 Title = "The Eye"
 Objective = "Reach the standing stone, then leave by the far side"
+Seed = 51
+Size = 88
+Wood = 0.7
+Pace = 1.9
 SunHeight = 28.0
 SunFrom = -50.0
 SunColor = Color(0.85, 0.9, 1, 1)
 SunEnergy = 0.8
 Sky = Color(0.3, 0.36, 0.44, 1)
 Horizon = Color(0.55, 0.6, 0.65, 1)
-Seed = 51
-Size = 84
-Wood = 0.7
 
-[node name="Places" type="Node3D" parent="." unique_id=424363832]
+[node name="Places" type="Node3D" parent="." unique_id=176066461]
 
-[node name="Entrance" type="Node3D" parent="Places" unique_id=399777758]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 42)
+[node name="Entrance" type="Node3D" parent="Places" unique_id=32022583]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 44)
 script = ExtResource("2_stav2")
 Radius = 3.0
 
-[node name="Exit" type="Node3D" parent="Places" unique_id=1768006525]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 76, 6, 42)
+[node name="Exit" type="Node3D" parent="Places" unique_id=164843530]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 6, 44)
 script = ExtResource("2_stav2")
 Is = 1
 
-[node name="Errand" type="Node3D" parent="Places" unique_id=194709660]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="Errand" type="Node3D" parent="Places" unique_id=1647493291]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("2_stav2")
 Is = 2
 Radius = 2.0
 
-[node name="Refuges" type="Node3D" parent="." unique_id=448125233]
+[node name="Refuges" type="Node3D" parent="." unique_id=1431158285]
 
-[node name="the eye" type="Node3D" parent="Refuges" unique_id=1096882326]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="west pillar" type="Node3D" parent="Refuges" unique_id=2021493732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
 script = ExtResource("3_idgd2")
+Radius = 1.5
 
-[node name="Land" type="Node3D" parent="." unique_id=667563372]
+[node name="the eye" type="Node3D" parent="Refuges" unique_id=2033627825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
+script = ExtResource("3_idgd2")
+Radius = 1.5
 
-[node name="basin" type="Node3D" parent="Land" unique_id=300028618]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="east pillar" type="Node3D" parent="Refuges" unique_id=1241807195]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("3_idgd2")
+Radius = 1.5
+
+[node name="Land" type="Node3D" parent="." unique_id=2067402691]
+
+[node name="basin" type="Node3D" parent="Land" unique_id=612997682]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("4_a8q18")
-HalfWidth = 24.0
-Slope = 8.0
+HalfWidth = 26.0
+Slope = 7.0
 Height = -3.0
 
-[node name="eye" type="Node3D" parent="Land" unique_id=741512702]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="eye" type="Node3D" parent="Land" unique_id=1435778723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("4_a8q18")
 HalfWidth = 3.0
-Slope = 8.0
-Height = 0.0
+Slope = 6.0
+Height = -0.5
 
-[node name="Trees" type="Node3D" parent="." unique_id=874019777]
+[node name="west mound" type="Node3D" parent="Land" unique_id=1303947465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
+script = ExtResource("4_a8q18")
+HalfWidth = 2.5
+Slope = 6.0
+Height = -0.8
 
-[node name="open basin" type="Node3D" parent="Trees" unique_id=1007276562]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="east mound" type="Node3D" parent="Land" unique_id=792249244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("4_a8q18")
+HalfWidth = 2.5
+Slope = 6.0
+Height = -0.8
+
+[node name="Trees" type="Node3D" parent="." unique_id=2008080315]
+
+[node name="open basin" type="Node3D" parent="Trees" unique_id=405105818]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("5_ogqo3")
-HalfWidth = 27.0
+HalfWidth = 30.0
 Fade = 4.0
 
-[node name="Ruins" type="Node3D" parent="." unique_id=1832377162]
+[node name="Rocks" type="Node3D" parent="." unique_id=1373725720]
 
-[node name="west pillar" type="Node3D" parent="Ruins" unique_id=1108229504]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 6, 38)
+[node name="standing stone" type="Node3D" parent="Rocks" unique_id=798379180]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 41.2)
+script = ExtResource("90_rock")
+Size = Vector3(1.5, 5.5, 1)
+Yaw = 8.0
+
+[node name="exit post north" type="Node3D" parent="Rocks" unique_id=970384769]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 82.5, 6, 40.6)
+script = ExtResource("90_rock")
+Size = Vector3(1, 4, 0.9)
+Yaw = 12.0
+
+[node name="exit post south" type="Node3D" parent="Rocks" unique_id=929561307]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 82.5, 6, 47.6)
+script = ExtResource("90_rock")
+Size = Vector3(1.1, 3.3, 0.9)
+Yaw = -9.0
+
+[node name="Ruins" type="Node3D" parent="." unique_id=1513528274]
+
+[node name="west pillar" type="Node3D" parent="Ruins" unique_id=17451614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 6, 40)
 script = ExtResource("6_mcj8o")
-Reach = Vector2(0, 6)
+Reach = Vector2(6, 0)
 Height = 5.0
 Decay = 0.2
 Thickness = 2.0
 
-[node name="east pillar" type="Node3D" parent="Ruins" unique_id=481145305]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 6, 40)
+[node name="east pillar" type="Node3D" parent="Ruins" unique_id=1534099314]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59, 6, 48)
 script = ExtResource("6_mcj8o")
-Reach = Vector2(0, 6)
+Reach = Vector2(6, 0)
 Height = 5.0
 Decay = 0.2
 Thickness = 2.0
 
-[node name="Springs" type="Node3D" parent="." unique_id=1375550862]
+[node name="Springs" type="Node3D" parent="." unique_id=1849236986]
 
-[node name="arm 1" type="Node3D" parent="Springs" unique_id=1224687020]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 6, 42)
+[node name="outer arm 1 a" type="Node3D" parent="Springs" unique_id=759678513]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 67, 6, 44)
 script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Share = 0.2
+
+[node name="outer arm 1 b" type="Node3D" parent="Springs" unique_id=201333636]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 67, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.64
+Share = 0.2
+
+[node name="outer arm 2 a" type="Node3D" parent="Springs" unique_id=291357674]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 57.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.9
+Share = 0.2
+
+[node name="outer arm 2 b" type="Node3D" parent="Springs" unique_id=1000826680]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 57.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.54
+Share = 0.2
+
+[node name="outer arm 3 a" type="Node3D" parent="Springs" unique_id=1634046515]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 65.9)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.8
+Share = 0.2
+
+[node name="outer arm 3 b" type="Node3D" parent="Springs" unique_id=1202494332]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 65.9)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.44
+Share = 0.2
+
+[node name="outer arm 4 a" type="Node3D" parent="Springs" unique_id=2121057894]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 65.9)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.7
+Share = 0.2
+
+[node name="outer arm 4 b" type="Node3D" parent="Springs" unique_id=541956129]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 65.9)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.34
+Share = 0.2
+
+[node name="outer arm 5 a" type="Node3D" parent="Springs" unique_id=841897535]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 57.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.6
+Share = 0.2
+
+[node name="outer arm 5 b" type="Node3D" parent="Springs" unique_id=460170156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 57.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.24
+Share = 0.2
+
+[node name="outer arm 6 a" type="Node3D" parent="Springs" unique_id=570959662]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.5
+Share = 0.2
+
+[node name="outer arm 6 b" type="Node3D" parent="Springs" unique_id=30045429]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.14
+Share = 0.2
+
+[node name="outer arm 7 a" type="Node3D" parent="Springs" unique_id=1501199047]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 30.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.4
+Share = 0.2
+
+[node name="outer arm 7 b" type="Node3D" parent="Springs" unique_id=1632100841]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 30.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.04
+Share = 0.2
+
+[node name="outer arm 8 a" type="Node3D" parent="Springs" unique_id=2025929964]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 22.1)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.3
+Share = 0.2
+
+[node name="outer arm 8 b" type="Node3D" parent="Springs" unique_id=1087166705]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 22.1)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.94
+Share = 0.2
+
+[node name="outer arm 9 a" type="Node3D" parent="Springs" unique_id=816914597]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 22.1)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.2
+Share = 0.2
+
+[node name="outer arm 9 b" type="Node3D" parent="Springs" unique_id=1122694706]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 22.1)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.84
+Share = 0.2
+
+[node name="outer arm 10 a" type="Node3D" parent="Springs" unique_id=1369903586]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 30.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.1
+Share = 0.2
+
+[node name="outer arm 10 b" type="Node3D" parent="Springs" unique_id=1462907798]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 30.5)
+script = ExtResource("7_gvh8u")
+Radius = 8.0
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.74
+Share = 0.2
+
+[node name="inner arm 1 a" type="Node3D" parent="Springs" unique_id=719072256]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.6
+Share = 0.2
+
+[node name="inner arm 1 b" type="Node3D" parent="Springs" unique_id=467052863]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.24
+Share = 0.2
+
+[node name="inner arm 2 a" type="Node3D" parent="Springs" unique_id=565557610]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 54.4)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.433
+Share = 0.2
+
+[node name="inner arm 2 b" type="Node3D" parent="Springs" unique_id=1250850410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 54.4)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.073
+Share = 0.2
+
+[node name="inner arm 3 a" type="Node3D" parent="Springs" unique_id=470093516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 54.4)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.267
+Share = 0.2
+
+[node name="inner arm 3 b" type="Node3D" parent="Springs" unique_id=114669184]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 54.4)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.907
+Share = 0.2
+
+[node name="inner arm 4 a" type="Node3D" parent="Springs" unique_id=850177241]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.1
+Share = 0.2
+
+[node name="inner arm 4 b" type="Node3D" parent="Springs" unique_id=1049754172]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.74
+Share = 0.2
+
+[node name="inner arm 5 a" type="Node3D" parent="Springs" unique_id=1318118028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 33.6)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.933
+Share = 0.2
+
+[node name="inner arm 5 b" type="Node3D" parent="Springs" unique_id=2142028369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 33.6)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.573
+Share = 0.2
+
+[node name="inner arm 6 a" type="Node3D" parent="Springs" unique_id=1961350953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 33.6)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.767
+Share = 0.2
+
+[node name="inner arm 6 b" type="Node3D" parent="Springs" unique_id=1868270367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 33.6)
+script = ExtResource("7_gvh8u")
+Radius = 6.5
+Level = 8.0
+Rate = 12.0
+Period = 15.0
+Phase = 0.407
+Share = 0.2
+
+[node name="west seal a" type="Node3D" parent="Springs" unique_id=304309464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
 
-[node name="arm 2" type="Node3D" parent="Springs" unique_id=496190699]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 6, 57.6)
+[node name="west seal b" type="Node3D" parent="Springs" unique_id=535669098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
 script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
-Period = 15.0
-Phase = 0.833
-
-[node name="arm 3" type="Node3D" parent="Springs" unique_id=333054298]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 6, 57.6)
-script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
-Period = 15.0
-Phase = 0.667
-
-[node name="arm 4" type="Node3D" parent="Springs" unique_id=1629454561]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 6, 42)
-script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
 Phase = 0.5
 
-[node name="arm 5" type="Node3D" parent="Springs" unique_id=165185539]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 6, 26.4)
+[node name="eye seal a" type="Node3D" parent="Springs" unique_id=2142110100]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
-Phase = 0.333
 
-[node name="arm 6" type="Node3D" parent="Springs" unique_id=145597413]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 6, 26.4)
+[node name="eye seal b" type="Node3D" parent="Springs" unique_id=1028752695]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("7_gvh8u")
-Radius = 10.0
-Level = 4.2
-Rate = 2.0
-Period = 15.0
-Phase = 0.167
-
-[node name="Sinks" type="Node3D" parent="." unique_id=773570268]
-
-[node name="gap 1" type="Node3D" parent="Sinks" unique_id=727300788]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 6, 42)
-script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
 Phase = 0.5
 
-[node name="gap 2" type="Node3D" parent="Sinks" unique_id=1779994873]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 6, 57.6)
-script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
-Period = 15.0
-Phase = 0.333
-
-[node name="gap 3" type="Node3D" parent="Sinks" unique_id=331049388]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 6, 57.6)
-script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
-Period = 15.0
-Phase = 0.167
-
-[node name="gap 4" type="Node3D" parent="Sinks" unique_id=929838311]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 6, 42)
-script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
+[node name="east seal a" type="Node3D" parent="Springs" unique_id=958513024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
 
-[node name="gap 5" type="Node3D" parent="Sinks" unique_id=428204089]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 6, 26.4)
-script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
+[node name="east seal b" type="Node3D" parent="Springs" unique_id=2102870672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("7_gvh8u")
+Radius = 5.0
+Level = 6.0
+Rate = 16.0
 Period = 15.0
-Phase = 0.833
+Phase = 0.5
 
-[node name="gap 6" type="Node3D" parent="Sinks" unique_id=787398866]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 6, 26.4)
+[node name="Sinks" type="Node3D" parent="." unique_id=1483950781]
+
+[node name="outer arm 1 crack" type="Node3D" parent="Sinks" unique_id=1667423087]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 67, 6, 44)
 script = ExtResource("8_u41vl")
-Radius = 9.5
-Rate = 2.0
-Period = 15.0
-Phase = 0.667
+Radius = 9.0
+Rate = 2.2
 
-[node name="Winds" type="Node3D" parent="." unique_id=19434679]
+[node name="outer arm 2 crack" type="Node3D" parent="Sinks" unique_id=570680459]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 57.5)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
 
-[node name="the eye" type="Node3D" parent="Winds" unique_id=1721775159]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="outer arm 3 crack" type="Node3D" parent="Sinks" unique_id=862333039]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 65.9)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 4 crack" type="Node3D" parent="Sinks" unique_id=1398552628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 65.9)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 5 crack" type="Node3D" parent="Sinks" unique_id=1132743944]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 57.5)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 6 crack" type="Node3D" parent="Sinks" unique_id=222982245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 7 crack" type="Node3D" parent="Sinks" unique_id=1802002362]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 6, 30.5)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 8 crack" type="Node3D" parent="Sinks" unique_id=1266413789]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.9, 6, 22.1)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 9 crack" type="Node3D" parent="Sinks" unique_id=834836324]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.1, 6, 22.1)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="outer arm 10 crack" type="Node3D" parent="Sinks" unique_id=962622903]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62.6, 6, 30.5)
+script = ExtResource("8_u41vl")
+Radius = 9.0
+Rate = 2.2
+
+[node name="inner arm 1 crack" type="Node3D" parent="Sinks" unique_id=827184576]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="inner arm 2 crack" type="Node3D" parent="Sinks" unique_id=363309908]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 54.4)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="inner arm 3 crack" type="Node3D" parent="Sinks" unique_id=1708257686]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 54.4)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="inner arm 4 crack" type="Node3D" parent="Sinks" unique_id=2021939696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="inner arm 5 crack" type="Node3D" parent="Sinks" unique_id=1002878254]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 6, 33.6)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="inner arm 6 crack" type="Node3D" parent="Sinks" unique_id=300911034]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 33.6)
+script = ExtResource("8_u41vl")
+Radius = 7.5
+Rate = 2.2
+
+[node name="west seal crack" type="Node3D" parent="Sinks" unique_id=1724909823]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 5.5
+Rate = 2.5
+
+[node name="eye seal crack" type="Node3D" parent="Sinks" unique_id=2112614458]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 5.5
+Rate = 2.5
+
+[node name="east seal crack" type="Node3D" parent="Sinks" unique_id=676828841]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("8_u41vl")
+Radius = 5.5
+Rate = 2.5
+
+[node name="Winds" type="Node3D" parent="." unique_id=1363906994]
+
+[node name="the eye" type="Node3D" parent="Winds" unique_id=1838574711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("9_qjhgw")
 Kind = 0
-Radius = 31.0
-Strength = 7.0
+Radius = 33.0
+Strength = 9.0
 Period = 15.0
 Direction = 57.29578
 Sheltered = true
 
-[node name="Determination" type="Node3D" parent="." unique_id=1916510618]
+[node name="Determination" type="Node3D" parent="." unique_id=1742551360]
 
-[node name="entrance" type="Node3D" parent="Determination" unique_id=663871823]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 42)
+[node name="entrance" type="Node3D" parent="Determination" unique_id=1232619845]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 44)
 script = ExtResource("10_lc57i")
 Radius = 7.0
 Value = 1.0
 Shows = 0
 
-[node name="exit" type="Node3D" parent="Determination" unique_id=1070385852]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 76, 6, 42)
+[node name="exit" type="Node3D" parent="Determination" unique_id=2083112876]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 6, 44)
 script = ExtResource("10_lc57i")
 Radius = 8.0
 Value = 1.0
 Shows = 0
 
-[node name="standing stone" type="Node3D" parent="Determination" unique_id=48679916]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 42)
+[node name="standing stone" type="Node3D" parent="Determination" unique_id=1909401787]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 6, 44)
 script = ExtResource("10_lc57i")
-Radius = 6.0
-Value = 0.8
+Radius = 9.5
+Value = 1.0
 Shows = 3
 
-[node name="Rocks" type="Node3D" parent="."]
+[node name="west cairn" type="Node3D" parent="Determination" unique_id=1618706738]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 6, 44)
+script = ExtResource("10_lc57i")
+Radius = 8.5
+Value = 1.0
 
-[node name="standing stone" type="Node3D" parent="Rocks"]
-position = Vector3(42, 6, 39.2)
-script = ExtResource("90_rock")
-Size = Vector3(1.5, 5.5, 1)
-Yaw = 8.0
-
-[node name="exit post north" type="Node3D" parent="Rocks"]
-position = Vector3(78.5, 6, 38.6)
-script = ExtResource("90_rock")
-Size = Vector3(1, 4, 0.9)
-Yaw = 12.0
-
-[node name="exit post south" type="Node3D" parent="Rocks"]
-position = Vector3(78.5, 6, 45.6)
-script = ExtResource("90_rock")
-Size = Vector3(1.1, 3.3, 0.9)
-Yaw = -9.0
+[node name="east cairn" type="Node3D" parent="Determination" unique_id=1127349411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6, 44)
+script = ExtResource("10_lc57i")
+Radius = 8.5
+Value = 1.0

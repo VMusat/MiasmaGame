@@ -105,7 +105,7 @@ public class RescueTests
         rig.Player.Teleport(rig.Group.OnGround(Pocket));
         rig.Group.Give(CompanionOrder.KeepDistance);
         rig.Group.Members[0].PlaceAt(rig.Group.OnGround(Pocket));
-        rig.First.Fate.Dissolution.Set(0.45f);
+        rig.First.Fate.Dissolution.Set(0.16f); // it has just had enough
         await rig.Runner.SimulateFrames(240);
         Check.Equal(CompanionState.Standing, rig.First.Fate.State);
         CheckExtra.Below(0.1f, rig.First.Thickness, "miasma where it went (m)");

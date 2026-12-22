@@ -15,7 +15,7 @@
 #>
 param(
     [ValidateSet('PlaySim', 'WallSim', 'LevelSim')][string]$Scene = 'PlaySim',
-    [string[]]$Styles = $(if ($Scene -eq 'WallSim') { 'free', 'close' } elseif ($Scene -eq 'LevelSim') { 'patient', 'cutter', 'hurried' } else { 'careful', 'normal', 'rushed' }),
+    [string[]]$Styles = $(if ($Scene -eq 'WallSim') { 'free', 'close' } elseif ($Scene -eq 'LevelSim') { 'patient', 'cutter', 'newcomer', 'slasher', 'hurried' } else { 'careful', 'normal', 'rushed' }),
     [int[]]$Chances = @(1, 2, 3, 4),
     [ValidateSet('free', 'close')][string]$Order = 'free',
     [string]$Level = '',

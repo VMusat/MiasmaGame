@@ -14,7 +14,7 @@ public sealed record WayCost(string Kind, string Profile, float Success, float S
 
 /// <summary>The measured half of a level's marks (the other half, originality and spectacle, is for people).</summary>
 public sealed record Report(string Level, List<Stretch> Stretches, bool MinimumWindow, List<string> UnsafeRefuges, List<WayCost> Ways,
-    int Viable, bool OneIsBestAtAll, List<View> Views, float WaitShare, float Difficulty, float Playability, List<string> Rejected, List<object> routes);
+    int Viable, bool OneIsBestAtAll, List<View> Views, float WaitShare, float Blind, float Bare, float Difficulty, float Playability, List<string> Rejected, List<object> routes);
 
 public static class Score
 {
@@ -26,7 +26,16 @@ public static class Score
     /// <summary>Most one may dissolve waiting a whole cycle at a refuge.</summary>
     public const float MostInARefuge = 0.04f;
 
-    private const float Viable = 0.6f, MostWaiting = 0.35f;
+    /// <summary>
+    /// Most often that somebody who only sees the present may get through, and that anybody may without the land's help
+    /// (no walls, rocks, steps, logs or lanterns). Valentin, 2026-12-22: one must read and use what is there.
+    /// </summary>
+    public const float MostBlind = 0.25f, MostBare = 0.35f;
+
+    /// <summary>Cutting blindly may work, but then it takes at least this much of the bar.</summary>
+    public const float LeastSlash = 45f;
+
+    private const float Viable = 0.6f, MostWaiting = 0.45f;
 
     /// <summary>
     /// Can everybody get through, whatever they are good at? The windows of each compulsory stretch, and the refuges and
@@ -64,6 +73,17 @@ public static class Score
         var all = new Trip[Profile.All.Length * trips];
         Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = Threads }, k =>
             all[k] = Traveller.Go(level, solver, take, cycle with { }, Profile.All[k / trips], k % trips + 1));
+        // The same level with nothing to shelter behind, for those who foresee.
+        LevelData bareLevel = Bare(level);
+        Recording bareTake = Recording.Of(bareLevel);
+        var bareSolver = new LevelSolver(bareLevel.World);
+        bareSolver.Prepare();
+        int bareCycle = (int)MathF.Round(bareTake.CycleSeconds / Recording.FrameSeconds);
+        var bareForecast = new Forecast(bareTake.Frames.GetRange(bareTake.Frames.Count - bareCycle, bareCycle), Recording.FrameSeconds, true);
+        var lost = new bool[2 * trips];
+        Parallel.For(0, lost.Length, new ParallelOptions { MaxDegreeOfParallelism = Threads }, k =>
+            lost[k] = !Traveller.Go(bareLevel, bareSolver, bareTake, bareForecast with { }, Profile.All[k / trips], k % trips + 1).Arrived);
+        float bare = (float)lost.Count(l => !l) / lost.Length;
         for (int p = 0; p < Profile.All.Length; p++)
         {
             Profile profile = Profile.All[p];
@@ -75,16 +95,18 @@ public static class Score
             if (shown is not null) routes.Add(new { kind = profile.Way, path = shown.Path });
         }
 
-        WayCost[] viable = [.. ways.Where(w => w.Kind != "force" && w.Own && w.Success >= Viable)];
-        bool best = viable.Length > 1 && viable.Any(a => viable.All(b => a == b || Cheaper(a, b)));
+        WayCost[] viable = [.. ways.Where(w => Foresees(w) && w.Own && w.Success >= Viable)];
+        // Any way that works is a price to weigh, blind cutting too.
+        WayCost[] working = [.. ways.Where(w => w.Kind != "force" && w.Own && w.Success >= Viable)];
+        bool best = viable.Any(a => working.Any(b => !Alike(a, b)) && working.All(b => Alike(a, b) || Cheaper(a, b)));
         WayCost patient = ways.First(w => w.Kind == "wait");
         float waitShare = patient.Seconds > 0f ? patient.Waited / patient.Seconds : 1f;
         // 5 = nobody gets through without doing the right thing. How often people who do not do the right thing fail, and how tight the right thing is.
-        float careless = 1f - ways.First(w => w.Kind == "force").Success, hurried = 1f - ways.First(w => w.Kind == "run").Success;
+        float blind = ways.Where(w => !Foresees(w) && w.Kind != "slash").Average(w => w.Success);
+        WayCost slash = ways.First(w => w.Kind == "slash");
         float skilled = 1f - (viable.Length == 0 ? 0f : viable.Average(w => w.Success));
         float tight = stretches.Count == 0 ? 0f : stretches.Average(s => 1f - Math.Clamp(s.Window.Share, 0f, 1f));
-        float hurt = Math.Clamp(ways.First(w => w.Kind == "run").Dissolved * 2f + ways.First(w => w.Kind == "force").Dissolved, 0f, 1f);
-        float difficulty = 1f + 4f * Math.Clamp((0.3f * careless + 0.2f * hurried + 0.15f * skilled * 2f + 0.25f * tight + 0.1f * hurt) / 0.6f, 0f, 1f);
+        float difficulty = 1f + 4f * Math.Clamp(0.4f * (1f - blind) + 0.6f * skilled + 0.4f * tight, 0f, 1f);
 
         // Ways to choose from, prices that differ, something to do rather than wait.
         float choice = Math.Clamp((viable.Length - 1) / 2f, 0f, 1f);
@@ -96,11 +118,26 @@ public static class Score
         if (viable.Length < 2) rejected.Add("fewer than two ways work");
         if (best) rejected.Add("one way is the best at everything");
         if (waitShare > MostWaiting) rejected.Add($"{waitShare:P0} of the time is waiting");
-        if (patient.Success < 1f) rejected.Add($"the patient player fails ({patient.Success:P0})");
+        if (blind > MostBlind) rejected.Add($"{blind:P0} get through without reading");
+        if (slash.Success > MostBlind && slash.Aspect < LeastSlash) rejected.Add($"cutting blindly is cheap ({slash.Success:P0}, {slash.Aspect:0} of aspect)");
+        if (bare > MostBare) rejected.Add($"{bare:P0} get through without the land's help");
+        if (patient.Success < 0.85f) rejected.Add($"the patient player fails ({patient.Success:P0})");
         if (stretches.Any(s => !s.Fair)) rejected.Add("a compulsory stretch has no fair window");
         if (unsafeStops.Count > 0) rejected.Add("miasma reaches: " + string.Join(", ", unsafeStops));
-        return new Report(level.Name, stretches, stretches.All(s => s.Fair), unsafeStops, ways, viable.Length, best, Views(level, solver, cycle), waitShare, difficulty, playability, rejected, routes);
+        return new Report(level.Name, stretches, stretches.All(s => s.Fair), unsafeStops, ways, viable.Length, best, Views(level, solver, cycle), waitShare, blind, bare, difficulty, playability, rejected, routes);
     }
+
+    // Knowing the cycle by heart and reading it are the same way through, told apart only by what one knows.
+    private static bool Alike(WayCost a, WayCost b) => a == b || a.Kind is "wait" or "read" && b.Kind is "wait" or "read";
+
+    private static bool Foresees(WayCost way) => Profile.All.First(p => p.Name == way.Profile).Foresees;
+
+    /// <summary>The level with only its ground, its miasma, and the determination of its two ends.</summary>
+    private static LevelData Bare(LevelData level) => level with
+    {
+        Land = level.Land with { Walls = [], Rocks = [], Steps = [], Logs = [] },
+        Determined = [.. level.Determined.Where(d => Vector2.Distance(d.From, level.Entrance) < 3f || Vector2.Distance(d.From, level.Exit) < 3f)],
+    };
 
     private static bool Cheaper(WayCost a, WayCost b) =>
         a.Seconds <= b.Seconds * 1.05f && a.Aspect <= b.Aspect + 1f && a.Dissolved <= b.Dissolved + 0.02f && a.Stamina <= b.Stamina + 0.05f && a.Success >= b.Success - 0.02f;

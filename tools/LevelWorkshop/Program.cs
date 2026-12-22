@@ -30,6 +30,7 @@ for (int k = 0; k < levels; k++)
             text.AppendLine($"   lookout {v.Name}: {v.Seconds:0.0} s away, sees {v.Seen:P0} of the danger (from the entrance {v.SeenFromEntrance:P0})");
         foreach (WayCost w in report.Ways)
             text.AppendLine($"   {w.Kind,-6} {w.Success,5:P0}  {w.Seconds,4:0} s (waiting {w.Waited,3:0})  dissolved {w.Dissolved,4:P0}  aspect {w.Aspect,3:0} ({w.Cuts:0.0} cuts)  stamina {w.Stamina,4:P0}{(w.Own ? "" : "  (just walked)")}");
+        text.AppendLine($"   without reading {report.Blind:P0}, without the land {report.Bare:P0}, waiting {report.WaitShare:P0}");
         text.AppendLine($"   difficulty {report.Difficulty:0.0}  playability {report.Playability:0.0}  {(report.Rejected.Count == 0 ? "OK" : "REJECTED: " + string.Join("; ", report.Rejected))}");
         if (report.Rejected.Count > 0) good = false;
     }

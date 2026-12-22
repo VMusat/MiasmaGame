@@ -20,9 +20,9 @@ public class DissolutionTests
     {
         float mist = SecondsToAssimilation(0.3f), fog = SecondsToAssimilation(1f), heart = SecondsToAssimilation(3f);
         Assert.True(mist > fog && fog > heart, $"mist {mist:0} s, fog {fog:0} s, heart {heart:0} s");
-        Assert.InRange(heart, 4f, 8f);
-        Assert.InRange(fog, 20f, 60f);
-        Assert.True(mist > 120f, $"mist assimilates in {mist:0} s: it should be slow");
+        Assert.InRange(heart, 1.5f, 3f);
+        Assert.InRange(fog, 5f, 12f);
+        Assert.True(mist > 45f, $"mist assimilates in {mist:0} s: it should be slow");
     }
 
     [Fact]

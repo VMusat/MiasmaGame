@@ -2,56 +2,86 @@
   "Name": "The River",
   "Land": {
     "Seed": 31,
-    "Size": 76,
+    "Size": 84,
     "BaseHeight": 6,
     "Roughness": 0.25,
     "Wood": 0.75,
     "Forms": [
       {
-        "Name": "bed",
-        "From": [38, 3],
-        "HalfWidth": 4,
-        "Slope": 3,
-        "Height": -3.4,
-        "To": [38, 73]
+        "Name": "bed 1",
+        "From": [25, 2],
+        "HalfWidth": 7,
+        "Slope": 5,
+        "Height": -1.7,
+        "To": [25, 82]
       },
       {
-        "Name": "ford",
-        "From": [35, 30],
-        "HalfWidth": 3,
-        "Slope": 8,
-        "Height": -3.4,
-        "To": [41, 30]
+        "Name": "bed 2",
+        "From": [42, 2],
+        "HalfWidth": 7,
+        "Slope": 5,
+        "Height": -1.7,
+        "To": [42, 82]
+      },
+      {
+        "Name": "bed 3",
+        "From": [59, 2],
+        "HalfWidth": 7,
+        "Slope": 5,
+        "Height": -1.7,
+        "To": [59, 82]
+      },
+      {
+        "Name": "west shoal",
+        "From": [33.5, 42],
+        "HalfWidth": 2.5,
+        "Slope": 5,
+        "Height": -0.3
+      },
+      {
+        "Name": "east shoal",
+        "From": [50.5, 42],
+        "HalfWidth": 2.5,
+        "Slope": 5,
+        "Height": -0.3
       }
     ],
     "Stands": [
       {
-        "Name": "bare bed",
-        "From": [38, 2],
-        "HalfWidth": 9,
-        "Fade": 3,
+        "Name": "bare bed 1",
+        "From": [25, 4],
+        "HalfWidth": 8,
+        "Fade": 2,
         "Density": 0,
-        "To": [38, 74]
+        "To": [25, 80]
+      },
+      {
+        "Name": "bare bed 2",
+        "From": [42, 4],
+        "HalfWidth": 8,
+        "Fade": 2,
+        "Density": 0,
+        "To": [42, 80]
+      },
+      {
+        "Name": "bare bed 3",
+        "From": [59, 4],
+        "HalfWidth": 8,
+        "Fade": 2,
+        "Density": 0,
+        "To": [59, 80]
       },
       {
         "Name": "ford",
-        "From": [22, 30],
-        "HalfWidth": 4,
+        "From": [14, 42],
+        "HalfWidth": 6,
         "Fade": 2,
         "Density": 0,
-        "To": [54, 30]
-      },
-      {
-        "Name": "log",
-        "From": [24, 43],
-        "HalfWidth": 2,
-        "Fade": 1,
-        "Density": 0,
-        "To": [52, 43]
+        "To": [70, 42]
       },
       {
         "Name": "mill",
-        "From": [17, 49],
+        "From": [12, 53],
         "HalfWidth": 7,
         "Fade": 2,
         "Density": 0
@@ -59,32 +89,32 @@
     ],
     "Rocks": [
       {
+        "Name": "mill floor",
+        "At": [12, 56],
+        "Size": [4, 3, 4],
+        "Yaw": 0
+      },
+      {
         "Name": "west abutment",
-        "At": [25, 43],
+        "At": [33.5, 49.5],
         "Size": [3, 1, 3.4],
         "Yaw": 0
       },
       {
         "Name": "east abutment",
-        "At": [51, 43],
+        "At": [50.5, 49.5],
         "Size": [3, 1, 3.4],
         "Yaw": 0
       },
       {
-        "Name": "mill floor",
-        "At": [17, 52],
-        "Size": [4, 3, 4],
-        "Yaw": 0
-      },
-      {
         "Name": "exit post north",
-        "At": [69.5, 32.6],
+        "At": [77.5, 38.6],
         "Size": [1, 4, 0.9],
         "Yaw": 12
       },
       {
         "Name": "exit post south",
-        "At": [69.5, 39.6],
+        "At": [77.5, 45.6],
         "Size": [1.1, 3.3, 0.9],
         "Yaw": -9
       }
@@ -92,8 +122,8 @@
     "Logs": [
       {
         "Name": "log over the river",
-        "From": [27, 43],
-        "To": [49, 43],
+        "From": [34.5, 49.5],
+        "To": [49.5, 49.5],
         "Radius": 0.6,
         "Lift": 0.35
       }
@@ -101,26 +131,34 @@
     "Walls": [
       {
         "Name": "mill wall south",
-        "From": [12, 56],
-        "To": [22, 56],
+        "From": [7, 60],
+        "To": [17, 60],
         "Height": 4,
         "Decay": 0.6,
         "Thickness": 1.2
       },
       {
-        "Name": "mill wall west",
-        "From": [12, 47],
-        "To": [12, 56],
-        "Height": 4,
-        "Decay": 0.8,
-        "Thickness": 1.2
+        "Name": "west pier",
+        "From": [31, 37.8],
+        "To": [36, 37.8],
+        "Height": 5,
+        "Decay": 0.25,
+        "Thickness": 1.6
+      },
+      {
+        "Name": "east pier",
+        "From": [48, 37.8],
+        "To": [53, 37.8],
+        "Height": 5,
+        "Decay": 0.25,
+        "Thickness": 1.6
       }
     ],
     "Steps": [
       {
         "Name": "mill steps",
-        "Foot": [17, 43.8],
-        "Top": [17, 50],
+        "Foot": [12, 47.8],
+        "Top": [12, 54],
         "Height": 3,
         "Width": 2.4
       }
@@ -130,64 +168,605 @@
   "Walls": [],
   "Springs": [
     {
-      "Name": "spring",
-      "Center": [38, 8],
-      "Radius": 7,
-      "Level": 6.2,
-      "Rate": 3,
+      "Name": "spring 1_1 a",
+      "Center": [25, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
       "Period": 14,
-      "Phase": 0
+      "Phase": 0.1,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_1 b",
+      "Center": [25, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.73,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_2 a",
+      "Center": [25, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.05,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_2 b",
+      "Center": [25, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.68,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_3 a",
+      "Center": [25, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_3 b",
+      "Center": [25, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.63,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_4 a",
+      "Center": [25, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.95,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_4 b",
+      "Center": [25, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.58,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_5 a",
+      "Center": [25, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.9,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 1_5 b",
+      "Center": [25, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.53,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_1 a",
+      "Center": [42, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.68,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_1 b",
+      "Center": [42, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.31,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_2 a",
+      "Center": [42, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.63,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_2 b",
+      "Center": [42, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.26,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_3 a",
+      "Center": [42, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.58,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_3 b",
+      "Center": [42, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.21,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_4 a",
+      "Center": [42, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.53,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_4 b",
+      "Center": [42, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.16,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_5 a",
+      "Center": [42, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.48,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 2_5 b",
+      "Center": [42, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.11,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_1 a",
+      "Center": [59, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.26,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_1 b",
+      "Center": [59, 8],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.89,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_2 a",
+      "Center": [59, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.21,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_2 b",
+      "Center": [59, 24],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.84,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_3 a",
+      "Center": [59, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.16,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_3 b",
+      "Center": [59, 39],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.79,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_4 a",
+      "Center": [59, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.11,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_4 b",
+      "Center": [59, 54],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.74,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_5 a",
+      "Center": [59, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.06,
+      "Share": 0.24
+    },
+    {
+      "Name": "spring 3_5 b",
+      "Center": [59, 70],
+      "Radius": 11,
+      "Level": 5,
+      "Rate": 8,
+      "Period": 14,
+      "Phase": 0.69,
+      "Share": 0.24
+    },
+    {
+      "Name": "west pier seal a",
+      "Center": [33.5, 42],
+      "Radius": 4.5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 14,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west pier seal b",
+      "Center": [33.5, 42],
+      "Radius": 4.5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 14,
+      "Phase": 0.5,
+      "Share": 0.5
+    },
+    {
+      "Name": "east pier seal a",
+      "Center": [50.5, 42],
+      "Radius": 4.5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 14,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east pier seal b",
+      "Center": [50.5, 42],
+      "Radius": 4.5,
+      "Level": 6,
+      "Rate": 16,
+      "Period": 14,
+      "Phase": 0.5,
+      "Share": 0.5
     }
   ],
   "Sinks": [
     {
-      "Name": "crack",
-      "Center": [38, 67],
-      "Radius": 7,
-      "Rate": 2,
+      "Name": "spring 1_1 crack",
+      "Center": [25, 8],
+      "Radius": 12,
+      "Rate": 1.4,
       "Rises": false,
       "Period": 0,
-      "Phase": 0
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 1_2 crack",
+      "Center": [25, 24],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 1_3 crack",
+      "Center": [25, 39],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 1_4 crack",
+      "Center": [25, 54],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 1_5 crack",
+      "Center": [25, 70],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 2_1 crack",
+      "Center": [42, 8],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 2_2 crack",
+      "Center": [42, 24],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 2_3 crack",
+      "Center": [42, 39],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 2_4 crack",
+      "Center": [42, 54],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 2_5 crack",
+      "Center": [42, 70],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 3_1 crack",
+      "Center": [59, 8],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 3_2 crack",
+      "Center": [59, 24],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 3_3 crack",
+      "Center": [59, 39],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 3_4 crack",
+      "Center": [59, 54],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "spring 3_5 crack",
+      "Center": [59, 70],
+      "Radius": 12,
+      "Rate": 1.4,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "west pier seal crack",
+      "Center": [33.5, 42],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    },
+    {
+      "Name": "east pier seal crack",
+      "Center": [50.5, 42],
+      "Radius": 5.5,
+      "Rate": 2.5,
+      "Rises": false,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
     }
   ],
   "Winds": [
     {
-      "Name": "current",
-      "Center": [38, 3],
+      "Name": "current 1",
+      "Center": [25, 20],
       "Radius": 10,
       "Kind": "Current",
-      "Strength": 4.25,
+      "Strength": 6,
       "Period": 14,
       "Phase": 0,
       "Direction": 1,
-      "To": [38, 70],
+      "To": [25, 66],
+      "Sheltered": false
+    },
+    {
+      "Name": "current 2",
+      "Center": [42, 20],
+      "Radius": 10,
+      "Kind": "Current",
+      "Strength": 6,
+      "Period": 14,
+      "Phase": 0,
+      "Direction": 1,
+      "To": [42, 66],
+      "Sheltered": false
+    },
+    {
+      "Name": "current 3",
+      "Center": [59, 20],
+      "Radius": 10,
+      "Kind": "Current",
+      "Strength": 6,
+      "Period": 14,
+      "Phase": 0,
+      "Direction": 1,
+      "To": [59, 66],
       "Sheltered": false
     }
   ],
   "Determined": [
     {
       "Name": "entrance",
-      "From": [9, 36],
-      "Radius": 7,
+      "From": [8, 42],
+      "Radius": 8,
       "Value": 1
     },
     {
       "Name": "exit",
-      "From": [67, 36],
-      "Radius": 8,
+      "From": [75, 42],
+      "Radius": 9,
+      "Value": 1
+    },
+    {
+      "Name": "west cairn",
+      "From": [33.5, 42],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "east cairn",
+      "From": [50.5, 42],
+      "Radius": 7,
       "Value": 1
     }
   ],
-  "Entrance": [9, 36],
-  "Exit": [67, 36],
+  "Entrance": [8, 42],
+  "Exit": [75, 42],
   "ExitRadius": 4,
   "Refuges": [
     {
+      "Name": "west pier",
+      "At": [33.5, 42],
+      "Radius": 1.5,
+      "Lookout": false
+    },
+    {
+      "Name": "east pier",
+      "At": [50.5, 42],
+      "Radius": 1.5,
+      "Lookout": false
+    },
+    {
       "Name": "mill",
-      "At": [17, 52],
+      "At": [12, 56],
       "Radius": 1.5,
       "Lookout": true
     }
   ],
+  "Pace": 1.9,
   "Settle": 40
 }

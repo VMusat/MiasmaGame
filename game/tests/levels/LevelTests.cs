@@ -54,7 +54,7 @@ public class LevelTests
         var group = forest.GetNode<CompanionGroup>("Companions");
         MiasmaSimulation sim = forest.Miasma.Simulation!;
         Check.True(run.Playing && !run.ErrandDone, "there is nothing to do in the level");
-        Check.Equal(80, sim.Grid.Size);
+        Check.Equal(forest.Level.Land.Size, sim.Grid.Size);
         CheckExtra.Above(100f, (float)(sim.Mass() + sim.Drained), "miasma there once it has settled (m³)");
         Vector3 entrance = forest.GetNode<DissolutionMeter>("Dissolution").RespawnPoint;
         CheckExtra.Below(1f, new Vector2(entrance.X - forest.Level.Entrance.X, entrance.Z - forest.Level.Entrance.Y).Length(), "from where one comes back to the entrance (m)");
@@ -93,8 +93,8 @@ public class LevelTests
         using var _ = runner;
         var signs = forest.GetNode<WindSigns>("WindSigns");
         MiasmaSimulation sim = forest.Miasma.Simulation!;
-        // Two seconds of game are 0.7 of miasma.
-        CheckExtra.Near(0.7f, signs.Ahead - (float)sim.Time, 0.01f, "how far ahead the signs go (s of miasma)");
+        // Two seconds of game are 0.7 of miasma, more where it lives faster.
+        CheckExtra.Near(0.7f * forest.Level.Pace, signs.Ahead - (float)sim.Time, 0.01f, "how far ahead the signs go (s of miasma)");
         Go(forest, new(24f, 60f));
         WindNode eye = forest.Level.Winds[0];
         // It comes in at a lull; a while later it blows its hardest.

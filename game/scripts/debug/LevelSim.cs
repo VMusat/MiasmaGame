@@ -19,8 +19,8 @@ namespace MiasmaGame.DebugTools;
 /// <summary>
 /// A simulated player in a level (scripts/playsim.ps1 -Scene LevelSim -Level lung), in the whole game: its body, its
 /// companions, the real Cut. It plans like the ones of the map (tools/LevelWorkshop), so that the two can be compared.
-/// PLAY_STYLE: patient (has watched the cycle), cutter (foresees 8 s, as Read does, and opens its way) or hurried (runs,
-/// and only sees the present); PLAY_CHANCE: who comes, when it starts and how it misses. Prints one PLAY line.
+/// PLAY_STYLE: patient (reads 8 s ahead and remembers the cycle), cutter (reads and opens its way), and three that only see
+/// the present: newcomer (walks), slasher (cuts) and hurried (runs); PLAY_CHANCE: who comes, when it starts and how it misses. Prints one PLAY line.
 /// </summary>
 public partial class LevelSim : Node
 {
@@ -50,7 +50,9 @@ public partial class LevelSim : Node
     private bool _done;
     private readonly bool _trace = OS.GetEnvironment("PLAY_TRACE").Length > 0;
 
-    private bool Cuts => _style == "cutter";
+    // cutter and patient foresee; slasher, newcomer and hurried only see what is there.
+    private bool Cuts => _style is "cutter" or "slasher";
+    private bool Reads => _style is "cutter" or "patient" or "reader";
 
     public override void _Ready()
     {
@@ -78,9 +80,10 @@ public partial class LevelSim : Node
         _who = _style switch
         {
             "hurried" => new Crossers(6.4f, 0.35f, 0.4f, logs, 1.5f),
-            "cutter" => new Crossers(4.3f, 0.12f, 0.4f, logs, 2.5f),
+            "cutter" or "slasher" => new Crossers(4.3f, 0.12f, 0.4f, logs, 2.5f),
+            "newcomer" => new Crossers(4.3f, 0.1f, 0.4f, logs, 1.5f),
             // It keeps its people in mind: they walk several metres behind.
-            _ => new Crossers(4.3f, 0.08f, logs ? 1f : 0.4f, logs, 3.5f),
+            _ => new Crossers(4.3f, 0.12f, logs ? 1f : 0.4f, logs, 2.5f),
         };
         int[] goals = [_solver.NodeAt(level.Exit)];
         if (level.Errand is { } errand) goals = [_solver.NodeAt(errand), .. goals];
@@ -160,19 +163,25 @@ public partial class LevelSim : Node
     {
         int goal = Goal, node = _solver.NodeAt(new NVector2(here.X, here.Z), raised: _group.LeaderRaisedAt >= 0);
         MiasmaSimulation sim = _forest.Miasma.Simulation!;
-        double from = _cycle is null ? 0.0 : _cycleClock;
-        Forecast forecast = _cycle ?? (Cuts ? Ahead(sim, 8f, false) : new Forecast([(float[])sim.Density.Clone()], 1f, false));
+        Forecast forecast = Reads ? Ahead(sim, 8f, false) : new Forecast([(float[])sim.Density.Clone()], 1f, false);
+        if (_cycle is not null)
+        {
+            // After what it reads, what it remembers of the cycle.
+            var frames = new List<float[]>(forecast.Frames);
+            while (frames.Count < 160) frames.Add(_cycle.Frames[_cycle.IndexAt(_cycleClock + frames.Count * FrameSeconds)]);
+            forecast = new Forecast(frames, FrameSeconds, false);
+        }
         float straight = _secondsTo[goal][node], within = goal == _goals.Length - 1 ? _forest.Level.ExitRadius * 0.4f : 1.5f, now = _meter.State.Value;
-        float horizon = straight * 1.3f + (_cycle is not null ? 45f : Cuts ? 10f : 3f);
+        float horizon = straight * 1.3f + (_cycle is not null ? 45f : Reads ? 10f : 3f);
         float limit = Mathf.Max(_who.Limit, Mathf.Min(0.95f, now + 0.08f));
         bool going = _time < _committed;
-        _plan = going ? _solver.Find(node, _goals[goal], forecast, from, _who with { Limit = 0.6f }, straight + 2f, within, now, secondsTo: _secondsTo[goal]) : null;
-        _plan ??= _solver.Find(node, _goals[goal], forecast, from, _who with { Limit = limit }, horizon, within, now, settle: true, secondsTo: _secondsTo[goal]);
-        _plan ??= _solver.Find(node, _goals[goal], forecast, from, _who with { Limit = 1f }, horizon, within, now, settle: true, secondsTo: _secondsTo[goal]);
+        _plan = going ? _solver.Find(node, _goals[goal], forecast, 0, _who with { Limit = 0.6f }, straight + 2f, within, now, secondsTo: _secondsTo[goal]) : null;
+        _plan ??= _solver.Find(node, _goals[goal], forecast, 0, _who with { Limit = limit }, horizon, within, now, settle: true, secondsTo: _secondsTo[goal]);
+        _plan ??= _solver.Find(node, _goals[goal], forecast, 0, _who with { Limit = 1f }, horizon, within, now, settle: true, secondsTo: _secondsTo[goal]);
         _planned = _time;
         bool waits = _plan is { Count: > 1 } && Flat(CompanionGroup.Scene(_plan[1].Position), CompanionGroup.Scene(_plan[0].Position)) < 0.1f;
         _late = (float)_random.NextDouble() * (waits ? 0.6f : 0.15f);
-        _replan = _cycle is not null ? 5f : 1.5f;
+        _replan = _cycle is not null ? 2.5f : 1.5f;
         if (!Cuts || going || _concentration.CooldownLeft > 0 || _player.State != MobilityState.Grounded) return;
         bool gets = _plan is { Count: > 0 } && Flat(CompanionGroup.Scene(_plan[^1].Position), CompanionGroup.Scene(_solver.PositionOf(_goals[goal]))) <= within + 0.1f;
         if (!gets || _plan![^1].Seconds - straight > 3f) OpenAWay(node, goal, straight, here);
@@ -228,7 +237,7 @@ public partial class LevelSim : Node
                 _concentration.FinishStroke();
                 _cuts++;
                 if (_concentration.LastStroke != StrokeKind.Line || _concentration.LastPlan.Empty) _empty++;
-                else _committed = _time + 7f;
+                else if (!Reads) _committed = _time + 7f; // whoever reads goes when it is best to
                 if (_trace) GD.Print($"T {_time:0.0} stroke {_concentration.LastStroke} {_concentration.LastPlan}");
                 Next(4);
                 break;

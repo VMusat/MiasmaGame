@@ -38,7 +38,13 @@ public partial class LevelDressing : Node3D
         Branches.Shader = GD.Load<Shader>("res://shaders/branches.gdshader");
         List<TreeTrunk> trees = [.. level.World.Trees, .. AddBeyond(level)];
         PlantTrees(level, trees);
-        foreach (MiasmaSpring spring in level.Springs) AddVent(level, spring.Center, spring.Radius, spring.Pulse, comesOut: true);
+        // Several waves can come out of one crack; and where a cairn or a lantern holds, it stays shut and dark.
+        foreach (IGrouping<NVector2, MiasmaSpring> crack in level.Springs.GroupBy(s => s.Center))
+        {
+            MiasmaSpring[] waves = [.. crack];
+            float held = level.Determined.Select(d => d.At(crack.Key)).DefaultIfEmpty(0f).Max();
+            if (held < 0.5f) AddVent(level, crack.Key, waves[0].Radius, time => waves.Max(w => w.Pulse(time)), comesOut: true);
+        }
         foreach (MiasmaSink sink in level.Sinks)
         {
             if (!level.Springs.Any(s => NVector2.Distance(s.Center, sink.Center) < 2f)) AddVent(level, sink.Center, sink.Radius, sink.Pulse, comesOut: false);
@@ -185,7 +191,7 @@ public partial class LevelDressing : Node3D
         OmniLight3D? light = null;
         if (comesOut)
         {
-            light = new OmniLight3D { Position = On(level, at, 1.6f), OmniRange = radius * 1.4f, LightColor = new Color(0.6f, 0.82f, 1f), LightEnergy = 0f, LightVolumetricFogEnergy = 1.2f };
+            light = new OmniLight3D { Position = On(level, at, 1.6f), OmniRange = radius * 1.15f, LightColor = new Color(0.6f, 0.82f, 1f), LightEnergy = 0f, LightVolumetricFogEnergy = 1.2f };
             AddChild(light);
         }
         _vents.Add((material, light, pulse));
@@ -200,7 +206,9 @@ public partial class LevelDressing : Node3D
         {
             float on = pulse(time);
             material.EmissionEnergyMultiplier = 0.15f + 2.2f * on;
-            if (light is not null) light.LightEnergy = 1.6f * on;
+            if (light is null) continue;
+            light.LightEnergy = 1.6f * on;
+            light.Visible = on > 0.03f; // a level can have two dozen
         }
     }
 

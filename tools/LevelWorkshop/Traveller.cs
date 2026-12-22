@@ -5,17 +5,26 @@ namespace MiasmaGame.Workshop;
 
 /// <summary>A kind of simulated player: what it knows, what it dares and how it gets by.</summary>
 /// <param name="Ahead">Seconds ahead it foresees (Read shows 8); 0 = it only sees the present and takes it to stay.</param>
-/// <param name="KnowsCycle">It has watched the cycle and knows it by heart.</param>
+/// <param name="KnowsCycle">It has watched the cycle and knows what comes after what it reads.</param>
 /// <param name="Limit">Dissolution it is ready to reach (0..1).</param>
 /// <param name="Reaction">Most seconds late it acts each time.</param>
 /// <param name="Cuts">It opens its way when it finds it shut.</param>
 public sealed record Profile(string Name, string Way, float Speed, float Climb, bool Logs, float Limit, float Ahead, bool KnowsCycle, float Reaction, bool Cuts)
 {
+    public const float Walk = 4.5f;
+
+    /// <summary>Does it know what comes, because it reads or has watched the cycle?</summary>
+    public bool Foresees => KnowsCycle || Ahead > 0f;
+
     public static readonly Profile[] All =
     [
-        new("patient", "wait", 4.5f, 1f, false, 0.1f, 0f, true, 0.8f, false),
+        new("patient", "wait", 4.5f, 1f, false, 0.1f, 8f, true, 0.8f, false),
+        new("reader", "read", 4.5f, 1f, false, 0.1f, 8f, false, 0.6f, false),
         new("climber", "climb", 4.5f, 1.9f, true, 0.04f, 8f, false, 0.6f, false),
         new("cutter", "cut", 4.5f, 1f, false, 0.12f, 8f, false, 0.6f, true),
+        // The rest see only what is there now: they must not get through often.
+        new("newcomer", "look", 4.5f, 1f, false, 0.1f, 0f, false, 0.8f, false),
+        new("slasher", "slash", 4.5f, 1f, false, 0.12f, 0f, false, 0.6f, true),
         new("hurried", "run", 7f, 1.9f, false, 0.35f, 0f, false, 0.4f, false),
         new("careless", "force", 4.5f, 1f, false, 0.7f, 0f, false, 1.2f, false),
     ];
@@ -48,7 +57,7 @@ public static class Traveller
         sim.Step(skip);
         var cuts = new CutForces();
         double clock = skip * Step;
-        var who = new Crossers(profile.Speed, profile.Limit, profile.Climb, profile.Logs);
+        var who = new Crossers(profile.Speed, profile.Limit, profile.Climb, profile.Logs, profile.Foresees ? 2.2f : 1.5f); // who knows leaves some room
         int[] goals = level.Errand is { } errand ? [solver.NodeAt(errand, true), solver.NodeAt(level.Exit)] : [solver.NodeAt(level.Exit)];
         int goal = 0, node = solver.NodeAt(level.Entrance);
         float[][] secondsTo = [.. goals.Select(g => solver.SecondsTo(g, who))];
@@ -58,6 +67,8 @@ public static class Traveller
         float time = 0f, waited = 0f, worst = 0f, power = Power, cooldown = 0f, running = 0f;
         int cutCount = 0, climbs = 0;
         bool raised = false;
+        float breath = 1f; // stamina: 14 s of running; out of it, it walks until it has some back
+        bool winded = false;
         float committed = 0f; // having paid for a way, it follows it through
         Vector3 at = solver.PositionOf(node);
         List<TimedStep>? plan = null;
@@ -87,7 +98,7 @@ public static class Traveller
                 plan ??= solver.Find(node, goals[goal], forecast, from, who with { Limit = 1f }, horizon, within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
                 planned = time;
                 late = (float)random.NextDouble() * profile.Reaction * (plan is { Count: > 1 } && plan[1].Position == plan[0].Position ? 1f : 0.25f);
-                replan = profile.KnowsCycle ? 6f : time < committed ? MathF.Max(0.3f, MathF.Min(cooldown + 0.05f, 2f)) : 2f;
+                replan = profile.KnowsCycle ? 2f : time < committed ? MathF.Max(0.3f, MathF.Min(cooldown + 0.05f, 2f)) : 2f;
                 bool gets = plan is { Count: > 0 } && Near(plan[^1].Position, goals[goal], within);
                 // It would rather pay than stand about or go round.
                 float longer = plan is { Count: > 0 } ? plan[^1].Seconds - secondsTo[goal][node] : 0f;
@@ -123,7 +134,13 @@ public static class Traveller
             }
             float moved = Vector3.Distance(before, at);
             if (moved < 0.01f) waited += Step;
-            else if (profile.Speed > 5f) running += Step;
+            else if (profile.Speed > 5f && !winded) running += Step;
+            if (profile.Speed > 5f)
+            {
+                breath = Math.Clamp(breath + (moved < 0.01f || winded ? Step / 10f : -Step / 14f), 0f, 1f);
+                winded = breath <= 0f || winded && breath < 0.3f;
+                if (winded && moved >= 0.01f) late += Step * (1f - Profile.Walk / profile.Speed);
+            }
             leader.Update(Thickness(at, out float lift), lift, Step);
             trail.Enqueue(at);
             Vector3 behind = trail.Count * Step > FollowerBehind ? trail.Dequeue() : trail.Peek();
@@ -159,11 +176,6 @@ public static class Traveller
         Forecast Know(out double from)
         {
             from = 0;
-            if (profile.KnowsCycle)
-            {
-                from = clock;
-                return cycle;
-            }
             if (profile.Ahead <= 0f) return new Forecast([(float[])sim.Density.Clone()], Recording.FrameSeconds, false);
             sim.CopyTo(scratch!);
             cuts.CopyTo(scratchCuts);
@@ -177,6 +189,8 @@ public static class Traveller
                 }
                 frames.Add((float[])scratch!.Density.Clone());
             }
+            // After what it reads, what it remembers of the cycle.
+            for (int k = frames.Count; profile.KnowsCycle && k < 160; k++) frames.Add(cycle.Frames[cycle.IndexAt(clock + k * Recording.FrameSeconds)]);
             return new Forecast(frames, Recording.FrameSeconds, false);
         }
 
@@ -201,12 +215,36 @@ public static class Traveller
             if (way.Length() < 2f) return;
             way = Vector2.Normalize(way);
             Vector2 end = start + way * CutLength;
-            cuts.Start(start, end, new CutStrength().With(1f, MiasmaWall.ClosingAlong(level.Walls, start, end)));
+            CutStrength strength = new CutStrength().With(1f, level.Pace * MiasmaWall.ClosingAlong(level.Walls, start, end));
+            if (profile.Ahead > 0f && !Helps(start, end, strength)) return;
+            cuts.Start(start, end, strength);
             power -= CutCost;
             cutCount++;
             cooldown = CutCooldown;
-            committed = time + 7f;
+            committed = profile.Ahead > 0f ? 0f : time + 7f; // whoever reads goes when it is best to
             replan = 0.5f; // looks again once it has opened
+        }
+
+        // Whoever reads sees the Cut before making it: is it worth more than waiting?
+        bool Helps(Vector2 start, Vector2 end, CutStrength strength)
+        {
+            sim.CopyTo(scratch!);
+            cuts.CopyTo(scratchCuts);
+            scratchCuts.Start(start, end, strength);
+            var frames = new List<float[]>();
+            for (int k = 0; k <= (int)(profile.Ahead / Recording.FrameSeconds); k++)
+            {
+                frames.Add((float[])(k == 0 ? new float[sim.Density.Length] : scratch!.Density).Clone());
+                for (int s = 0; s < Recording.StepsPerFrame; s++)
+                {
+                    scratchCuts.Apply(scratch!, Step);
+                    scratch!.Step();
+                }
+            }
+            float within = goal == goals.Length - 1 ? level.ExitRadius * 0.7f : 1.5f;
+            List<TimedStep>? way = solver.Find(node, goals[goal], new Forecast(frames, Recording.FrameSeconds, false), 0, who with { Limit = MathF.Max(profile.Limit, leader.Value + 0.12f) }, profile.Ahead, within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
+            float LeftAfter(List<TimedStep>? p) => p is not { Count: > 0 } ? float.PositiveInfinity : secondsTo[goal][NodeOf(p[^1].Position)] + p[^1].Seconds;
+            return LeftAfter(way) < LeftAfter(plan) - 1f;
         }
     }
 
