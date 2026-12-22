@@ -29,6 +29,8 @@
 | Scars swim over a moving arm | The marks shader used the posed `VERTEX` | The standing position travels in UV and UV2.x |
 | A limb disappears at the edge of the screen | The mesh's box is that of the standing body | `CustomAabb` |
 
+- **Standing on a log is not standing at its edge.** Its side is about 0.3 m lower than its top: a place to stand worked out from the edge is inside the wood and every sweep from it fails. Take the place from the top and the edge only for the hands (`CompanionHelp`, 2026-12-22).
+
 ## Capturing
 `BodyStage.tscn` plays one action after another, seen close from the side; the variable `BODY_SCENES="4,9"` plays only those (1.6 s each).
 

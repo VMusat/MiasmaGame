@@ -27,6 +27,9 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | **E** junto a un colgado: subirlo | 2026-12-22 · «Companions on edge» | ¿Llegas a tiempo? (12–28 s según su aguante) | Se sube; si nadie va, resbala y sigue desde abajo | `CompanionHelp`, aguante del perfil |
 | **E** desde arriba: izar a quien no puede trepar (hasta 2,6 m) | 2026-12-22 · «Companions on edge» | ¿Se descubre? ¿Se entiende que hay que asomarse al borde? | El peregrino sube a la roca de 1,7 m; izar a alguien al tronco es también llevarlo hasta el otro lado (añadido en «Simulated players») | `CompanionHelp` |
 | **E** junto a quien no ve camino: acompañarlo por el tronco | 2026-12-22 · «Companions on edge» | ¿Gusta como momento de grupo o es un trámite? | Cruza si no corres | `CompanionHelp`, `CompanionBrain.BeLed` |
+| En el tronco, jugador y acompañantes se atraviesan al cruzarse | 2026-12-22 · visto en las partidas simuladas | ¿Molesta? ¿Mejor que se aparten, o que se agachen para dejarte pasar? | Pasa al volver atrás por alguien | `CompanionBrain.KeepRoom` |
+
+**Partidas simuladas** (`scripts/playsim.ps1`, 60 partidas, 2026-12-22): con cuidado o andando se llega siempre con los dos acompañantes (40 de 40); corriendo se deja a alguien atrás en una de cada tres. Tiempos medios: 24 s corriendo, 29–47 s andando, 83–86 s con cuidado. **Sin ver ni simular:** el final de la voltereta y el resbalón en cuestas del mapa real.
 
 ## Hito 6, bloque A · Acompañantes con carácter
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
