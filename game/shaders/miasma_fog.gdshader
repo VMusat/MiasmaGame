@@ -15,9 +15,16 @@ uniform float base_density = 1.6;
 uniform float thin_share = 0.35;
 // Half-height of the soft top of the base layer (m).
 uniform float soft_top = 0.2;
-// The high layer is a faint haze, densest just over the base.
-uniform float high_density = 0.06;
-uniform vec3 base_albedo : source_color = vec3(0.74, 0.76, 0.8);
+// The two layers must be told apart at a glance (Valentin, 2026-12-22): the base layer, the one that harms, is pale,
+// cold and faintly lit from within, with a marked surface; the high one is a neutral grey haze that keeps its body up to
+// high_fade of its height and then thins out. Just over the base it is clearer (high_gap, m), so the surface stands out.
+uniform float high_density = 0.17;
+uniform float high_fade = 0.6;
+uniform float high_gap = 1.2;
+uniform vec3 base_albedo : source_color = vec3(0.9, 0.95, 1.0);
+// Light the base layer gives off (per unit of its density, so thin mist glows less); stronger near its surface.
+uniform vec3 glow_color : source_color = vec3(0.72, 0.88, 1.0);
+uniform float glow = 0.1;
 // Iridescent sheen (vault: grey, with iridescent edges where it is dense): only from this thickness (m), near the
 // top of the layer and where its thickness changes (its edges). The body stays grey.
 uniform float iridescence = 0.1;
@@ -26,7 +33,7 @@ uniform float iridescence_from = 1.0;
 uniform vec3 camera_position = vec3(0.0);
 uniform float iridescence_near = 4.0;
 uniform float iridescence_far = 12.0;
-uniform vec3 high_albedo : source_color = vec3(0.6, 0.63, 0.68);
+uniform vec3 high_albedo : source_color = vec3(0.56, 0.54, 0.54);
 
 // The wake the character leaves (Valentin, 2026-12-21: slight, ~1 m, closes right behind, does not protect): only
 // visual. Recent positions (xyz) and how open the fog still is there (w, 1 = fully open, 0 = closed), set every
@@ -57,7 +64,8 @@ void fog() {
 
 	float span = max(high - top, 0.01);
 	float above = clamp((y - top) / span, 0.0, 1.0);
-	float in_high = step(top, y) * step(y, high) * (1.0 - above) * smoothstep(0.3, 1.0, high - top);
+	float in_high = step(top, y) * (1.0 - smoothstep(high_fade, 1.0, above)) * smoothstep(0.3, 1.0, high - top);
+	in_high *= mix(1.0, smoothstep(0.0, high_gap, y - top), present);
 	float haze = high_density * in_high;
 
 	float cell = 1.0 / grid_size;
@@ -71,6 +79,8 @@ void fog() {
 	vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67)));
 
 	DENSITY = base + haze;
+	float surface = 1.0 - smoothstep(0.0, 0.6, abs(top - y));
 	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
+	EMISSION += glow_color * glow * base * mix(0.5, 1.0, surface);
 	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }

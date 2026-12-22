@@ -24,7 +24,7 @@ public class FogTests
         Check.True(fog.Visible, "the fog is hidden at start");
         Check.True(env.VolumetricFogEnabled, "volumetric fog is off");
         Check.True(fog.Volume is not null, "no fog volume after the first steps");
-        Check.Equal(new Vector3(128, 30, 128), fog.Volume!.Size);
+        Check.Equal(new Vector3(128, 36, 128), fog.Volume!.Size);
         Check.True(fog.Volume.Material is ShaderMaterial, "the fog volume has no fog shader");
 
         // The high layer follows the base: over a pocket it is above the base's top, and never below anywhere.

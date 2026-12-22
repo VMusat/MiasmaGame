@@ -18,8 +18,8 @@ public partial class MiasmaFogView : Node3D
 {
     private static readonly StringName ActionLayer = "miasma_layer";
     private const string ShaderPath = "res://shaders/miasma_fog.gdshader";
-    // The box: the whole map, from under the lowest ground to over the highest haze (ground 1.3–10.9 m, haze ≤ 15 m).
-    private const float BoxBottom = 0f, BoxTop = 30f;
+    // The box: the whole map, from under the lowest ground to over the highest haze (ground 1.3–10.9 m, haze ≤ 20 m over the base).
+    private const float BoxBottom = 0f, BoxTop = 36f;
 
     [Export] public MiasmaSystem? Miasma;
     /// <summary>The provisional layer, shown instead of the fog with F8.</summary>

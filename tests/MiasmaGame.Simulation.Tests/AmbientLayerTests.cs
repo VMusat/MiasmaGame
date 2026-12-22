@@ -48,7 +48,8 @@ public class AmbientLayerTests
             if (flat.Forest[i] > flat.Forest[forest]) forest = i;
         }
         float openRise = layer.Top[open] - 1.5f, forestRise = layer.Top[forest] - 1.5f;
-        Assert.True(Math.Abs(openRise - 3f) < 0.01f, $"open rise {openRise:0.00} m, expected 3");
+        float expected = AmbientLayerSettings.Default.OpenHeight;
+        Assert.True(Math.Abs(openRise - expected) < 0.01f, $"open rise {openRise:0.00} m, expected {expected}");
         Assert.True(forestRise > openRise + 5f, $"forest rise {forestRise:0.00} m vs open {openRise:0.00} m");
     }
 

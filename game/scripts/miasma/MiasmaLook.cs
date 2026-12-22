@@ -19,15 +19,22 @@ public partial class MiasmaLook : Resource
     [Export] public float ThinShare = 0.35f;
     /// <summary>Half-height (m) of the soft top of the layer.</summary>
     [Export] public float SoftTop = 0.2f;
-    [Export] public Color BaseColor = new(0.74f, 0.76f, 0.8f);
+    [Export] public Color BaseColor = new(0.9f, 0.95f, 1f);
+    /// <summary>Cold light the harmful layer gives off, so it stands out from the grey haze over it (Valentin, 2026-12-22).</summary>
+    [Export] public float Glow = 0.1f;
+    [Export] public Color GlowColor = new(0.72f, 0.88f, 1f);
     /// <summary>Strength of the iridescent sheen on the dense miasma's top and edges, and the thickness (m) it starts at.</summary>
     [Export] public float Iridescence = 0.1f;
     [Export] public float IridescenceFrom = 1f;
 
     [ExportGroup("High layer")]
-    /// <summary>Extinction per metre of the high ambient haze, densest just over the base.</summary>
-    [Export] public float HighDensity = 0.15f;
-    [Export] public Color HighColor = new(0.6f, 0.63f, 0.68f);
+    /// <summary>Extinction per metre of the high ambient haze: neutral grey, only for the mood, it does no harm.</summary>
+    [Export] public float HighDensity = 0.17f;
+    [Export] public Color HighColor = new(0.56f, 0.54f, 0.54f);
+    /// <summary>Share of its height up to which it keeps its full body (0..1).</summary>
+    [Export] public float HighFade = 0.6f;
+    /// <summary>Clearer band (m) just over the harmful layer, so its surface reads.</summary>
+    [Export] public float HighGap = 1.2f;
     /// <summary>Height (m) it rises over a full base layer in the open, and among trees.</summary>
     [Export] public float HighOpen = A.OpenHeight;
     [Export] public float HighForest = A.ForestHeight;
@@ -64,6 +71,10 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("iridescence_from", IridescenceFrom);
         material.SetShaderParameter("high_density", HighDensity);
         material.SetShaderParameter("high_albedo", HighColor);
+        material.SetShaderParameter("high_fade", HighFade);
+        material.SetShaderParameter("high_gap", HighGap);
+        material.SetShaderParameter("glow", Glow);
+        material.SetShaderParameter("glow_color", GlowColor);
         material.SetShaderParameter("wake_radius", WakeRadius);
         material.SetShaderParameter("wake_depth", WakeDepth);
     }

@@ -2,7 +2,7 @@ namespace MiasmaGame.Simulation;
 
 /// <summary>Tuning of the <see cref="AmbientLayer"/>.</summary>
 /// <param name="OpenHeight">Height (m) the high layer rises above a full base layer in the open.</param>
-/// <param name="ForestHeight">Height (m) it rises among trees (vault: ✦ up to 8–15 m).</param>
+/// <param name="ForestHeight">Height (m) it rises among trees (Valentin, 2026-12-22: higher, up to the treetops).</param>
 /// <param name="CoverFrom">Base thickness (m) below which there is no high layer.</param>
 /// <param name="CoverFull">Base thickness (m) from which the high layer reaches its full height.</param>
 /// <param name="BlurRadius">Smoothing radius in cells: the high layer is a soft hood, not the base's shape.</param>
@@ -11,8 +11,8 @@ namespace MiasmaGame.Simulation;
 /// <param name="FrostFull">Base thickness (m) that leaves full frost.</param>
 /// <param name="FrostFade">Share of the frost that melts per update once the miasma has gone (0.005 at 10 Hz ≈ 20 s).</param>
 public sealed record AmbientLayerSettings(
-    float OpenHeight = 3f,
-    float ForestHeight = 10f,
+    float OpenHeight = 6f,
+    float ForestHeight = 20f,
     float CoverFrom = 0.05f,
     float CoverFull = 1f,
     int BlurRadius = 4,
