@@ -140,9 +140,12 @@ public partial class WorldBuilder : Node3D
         var body = new StaticBody3D { Name = "TrunkColliders", CollisionLayer = PhysicsLayers.Trees, CollisionMask = 0 };
         foreach (TreeTrunk t in trees)
         {
+            // The node keeps the shape; letting go of the C# side at once spares over a thousand loose references, which
+            // crashed Godot when it closed soon after (2026-12-22).
+            using var trunk = new CylinderShape3D { Radius = t.Radius, Height = t.Height };
             body.AddChild(new CollisionShape3D
             {
-                Shape = new CylinderShape3D { Radius = t.Radius, Height = t.Height },
+                Shape = trunk,
                 Position = ToGodot(t.Base) + new Vector3(0f, t.Height * 0.5f, 0f),
             });
         }

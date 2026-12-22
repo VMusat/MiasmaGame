@@ -21,7 +21,7 @@ public partial class BodyStage : Node
     private double _time;
     private int _scene = -1;
     private int _tick;
-    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
     private BodyRig _rig = null!;
 
     public override void _Ready()
@@ -48,7 +48,7 @@ public partial class BodyStage : Node
 
     private Vector3 Start(int scene)
     {
-        if (scene == 6)
+        if (scene is 6 or 14)
         {
             Obstacle log = _forest.World.Obstacle("log_bridge");
             System.Numerics.Vector3 p = System.Numerics.Vector3.Lerp(log.Start, log.End, 0.3f);
@@ -57,6 +57,8 @@ public partial class BodyStage : Node
         return scene switch
         {
             0 or 1 or 2 or 8 or 9 or 10 => Before("ledge_1.2", 14f),
+            15 => new Vector3(94.6f, _forest.World.Obstacle("drop_platform").Center.Y + 1.52f, 23.5f),
+            16 => new Vector3(98.4f, _forest.World.Obstacle("drop_platform").Center.Y + 1.52f, 23.5f),
             11 => new Vector3(94f, _forest.World.Obstacle("drop_platform").Center.Y + 1.52f, 19.6f),
             3 => Before("ledge_0.4", 3f),
             4 => Before("ledge_1.7", 1.6f),
@@ -86,12 +88,16 @@ public partial class BodyStage : Node
         bool busy = _tick is >= 14 and <= 78;
         _rig.Reaching = busy && scene == 9 ? _player.GlobalPosition + new Vector3(3f - 6f * (_tick - 14) / 64f, 1.5f, -6f) : null;
         _rig.Helping = busy && scene == 10 ? _player.GlobalPosition + new Vector3(0f, 0f, -0.7f) : null;
-        Vector3 ahead = scene == 6 ? Vector3.Right : Vector3.Forward;
+        Vector3 ahead = scene is 6 or 14 ? Vector3.Right : scene is 15 or 16 ? Vector3.Left : Vector3.Forward;
         _player.Command = scene switch
         {
             0 or 9 or 10 => new CharacterCommand { Look = ahead },
             8 => new CharacterCommand { Move = _tick < 48 ? ahead : -ahead },
-            2 => new CharacterCommand { Move = ahead, Sprint = true },
+            // 6 with care, 14 without (it falls), 15 an edge climbed down, 16 run into.
+            6 => new CharacterCommand { Move = ahead, Steady = true },
+            14 => new CharacterCommand { Move = ahead + (_tick > 30 ? new Vector3(0f, 0f, 0.7f) : Vector3.Zero) },
+            15 => new CharacterCommand { Move = _tick is > 40 and < 44 ? default : ahead, Steady = _tick >= 44 },
+            16 or 2 => new CharacterCommand { Move = ahead, Sprint = true },
             4 or 12 or 13 => new CharacterCommand { Move = ahead * (_tick < 170 ? 1f : 0f), JumpPressed = _tick == 12 },
             7 => new CharacterCommand { Move = ahead, Sprint = true, JumpPressed = _tick == 30 },
             _ => new CharacterCommand { Move = ahead * (_tick > 6 ? 1f : 0f) },
@@ -101,7 +107,7 @@ public partial class BodyStage : Node
     public override void _Process(double delta)
     {
         Vector3 at = _player.GetGlobalTransformInterpolated().Origin + new Vector3(0f, 0.9f, 0f);
-        Vector3 from = _scene == 6 ? new Vector3(1.6f, 0.7f, 5f) : new Vector3(5f, 0.7f, -1.6f);
+        Vector3 from = _scene is 6 or 14 or 15 or 16 ? new Vector3(1.6f, 0.7f, 5f) : new Vector3(5f, 0.7f, -1.6f);
         _camera.LookAtFromPosition(at + from, at);
     }
 }

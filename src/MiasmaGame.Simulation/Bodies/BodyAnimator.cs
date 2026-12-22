@@ -40,6 +40,10 @@ public struct BodyInput
     public float GestureRate { get; set; }
     /// <summary>0..1, a nod of the head.</summary>
     public float Nod { get; set; }
+    /// <summary>Losing balance: horizontal, towards where it is falling; length 1 = lost.</summary>
+    public Vector3 Lean { get; set; }
+    /// <summary>Walking with care: a little lower, arms out.</summary>
+    public bool Careful { get; set; }
 }
 
 /// <summary>
@@ -57,8 +61,8 @@ public sealed class BodyAnimator
     private readonly Stride _stride;
     private BodyAction _action;
     private bool _started;
-    private Vector3 _velocity, _push;
-    private float _crouch, _crouchSpeed, _gesture, _airTime, _fall, _time, _drop;
+    private Vector3 _velocity, _push, _lean;
+    private float _crouch, _crouchSpeed, _gesture, _airTime, _fall, _time, _drop, _careful;
     private BodyGesture _lastGesture;
 
     public BodyAnimator(BodyShape shape)
@@ -86,7 +90,8 @@ public sealed class BodyAnimator
         {
             _velocity = input.Velocity;
             _push = Vector3.Zero;
-            _crouch = _crouchSpeed = _drop = 0f;
+            _crouch = _crouchSpeed = _drop = _careful = 0f;
+            _lean = Vector3.Zero;
         }
         Vector3 local = ToLocal(input.Velocity, input.Yaw);
         Vector3 gained = ToLocal(input.Velocity - _velocity, input.Yaw) / dt;
@@ -165,9 +170,15 @@ public sealed class BodyAnimator
             Set(Part.KneeL + k, new Vector3((k == 0 ? -0.12f : 0.12f) - MathF.Sin(yaw) * 0.6f, 0.15f, -1f));
         }
 
+        // Balance: the trunk goes with the fall, the hips the other way, the arms out and round.
+        _lean += (ToLocal(input.Lean, input.Yaw) - _lean) * (1f - MathF.Exp(-14f * dt));
+        _careful += ((input.Careful ? 1f : 0f) - _careful) * (1f - MathF.Exp(-7f * dt));
+        float unsteady = MathF.Min(1f, _lean.Length());
+        float crouch = MathF.Max(_crouch, 0.05f * _careful + 0.07f * unsteady);
+
         // Hips: up and down twice per stride, low enough for the foot on the ground to reach.
         float bob = MathF.Cos(2f * turn - 2f * MathF.Tau * 0.5f * Stride.Ground(speed)) * (0.012f + 0.018f * run) * moving;
-        float hips = Shape.HipHeight - 0.02f * moving - 0.035f * run * moving + bob - _crouch;
+        float hips = Shape.HipHeight - 0.02f * moving - 0.035f * run * moving + bob - crouch;
         float sway = MathF.Cos(turn - MathF.PI * Stride.Ground(speed)) * -0.022f * moving * (1f - 0.6f * run);
         float reach = (Shape.Thigh + Shape.Shin) * 0.997f, lowest = hips;
         for (int k = 0; k < 2; k++)
@@ -183,14 +194,14 @@ public sealed class BodyAnimator
         _drop = drop > _drop ? drop : _drop + (drop - _drop) * (1f - MathF.Exp(-9f * dt));
         hips -= _drop;
         Vector3 lean = _push * 0.012f;
-        float forward = 0.03f + 0.018f * speed * moving + Math.Clamp(-lean.Z, -0.25f, 0.25f) + _crouch * 1.1f;
-        float aside = Math.Clamp(-lean.X, -0.2f, 0.2f);
+        float forward = 0.03f + 0.018f * speed * moving + Math.Clamp(-lean.Z, -0.25f, 0.25f) + crouch * 1.1f - 0.75f * _lean.Z;
+        float aside = Math.Clamp(-lean.X, -0.2f, 0.2f) - 0.65f * _lean.X;
         float twist = MathF.Cos(turn) * (0.1f + 0.08f * run) * moving;
         float breath = MathF.Sin(_time * 1.7f) * (1f - moving);
-        Set(Part.Pelvis, new Vector3(sway, hips, 0.05f * _crouch));
+        Set(Part.Pelvis, new Vector3(sway + 0.07f * _lean.X, hips, 0.05f * crouch + 0.05f * _lean.Z));
         Set(Part.PelvisTurn, new Vector3(-forward * 0.4f, -twist * 0.7f, aside * 0.5f + sway * 0.8f));
         Set(Part.ChestTurn, new Vector3(-forward + 0.012f * breath, twist, aside));
-        Set(Part.HeadTurn, new Vector3(-forward * 0.15f, 0f, aside * 0.3f));
+        Set(Part.HeadTurn, new Vector3(-forward * 0.15f, 0f, aside * 0.3f) - new Vector3(0.45f * _lean.Z, 0f, 0.5f * aside));
 
         // Arms: each against the leg of its side.
         for (int k = 0; k < 2; k++)
@@ -198,8 +209,16 @@ public sealed class BodyAnimator
             float leg = MathF.Cos(turn + MathF.PI * k);
             float swing = -leg * (0.32f + 0.05f * speed) * moving + 0.05f;
             float bend = 0.2f + moving * (0.15f + 0.17f * speed) + MathF.Max(0f, swing) * 0.4f;
-            ArmAt(k, swing - 0.12f * run, MathF.Min(bend, 1.65f), 0.1f + 0.06f * run + 0.012f * breath + _crouch * 0.7f);
+            ArmAt(k, swing - 0.12f * run, MathF.Min(bend, 1.65f), 0.1f + 0.06f * run + 0.012f * breath + crouch * 0.7f + ArmOut(k, unsteady));
         }
+    }
+
+    /// <summary>Arms held out to balance: the one away from the fall highest, both waving when it is nearly lost.</summary>
+    private float ArmOut(int k, float unsteady)
+    {
+        float side = k == 0 ? -1f : 1f;
+        float wave = MathF.Sin(_time * 11f + k * 1.9f) * 0.3f * unsteady;
+        return 0.55f * _careful + (0.75f - 0.5f * side * _lean.X) * unsteady + wave;
     }
 
     private void InTheAir(Vector3 local)

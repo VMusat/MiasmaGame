@@ -16,6 +16,9 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | Mano que sigue el trazo (F) | 2026-12-22 · `5c822b2` | ¿Acompaña al dibujo o distrae? | La mano sube y baja | `Concentration`, `BodyAnimator.Gesture` |
 | Estamina: correr, trepar y colgarse | 2026-12-22 · «Stamina and high ledges» | ¿Dura bastante la carrera (unos 14 s)? ¿Se recupera a buen ritmo? ¿Molesta quedarse sin aliento huyendo? | Se agota, impide correr y vuelve | `Player.tscn`, grupo *Stamina*; `Stamina` |
 | Bordes de 1,9 a 2,6 m: saltar, colgarse y subir (W sube, S suelta) | 2026-12-22 · «Stamina and high ledges» | ¿2,3 s de subida es tensión o espera? ¿Se entiende por qué no subes sin aliento? | 2,2 m se sube; sin estamina se cuelga y resbala; 3 m no se alcanza | `Player.tscn`, grupo *Hanging* |
+| Equilibrio en troncos: **Ctrl** = con cuidado; o A/D contra la inclinación | 2026-12-22 · «Balance and edges» | ¿Da tensión sin desesperar? ¿Se ve a tiempo hacia dónde caes? ¿Corriendo es una apuesta que apetece? | Jugadores simulados: con Ctrl 100 %; andando y corrigiendo 100 %; andando sin hacer nada 4 %; corriendo 33–56 % | `Balance` (`Topple`, `Steps`, `Counter`) |
+| Paradas en bordes (caída > 1,2 m): soltar y pulsar W = tirarse, S = volver, Ctrl + W = descolgarse, Espacio = saltar | 2026-12-22 · «Balance and edges» | ¿Molesta la parada? ¿Se descubre sola la doble pulsación? | Cada salida probada | `Player.tscn`, grupo *Balance*; `Footing` |
+| Llegar corriendo a un borde: patinazo, y si no reaccionas caes y te agarras | 2026-12-22 · «Balance and edges» | ¿Sientes que ha sido culpa tuya? ¿Hay tiempo? (0,8 s) | Se salva con Ctrl o S; se cae y se agarra si no | `Footing.EdgeFall`, `SkidDeceleration` |
 
 ## Hito 6, bloque A · Acompañantes con carácter
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |

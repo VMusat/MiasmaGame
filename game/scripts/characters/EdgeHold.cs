@@ -38,9 +38,13 @@ public sealed class EdgeHold(MotionProbe probe)
     /// <summary>Where it ends up standing after pulling up.</summary>
     public Vector3 Top => _top;
 
+    /// <summary>The feet touch the ground before the arms are straight: nothing to hang from.</summary>
+    public bool ToGround { get; private set; }
+
     /// <summary>Hangs from the ledge the climber has just found.</summary>
     public void TakeFrom(LedgeClimber ledge, Vector3 feet)
     {
+        ToGround = false;
         Edge = ledge.Edge;
         Inward = ledge.Inward;
         _from = feet;
@@ -58,21 +62,31 @@ public sealed class EdgeHold(MotionProbe probe)
     {
         const float clearance = 0.06f;
         Vector3 flat = (edge - stand) with { Y = 0f };
-        float out_ = Mathf.Max(0f, flat.Dot(outward)) + radius + 0.05f;
-        var at = new Transform3D(body.Basis, stand + Vector3.Up * clearance);
-        if (probe.Sweep(at, outward * out_) && probe.Travel.Length() < out_ - 0.02f) return false;
-        Vector3 over = at.Origin + outward * out_;
-        at.Origin = over;
-        float down = over.Y - (edge.Y - Reach);
-        if (probe.Sweep(at, Vector3.Down * down) && probe.Travel.Length() < down - 0.02f) return false;
-        at.Origin += Vector3.Down * down;
-        // Close to whatever is under the edge (a round log stands back from its top).
+        float down = stand.Y + clearance - (edge.Y - Reach);
+        Vector3 over = default;
+        bool room = false;
+        // A round log is wider under its top: a little further out until there is room.
+        for (int k = 0; k < 3 && !room; k++)
+        {
+            float out_ = Mathf.Max(0f, flat.Dot(outward)) + radius + 0.05f + 0.14f * k;
+            var at = new Transform3D(body.Basis, stand + Vector3.Up * clearance);
+            if (probe.Sweep(at, outward * out_) && probe.Travel.Length() < out_ - 0.02f) return false;
+            over = at.Origin + outward * out_;
+            at.Origin = over;
+            float free = probe.Sweep(at, Vector3.Down * down) ? probe.Travel.Length() : down;
+            // The ground nearer than that: down to it (it was a low edge).
+            ToGround = free < down - 0.02f;
+            if (free < 0.8f) continue;
+            room = true;
+            down = free;
+        }
+        if (!room) return false;
         Edge = edge;
         Inward = -outward;
         _from = body.Origin;
         _over = over;
         _top = stand;
-        _hang = at.Origin;
+        _hang = over + Vector3.Down * down;
         Begin(falling ? HoldPhase.Catching : HoldPhase.Lowering);
         return true;
     }

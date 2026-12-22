@@ -28,6 +28,7 @@ public partial class MobilityCharacter : CharacterBody3D
     private static readonly StringName ActionMoveBack = "move_back";
     private static readonly StringName ActionJump = "jump";
     private static readonly StringName ActionSprint = "sprint";
+    private static readonly StringName ActionSteady = "steady";
 
     /// <summary>The capsule collider. Its radius is read on ready.</summary>
     [ExportGroup("Parts")]
@@ -92,6 +93,16 @@ public partial class MobilityCharacter : CharacterBody3D
     [Export] public float PullSeconds = 2.3f;
     [Export] public float LowerSeconds = 1.2f;
 
+    /// <summary>
+    /// Balance on logs and stops at edges (Valentin, 2026-12-22). Off: walks straight off anything.
+    /// </summary>
+    [ExportGroup("Balance")]
+    [Export] public bool BalanceEnabled = true;
+    /// <summary>A drop deeper than this stops it.</summary>
+    [Export] public float EdgeDrop = 1.2f;
+    /// <summary>Speed while <see cref="CharacterCommand.Steady"/> is held.</summary>
+    [Export] public float CarefulSpeed = 2f;
+
     /// <summary>All of it. Running it lasts Max / RunStamina seconds.</summary>
     [ExportGroup("Stamina")]
     [Export] public float MaxStamina = 100f;
@@ -125,6 +136,11 @@ public partial class MobilityCharacter : CharacterBody3D
     /// <summary>Times it has pulled itself up from hanging.</summary>
     public int PullCount { get; private set; }
     public Stamina Stamina { get; } = new();
+    /// <summary>Balance and edges.</summary>
+    public Footing Footing => _footing;
+    /// <summary>Times it has lost its balance, and how many of them it caught the edge.</summary>
+    public int FallCount { get; private set; }
+    public int CaughtCount { get; private set; }
     /// <summary>The edge it hangs from.</summary>
     public EdgeHold Hold => _hold;
     public float LastFloorY { get; private set; }
@@ -156,7 +172,8 @@ public partial class MobilityCharacter : CharacterBody3D
     private StepUpSolver _stepUp = null!;
     private LedgeClimber _ledge = null!;
     private EdgeHold _hold = null!;
-    private bool _heldForward, _heldBack;
+    private Footing _footing = null!;
+    private bool _heldForward, _heldBack, _byJump;
     private float _radius = 0.35f;
     private float _coyote;
     private float _jumpBuffer;
@@ -186,6 +203,7 @@ public partial class MobilityCharacter : CharacterBody3D
         _stepUp = new StepUpSolver(_probe);
         _ledge = new LedgeClimber(_probe);
         _hold = new EdgeHold(_probe);
+        _footing = new Footing(_probe);
         ApplySettings();
         LastFloorY = GlobalPosition.Y;
     }
@@ -206,6 +224,9 @@ public partial class MobilityCharacter : CharacterBody3D
         _hold.PullSeconds = PullSeconds;
         _hold.LowerSeconds = LowerSeconds;
         Stamina.Resize(MaxStamina);
+        _footing.CarefulSpeed = CarefulSpeed;
+        _footing.FastFrom = FreeSpeed;
+        _footing.Drop = EdgeDrop;
     }
 
     /// <summary>Places the body (tests, respawn) and clears motion state.</summary>
@@ -215,6 +236,7 @@ public partial class MobilityCharacter : CharacterBody3D
         Velocity = Vector3.Zero;
         LastFloorY = feetPosition.Y;
         Stamina.Refill();
+        _footing.Reset();
         _visualOffset = 0f;
         _jumpedSinceGrounded = false;
         _grounded = false;
@@ -305,6 +327,29 @@ public partial class MobilityCharacter : CharacterBody3D
 
         Vector3 velocity = Velocity;
         Vector3 horizontal = new(velocity.X, 0f, velocity.Z);
+        if (onFloor && BalanceEnabled)
+        {
+            float came = _footing.CameWith;
+            switch (_footing.Guide(GlobalPosition, moveDir * moveAmount, Command.Steady, dt, ref desired, ref horizontal))
+            {
+                case FootingEvent.Fell when !Command.JumpPressed:
+                    FallCount++;
+                    if (TryHangFromTop(falling: true))
+                    {
+                        CaughtCount++;
+                        return;
+                    }
+                    horizontal = desired = _footing.Outward * 2.5f;
+                    _footing.Pass();
+                    onFloor = false;
+                    _coyote = 0f;
+                    break;
+                case FootingEvent.Lower when TryHangFromTop(falling: false):
+                    return;
+            }
+            // Jumping is never held back: with the speed it came with.
+            if (_jumpBuffer > 0f && came > 0f && moveAmount > 0.1f) horizontal = moveDir * came;
+        }
         float accel = onFloor ? (moveAmount > 1e-3f ? GroundAcceleration : GroundDeceleration) : AirAcceleration;
         horizontal = horizontal.MoveToward(desired, accel * dt);
 
@@ -411,8 +456,21 @@ public partial class MobilityCharacter : CharacterBody3D
         ClimbCount++;
     }
 
+    /// <summary>From standing at an edge to hanging from it, on purpose or not.</summary>
+    private bool TryHangFromTop(bool falling)
+    {
+        if (falling && Stamina.Winded) return false;
+        Vector3 outward = _footing.Outward, stand = GlobalPosition;
+        if (outward == Vector3.Zero || !_hold.TryFromTop(GlobalTransform, stand, _footing.EdgePoint(stand), outward, _radius, falling)) return false;
+        _footing.Reset();
+        StartHanging(-outward);
+        _byJump = false;
+        return true;
+    }
+
     private void StartHanging(Vector3 inward)
     {
+        _byJump = true;
         State = MobilityState.Hanging;
         Velocity = Vector3.Zero;
         _grounded = false;
@@ -437,11 +495,16 @@ public partial class MobilityCharacter : CharacterBody3D
         }
         Stamina.Spend(HangStamina * dt);
         if (_hold.Phase != HoldPhase.Holding) return;
-        float towards = new Vector3(Command.Move.X, 0f, Command.Move.Z).Dot(_hold.Inward);
+        if (_hold.ToGround)
+        {
+            LetGo();
+            return;
+        }
+        float towards = Command.Climb ?? new Vector3(Command.Move.X, 0f, Command.Move.Z).Dot(_hold.Inward);
         if (towards > -0.3f) _heldBack = false;
         if (towards < 0.3f) _heldForward = false;
-        // Still pushing from the jump: up after getting a grip.
-        bool up = Command.JumpPressed || towards > 0.5f && (!_heldForward || _hold.Time > 0.3f);
+        // Still pushing from the jump: up after getting a grip. After a fall, only when asked.
+        bool up = Command.JumpPressed || towards > 0.5f && (!_heldForward || _byJump && _hold.Time > 0.3f);
         if (up && Stamina.Has(PullStamina)) _hold.StartPulling();
         else if (towards < -0.5f && !_heldBack || Stamina.Current <= 0f) LetGo();
     }
@@ -471,6 +534,7 @@ public partial class MobilityCharacter : CharacterBody3D
         _grounded = IsOnFloor();
         State = _grounded ? MobilityState.Grounded : MobilityState.Airborne;
         LastFloorY = GlobalPosition.Y;
+        _footing.Reset();
         _coyote = CoyoteTime;
         _jumpedSinceGrounded = false;
     }
@@ -495,5 +559,7 @@ public partial class MobilityCharacter : CharacterBody3D
         Command.Move = right * input.X - forward * input.Y;
         if (Input.IsActionJustPressed(ActionJump)) Command.JumpPressed = true;
         Command.Sprint = Input.IsActionPressed(ActionSprint);
+        Command.Steady = Input.IsActionPressed(ActionSteady);
+        Command.Climb = input.Y == 0f ? 0f : -input.Y; // up is up wherever the camera looks
     }
 }

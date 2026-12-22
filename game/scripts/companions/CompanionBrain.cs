@@ -127,6 +127,7 @@ public partial class CompanionBrain : Node
         Body.RunSpeed = Stats.Run;
         Body.JumpHeight = Stats.Jump;
         Body.MaxLedgeHeight = Stats.Climb;
+        Body.BalanceEnabled = false;
         Body.MaxHangHeight = 0f; // only the player pulls itself up from high edges
         Body.MaxStamina = Mathf.Lerp(60f, 140f, Stats.Stamina);
         Body.LedgeClimbEnabled = Stats.Climb >= Body.MinLedgeHeight;

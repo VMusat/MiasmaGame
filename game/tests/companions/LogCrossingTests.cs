@@ -36,6 +36,7 @@ public class LogCrossingTests
             Forest.GetNode("Dissolution").ProcessMode = Node.ProcessModeEnum.Disabled;
             foreach (CompanionCondition condition in Group.Conditions) condition.ProcessMode = Node.ProcessModeEnum.Disabled;
             Player.ReadDeviceInput = false;
+            Player.BalanceEnabled = false;
             for (int m = 0; m < 2; m++) Group.Members[m].PlaceAt(Group.OnGround(new NVector2(Bridge.Start.X - 3f - m, Bridge.Start.Z + m * 2f - 1f)));
             Player.Teleport(OnBridge(0.03f));
         }

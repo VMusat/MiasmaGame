@@ -88,7 +88,7 @@ public partial class DebugHud : CanvasLayer
             _text.Append($"Miasma {sim.Mass():0} m³  max {sim.MaxDensity():0.00} m  here {here:0.00} m   " +
                          $"step {Miasma.StepMilliseconds:0.00} ms   time ×{Miasma.TimeScale:0}\n");
         }
-        _text.Append("F1 hide   F2 camera candidate   Q shoulder   Wheel zoom   Shift run   Esc free mouse\n" +
+        _text.Append("F1 hide   F2 camera candidate   Q shoulder   Wheel zoom   Shift run   Ctrl steady   Esc free mouse\n" +
                      "Hold F concentrate, then draw a straight line with the left button: Cut\n" +
                      "F3 miasma map   F4 miasma time   F6 release miasma   F7 reset miasma   F8 miasma layer   F9 other companions");
         _label.Text = _text.ToString();

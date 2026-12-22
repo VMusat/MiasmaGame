@@ -98,6 +98,8 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
             Gesture = Helping is not null ? BodyGesture.Help : Reaching is not null ? BodyGesture.Reach : BodyGesture.None,
             Aim = _aim.ToNumerics(),
             Nod = Nod,
+            Lean = Character.Footing.Lean.ToNumerics(),
+            Careful = Character.State == MobilityState.Grounded && (Character.Command.Steady || Character.Footing.Narrow),
             GestureRate = 1f / Mathf.Max((float)Engine.TimeScale, 0.05f),
             Edge = (hanging ? Character.Hold.Edge : ledge.Edge).ToNumerics(),
             Inward = (hanging ? Character.Hold.Inward : ledge.Inward).ToNumerics(),

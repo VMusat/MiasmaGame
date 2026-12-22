@@ -60,7 +60,7 @@ $testArgs += @('--logger', 'console;verbosity=normal')
 
 $started = Get-Date
 # Each part: what it runs and which tests. Suites that take about as long go together.
-$parts = if ($Rest.Count -gt 0) { , @{ Name = 'all'; Target = $SolutionPath; Arguments = $testArgs } }
+$parts = @(if ($Rest.Count -gt 0) { , @{ Name = 'all'; Target = $SolutionPath; Arguments = $testArgs } }
 else {
     $gameProject = Join-Path $GameDir 'MiasmaGame.csproj'
     $groups = @(
@@ -77,7 +77,7 @@ else {
     New-Part 'core-world' (Join-Path $RepoRoot 'tests\MiasmaGame.World.Tests\MiasmaGame.World.Tests.csproj') ''
     foreach ($g in $groups) { New-Part $g.Name $gameProject (($g.Suites | ForEach-Object { "FullyQualifiedName~$_." }) -join '|') }
     New-Part 'godot-rest' $gameProject (($groups.Suites | ForEach-Object { "FullyQualifiedName!~$_." }) -join '&')
-}
+})
 Set-Content -Path $Log -Value '' -Encoding utf8
 $built = $true
 if ($parts.Count -gt 1) {
@@ -161,7 +161,12 @@ Write-Host ("  Time: {0:0.0} min. Full output: {1}" -f $minutes, $Log)
 if ($timedOut) {
     $last = $lines | Select-String -Pattern '^\s+(Correctas|Con error|Passed|Failed) (\S+)' | Select-Object -Last 1
     Write-Host ""
-    if ($crashed) { Write-Host "GODOT CRASHED: stopped and counted as a failure. Look for 'Fatal error' in the log." -ForegroundColor Red }
+    if ($crashed) {
+        # Crashes are rare: keep the evidence, the next run writes over the log.
+        $evidence = Join-Path ([IO.Path]::GetTempPath()) ("miasma-crash-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
+        Copy-Item $Log $evidence
+        Write-Host "GODOT CRASHED: stopped and counted as a failure. Look for 'Fatal error' in $evidence" -ForegroundColor Red
+    }
     else { Write-Host "TIMED OUT after $TimeoutMinutes min: stopped and counted as a failure." -ForegroundColor Red }
     if ($last) { Write-Host "  Last test that finished: $($last.Matches[0].Groups[2].Value)" -ForegroundColor Red }
     Write-Host "  See risk T8 and docs/tech/gdunit4net.md. To narrow it down, run the Godot suites one by one with --filter." -ForegroundColor Red

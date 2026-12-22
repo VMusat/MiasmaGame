@@ -45,7 +45,7 @@ public partial class LogWalk : Node
     {
         _time += delta;
         Vector3 at = _player.GlobalPosition;
-        _player.Command = new CharacterCommand { Move = at.X < OnLog(0.55f).X ? Vector3.Right : Vector3.Zero };
+        _player.Command = new CharacterCommand { Move = at.X < OnLog(0.55f).X ? Vector3.Right : Vector3.Zero, Steady = true };
         _camera.LookAtFromPosition(at + new Vector3(-9f, 4.5f, 10f), at + new Vector3(-4f, 0f, 0f));
         if (_time < 8.0 || _sent) return;
         _sent = true;

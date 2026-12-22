@@ -80,5 +80,8 @@ public sealed class WorldRig : IDisposable
     {
         Root.GetParent()?.RemoveChild(Root);
         Root.QueueFree();
+        // Nothing of this forest left for the moment Godot closes (docs/tech/godot-4.8.md, C# resources).
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 }

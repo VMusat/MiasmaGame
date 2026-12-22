@@ -14,8 +14,14 @@ public struct CharacterCommand
     /// <summary>True on the tick the jump button went down (it is buffered for a short time).</summary>
     public bool JumpPressed;
 
-    /// <summary>True while running (sprint held). No stamina yet: it arrives with the survival systems.</summary>
+    /// <summary>True while running (sprint held).</summary>
     public bool Sprint;
+
+    /// <summary>Taking care: slow, and steady on a log or at an edge.</summary>
+    public bool Steady;
+
+    /// <summary>Hanging: over 0 up, under 0 let go. Null = by <see cref="Move"/>, towards the wall or away from it.</summary>
+    public float? Climb;
 
     /// <summary>Horizontal direction to face while standing still (AI); zero = keep facing the same way.</summary>
     public Vector3 Look;

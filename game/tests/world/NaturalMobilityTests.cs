@@ -110,7 +110,7 @@ public class NaturalMobilityTests
         using var rig = await WorldRig.Create(start);
         float minY = float.MaxValue;
         var trace = new System.Text.StringBuilder();
-        await rig.Ticks(10 * Second, _ => Walk(Vector3.Right), i =>
+        await rig.Ticks(20 * Second, _ => Walk(Vector3.Right) with { Steady = true }, i =>
         {
             // Only while over the log: past its end the character steps down onto the rim, as it should.
             if (rig.Feet.X < bridge.End.X - 1f) minY = Mathf.Min(minY, rig.Feet.Y);
@@ -229,14 +229,20 @@ public class NaturalMobilityTests
 
     [TestCase, RequireGodotRuntime] public async Task Drop05() => await DropsFromTower(new Vector3(94f, 0f, 20.5f), Vector3.Left, 2.5f);
     [TestCase, RequireGodotRuntime] public async Task Drop10() => await DropsFromTower(new Vector3(98f, 0f, 20.5f), Vector3.Right, 2f);
-    [TestCase, RequireGodotRuntime] public async Task Drop20() => await DropsFromTower(new Vector3(94.5f, 0f, 20f), North, 1f);
-    [TestCase, RequireGodotRuntime] public async Task Drop30() => await DropsFromTower(new Vector3(94f, 0f, 23.5f), Vector3.Left, 0f);
+    // Deeper than 1.2 m, an edge stops it (2026-12-22): only letting go and pressing again goes over. See EdgeTests.
+    [TestCase, RequireGodotRuntime] public async Task Drop20() => await DropsFromTower(new Vector3(94.5f, 0f, 20f), North, 1f, stops: true);
+    [TestCase, RequireGodotRuntime] public async Task Drop30() => await DropsFromTower(new Vector3(94f, 0f, 23.5f), Vector3.Left, 0f, stops: true);
 
     /// <summary>Walks off the 3 m platform and checks the landing height, that it settles and does not jitter.</summary>
-    private static async Task DropsFromTower(Vector3 startXZ, Vector3 direction, float landingAboveGround)
+    private static async Task DropsFromTower(Vector3 startXZ, Vector3 direction, float landingAboveGround, bool stops = false)
     {
         using var rig = await WorldRig.Create(new Vector3(startXZ.X, Ground + 3f + 0.02f, startXZ.Z));
         await rig.Ticks(Second * 6 / 10, _ => Walk(direction));
+        if (stops)
+        {
+            Near(Ground + 3f, rig.Feet.Y, 0.03f, "height while stopped at the edge");
+            await rig.Ticks(Second * 7 / 10, i => i < 6 ? default : Walk(direction));
+        }
         float minY = float.MaxValue, maxY = float.MinValue;
         await rig.Ticks(2 * Second, _ => default, i =>
         {
