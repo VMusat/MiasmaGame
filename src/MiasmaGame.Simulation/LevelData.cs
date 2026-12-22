@@ -6,8 +6,9 @@ using MiasmaGame.World;
 namespace MiasmaGame.Simulation;
 
 /// <summary>A place where people wait, breathe and plan: the miasma should leave it alone.</summary>
+/// <param name="Lookout">Not a stop on everybody's way but a high place aside, to see the miasma move and choose.</param>
 [method: JsonConstructor]
-public readonly record struct Refuge(string Name, Vector2 At, float Radius = 2.5f);
+public readonly record struct Refuge(string Name, Vector2 At, float Radius = 2.5f, bool Lookout = false);
 
 /// <summary>
 /// A level as data: its land, its miasma and winds, and where it starts and ends. Written by level design (levels/*.json,

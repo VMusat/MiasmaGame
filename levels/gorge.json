@@ -1,12 +1,324 @@
 {
   "Name": "The Gorge",
-  "Land": { "Seed": 61, "Size": 80, "Wood": 0.7,
-    "Forms": [ { "Name": "north side", "From": [0, 16], "To": [80, 16], "HalfWidth": 12, "Slope": 4, "Height": 6 },
-               { "Name": "south side", "From": [0, 64], "To": [80, 64], "HalfWidth": 12, "Slope": 4, "Height": 6 } ],
-    "Stands": [ { "Name": "gorge floor", "From": [0, 40], "To": [80, 40], "HalfWidth": 11, "Fade": 2, "Density": 0.05 } ],
-    "Rocks": [ { "Name": "rock 1", "At": [24, 36], "Size": [3, 3, 6] }, { "Name": "rock 2", "At": [38, 45], "Size": [3, 3, 6] }, { "Name": "rock 3", "At": [52, 37], "Size": [3, 3, 6] } ] },
-  "Springs": [ { "Name": "mouth", "Center": [74, 40], "Radius": 8, "Level": 2, "Rate": 0.4 } ],
-  "Sinks": [ { "Name": "west crack", "Center": [12, 47], "Radius": 4, "Rate": 0.6 } ],
-  "Winds": [ { "Name": "blast", "Center": [76, 40], "To": [8, 40], "Radius": 14, "Kind": "Burst", "Strength": 14, "Period": 14, "Sheltered": true } ],
-  "Entrance": [5, 36], "Exit": [75, 40]
+  "Land": {
+    "Seed": 61,
+    "Size": 96,
+    "Wood": 0.7,
+    "Forms": [
+      {
+        "Name": "north side",
+        "From": [
+          0,
+          18
+        ],
+        "To": [
+          96,
+          18
+        ],
+        "HalfWidth": 14,
+        "Slope": 4,
+        "Height": 7
+      },
+      {
+        "Name": "south side",
+        "From": [
+          0,
+          70
+        ],
+        "To": [
+          96,
+          70
+        ],
+        "HalfWidth": 14,
+        "Slope": 4,
+        "Height": 7
+      },
+      {
+        "Name": "bend",
+        "From": [
+          0,
+          44
+        ],
+        "To": [
+          96,
+          44
+        ],
+        "HalfWidth": 4,
+        "Slope": 6,
+        "Height": -0.8
+      },
+      {
+        "Name": "shelf 1",
+        "From": [
+          22,
+          38
+        ],
+        "HalfWidth": 2.5,
+        "Slope": 6.5,
+        "Height": 3
+      },
+      {
+        "Name": "shelf 2",
+        "From": [
+          39,
+          50.5
+        ],
+        "HalfWidth": 2.5,
+        "Slope": 8,
+        "Height": 4
+      },
+      {
+        "Name": "shelf 3",
+        "From": [
+          56,
+          36
+        ],
+        "HalfWidth": 2.5,
+        "Slope": 11,
+        "Height": 6
+      },
+      {
+        "Name": "way out",
+        "From": [
+          68,
+          46
+        ],
+        "To": [
+          68,
+          76
+        ],
+        "HalfWidth": 3,
+        "Slope": 5,
+        "Height": 1.4
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "gorge floor",
+        "From": [
+          0,
+          44
+        ],
+        "To": [
+          96,
+          44
+        ],
+        "HalfWidth": 13,
+        "Fade": 2,
+        "Density": 0.0
+      },
+      {
+        "Name": "way out",
+        "From": [
+          68,
+          46
+        ],
+        "To": [
+          68,
+          78
+        ],
+        "HalfWidth": 4,
+        "Fade": 2,
+        "Density": 0
+      }
+    ],
+    "Rocks": [
+      {
+        "Name": "rock 1",
+        "At": [
+          26.5,
+          38
+        ],
+        "Size": [
+          3,
+          5,
+          6
+        ]
+      }
+    ],
+    "Walls": [
+      {
+        "Name": "chapel east",
+        "From": [
+          62.5,
+          34
+        ],
+        "To": [
+          62.5,
+          41.5
+        ],
+        "Height": 9,
+        "Decay": 0.25,
+        "Thickness": 2
+      },
+      {
+        "Name": "gatehouse east",
+        "From": [
+          44.5,
+          46.5
+        ],
+        "To": [
+          44.5,
+          54
+        ],
+        "Height": 9,
+        "Decay": 0.25,
+        "Thickness": 2
+      }
+    ]
+  },
+  "Springs": [
+    {
+      "Name": "mouth",
+      "Center": [
+        88,
+        44
+      ],
+      "Radius": 8,
+      "Level": 5.5,
+      "Rate": 2.5,
+      "Period": 15,
+      "Phase": 0.5
+    }
+  ],
+  "Sinks": [
+    {
+      "Name": "chimney foot",
+      "Center": [
+        16,
+        50
+      ],
+      "Radius": 9,
+      "Rate": 2.5,
+      "Rises": true
+    },
+    {
+      "Name": "cracks",
+      "Center": [
+        44,
+        44
+      ],
+      "Radius": 26,
+      "Rate": 0.12
+    },
+    {
+      "Name": "exit crack",
+      "Center": [
+        67,
+        46
+      ],
+      "Radius": 9,
+      "Rate": 0.2
+    }
+  ],
+  "Winds": [
+    {
+      "Name": "burst",
+      "Center": [
+        93,
+        44
+      ],
+      "To": [
+        14,
+        44
+      ],
+      "Radius": 15,
+      "Kind": "Burst",
+      "Strength": 30,
+      "Period": 15,
+      "Sheltered": true
+    },
+    {
+      "Name": "chimney",
+      "Center": [
+        16,
+        50
+      ],
+      "Radius": 14,
+      "Kind": "Chimney",
+      "Strength": 4,
+      "Period": 15
+    }
+  ],
+  "Entrance": [
+    5,
+    42
+  ],
+  "Exit": [
+    68,
+    66
+  ],
+  "Refuges": [
+    {
+      "Name": "first shadow",
+      "At": [
+        22,
+        38
+      ],
+      "Radius": 2
+    },
+    {
+      "Name": "second shadow",
+      "At": [
+        39,
+        50.5
+      ],
+      "Radius": 2
+    },
+    {
+      "Name": "third shadow",
+      "At": [
+        56,
+        36
+      ],
+      "Radius": 2
+    }
+  ],
+  "Determined": [
+    {
+      "Name": "entrance",
+      "From": [
+        5,
+        42
+      ],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "exit",
+      "From": [
+        68,
+        66
+      ],
+      "Radius": 8,
+      "Value": 1
+    },
+    {
+      "Name": "first cairn",
+      "From": [
+        22,
+        38
+      ],
+      "Radius": 4.5,
+      "Value": 0.9
+    },
+    {
+      "Name": "second cairn",
+      "From": [
+        39,
+        50.5
+      ],
+      "Radius": 5.5,
+      "Value": 1
+    },
+    {
+      "Name": "third cairn",
+      "From": [
+        56,
+        36
+      ],
+      "Radius": 5.5,
+      "Value": 1
+    }
+  ]
 }

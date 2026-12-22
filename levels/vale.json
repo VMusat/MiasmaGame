@@ -1,0 +1,285 @@
+{
+  "Name": "The Vale",
+  "Land": {
+    "Seed": 12,
+    "Size": 72,
+    "Wood": 0.8,
+    "Forms": [
+      {
+        "Name": "ridge",
+        "From": [
+          36,
+          0
+        ],
+        "To": [
+          36,
+          72
+        ],
+        "HalfWidth": 7,
+        "Slope": 3,
+        "Height": 5
+      },
+      {
+        "Name": "pass",
+        "From": [
+          30,
+          34
+        ],
+        "To": [
+          42,
+          34
+        ],
+        "HalfWidth": 4.5,
+        "Slope": 7,
+        "Height": -1.8
+      },
+      {
+        "Name": "far gap",
+        "From": [
+          22,
+          65
+        ],
+        "To": [
+          50,
+          65
+        ],
+        "HalfWidth": 2.5,
+        "Slope": 2.5,
+        "Height": 0
+      },
+      {
+        "Name": "shelf",
+        "From": [
+          26,
+          24
+        ],
+        "To": [
+          46,
+          24
+        ],
+        "HalfWidth": 2,
+        "Slope": 1,
+        "Height": 1.7
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "pass",
+        "From": [
+          20,
+          34
+        ],
+        "To": [
+          52,
+          34
+        ],
+        "HalfWidth": 7,
+        "Fade": 2,
+        "Density": 0.05
+      },
+      {
+        "Name": "shelf",
+        "From": [
+          24,
+          24
+        ],
+        "To": [
+          48,
+          24
+        ],
+        "HalfWidth": 3.5,
+        "Fade": 1,
+        "Density": 0
+      },
+      {
+        "Name": "far gap",
+        "From": [
+          22,
+          65
+        ],
+        "To": [
+          50,
+          65
+        ],
+        "HalfWidth": 4,
+        "Fade": 2,
+        "Density": 0.1
+      },
+      {
+        "Name": "tower",
+        "From": [
+          13,
+          26
+        ],
+        "HalfWidth": 6,
+        "Fade": 2,
+        "Density": 0
+      }
+    ],
+    "Rocks": [
+      {
+        "Name": "step west",
+        "At": [
+          23.4,
+          24
+        ],
+        "Size": [
+          3,
+          1.7,
+          4
+        ]
+      },
+      {
+        "Name": "step east",
+        "At": [
+          48.6,
+          24
+        ],
+        "Size": [
+          3,
+          1.7,
+          4
+        ]
+      },
+      {
+        "Name": "watchtower",
+        "At": [
+          13,
+          22
+        ],
+        "Size": [
+          4,
+          3.2,
+          4
+        ]
+      }
+    ],
+    "Steps": [
+      {
+        "Name": "tower steps",
+        "Foot": [
+          13,
+          30.5
+        ],
+        "Top": [
+          13,
+          24
+        ],
+        "Height": 3.2
+      }
+    ],
+    "Walls": [
+      {
+        "Name": "tower wall",
+        "From": [
+          7,
+          19
+        ],
+        "To": [
+          17,
+          19
+        ],
+        "Height": 3,
+        "Decay": 0.7
+      },
+      {
+        "Name": "pass gate north",
+        "From": [
+          27,
+          26.8
+        ],
+        "To": [
+          27,
+          30
+        ],
+        "Height": 4,
+        "Decay": 0.3
+      },
+      {
+        "Name": "pass gate south",
+        "From": [
+          27,
+          37.5
+        ],
+        "To": [
+          27,
+          41
+        ],
+        "Height": 4,
+        "Decay": 0.3
+      }
+    ]
+  },
+  "Springs": [
+    {
+      "Name": "spring",
+      "Center": [
+        36,
+        34
+      ],
+      "Radius": 6,
+      "Level": 2.8,
+      "Rate": 0.3
+    }
+  ],
+  "Winds": [
+    {
+      "Name": "breath",
+      "Center": [
+        36,
+        34
+      ],
+      "Radius": 13,
+      "Kind": "Breath",
+      "Strength": 3,
+      "Period": 14
+    }
+  ],
+  "Entrance": [
+    9,
+    32
+  ],
+  "Exit": [
+    63,
+    34
+  ],
+  "Refuges": [
+    {
+      "Name": "far gap",
+      "At": [
+        36,
+        65
+      ],
+      "Radius": 2
+    },
+    {
+      "Name": "tower",
+      "At": [
+        13,
+        22
+      ],
+      "Radius": 1.5,
+      "Lookout": true
+    }
+  ],
+  "Determined": [
+    {
+      "Name": "entrance",
+      "From": [
+        9,
+        32
+      ],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "exit",
+      "From": [
+        63,
+        34
+      ],
+      "Radius": 8,
+      "Value": 1
+    }
+  ]
+}

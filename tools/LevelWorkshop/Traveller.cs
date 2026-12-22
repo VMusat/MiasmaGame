@@ -14,7 +14,7 @@ public sealed record Profile(string Name, string Way, float Speed, float Climb, 
     public static readonly Profile[] All =
     [
         new("patient", "wait", 4.5f, 1f, false, 0.1f, 0f, true, 0.8f, false),
-        new("climber", "climb", 4.5f, 1.9f, true, 0.1f, 8f, false, 0.6f, false),
+        new("climber", "climb", 4.5f, 1.9f, true, 0.04f, 8f, false, 0.6f, false),
         new("cutter", "cut", 4.5f, 1f, false, 0.12f, 8f, false, 0.6f, true),
         new("hurried", "run", 7f, 1.9f, false, 0.35f, 0f, false, 0.4f, false),
         new("careless", "force", 4.5f, 1f, false, 0.7f, 0f, false, 1.2f, false),
@@ -22,10 +22,13 @@ public sealed record Profile(string Name, string Way, float Speed, float Climb, 
 }
 
 /// <summary>How one crossing went.</summary>
-public sealed record Trip(string Profile, bool Arrived, float Seconds, float Waited, float Worst, float Aspect, int Cuts, int Climbs, float Running, List<float[]> Path)
+public sealed record Trip(string Profile, bool Arrived, float Seconds, float Waited, float Worst, float Aspect, int Cuts, int Climbs, bool Raised, float Running, List<float[]> Path)
 {
     /// <summary>A share of a full stamina bar: 14 s of running, about five climbs.</summary>
     public float Stamina => Running / 14f + Climbs * 0.2f;
+
+    /// <summary>It got through by its own means, not just by walking like anybody.</summary>
+    public bool UsedItsWay(string way) => way switch { "cut" => Cuts > 0, "climb" => Raised, "run" => Running > 0f, _ => true };
 }
 
 /// <summary>
@@ -34,7 +37,7 @@ public sealed record Trip(string Profile, bool Arrived, float Seconds, float Wai
 /// </summary>
 public static class Traveller
 {
-    private const float Step = Recording.StepSeconds, TooLong = 200f, FollowerBehind = 1.2f;
+    private const float Step = Recording.StepSeconds, TooLong = 120f, FollowerBehind = 1.2f;
     private const float CutLength = 11f, CutCost = 4f + 0.6f * CutLength + 4f * 0.9f, CutCooldown = 3f, Power = 100f;
 
     public static Trip Go(LevelData level, LevelSolver solver, Recording take, Forecast cycle, Profile profile, int seed)
@@ -54,28 +57,41 @@ public static class Traveller
         var path = new List<float[]>();
         float time = 0f, waited = 0f, worst = 0f, power = Power, cooldown = 0f, running = 0f;
         int cutCount = 0, climbs = 0;
+        bool raised = false;
+        float committed = 0f; // having paid for a way, it follows it through
         Vector3 at = solver.PositionOf(node);
         List<TimedStep>? plan = null;
         float planned = 0f, late = 0f, replan = 0f;
         MiasmaSimulation? scratch = profile.Ahead > 0f ? sim.Clone() : null;
         var scratchCuts = new CutForces();
 
-        Trip Done(bool arrived) => new(profile.Name, arrived, time, waited, worst, Power - power, cutCount, climbs, running, path);
+        Trip Done(bool arrived) => new(profile.Name, arrived, time, waited, worst, Power - power, cutCount, climbs, raised, running, path);
 
         while (time < TooLong)
         {
-            if (replan <= 0f || plan is null)
+            if (replan <= 0f)
             {
                 Forecast forecast = Know(out double from);
-                float horizon = MathF.Min(profile.KnowsCycle ? 70f : 32f, secondsTo[goal][node] + (profile.KnowsCycle ? 60f : 20f));
+                float horizon = secondsTo[goal][node] * 1.3f + (profile.KnowsCycle ? 45f : profile.Ahead > 0f ? 10f : 3f);
                 float within = goal == goals.Length - 1 ? level.ExitRadius * 0.7f : 1.5f;
                 float limit = MathF.Max(profile.Limit, MathF.Min(0.95f, leader.Value + 0.08f));
-                plan = solver.Find(node, goals[goal], forecast, from, who with { Limit = limit }, horizon, within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
+                plan = null;
+                if (time < committed)
+                {
+                    // Straight on through what it opened, or as far in as it stays open until it can cut again.
+                    plan = solver.Find(node, goals[goal], forecast, from, who with { Limit = limit }, secondsTo[goal][node] + 2f, within, leader.Value, secondsTo: secondsTo[goal])
+                        ?? solver.Find(node, goals[goal], forecast, from, who with { Limit = limit }, MathF.Max(0.6f, cooldown + 0.2f), within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
+                }
+                plan ??= solver.Find(node, goals[goal], forecast, from, who with { Limit = limit }, horizon, within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
+                // Caught in it: the way that hurts least, whatever it takes.
+                plan ??= solver.Find(node, goals[goal], forecast, from, who with { Limit = 1f }, horizon, within, leader.Value, settle: true, secondsTo: secondsTo[goal]);
                 planned = time;
                 late = (float)random.NextDouble() * profile.Reaction * (plan is { Count: > 1 } && plan[1].Position == plan[0].Position ? 1f : 0.25f);
-                replan = profile.KnowsCycle ? 6f : 2f;
+                replan = profile.KnowsCycle ? 6f : time < committed ? MathF.Max(0.3f, MathF.Min(cooldown + 0.05f, 2f)) : 2f;
                 bool gets = plan is { Count: > 0 } && Near(plan[^1].Position, goals[goal], within);
-                if (profile.Cuts && !gets && cooldown <= 0f && power >= CutCost) TryCut();
+                // It would rather pay than stand about or go round.
+                float longer = plan is { Count: > 0 } ? plan[^1].Seconds - secondsTo[goal][node] : 0f;
+                if (profile.Cuts && (!gets || longer > 3f) && cooldown <= 0f && power >= CutCost) TryCut();
             }
             // One step of the simulation, and of the walk.
             cuts.Apply(sim, Step);
@@ -95,9 +111,14 @@ public static class Traveller
                     ? Vector3.Lerp(a, plan[k + 1].Position, Math.Clamp((t - plan[k].Seconds) / (plan[k + 1].Seconds - plan[k].Seconds), 0f, 1f)) : a;
                 if (t >= 0f)
                 {
-                    if (next.Y - at.Y > 0.9f * 0.05f && k + 1 < plan.Count && plan[k + 1].Position.Y - a.Y > 1f && node != NodeOf(plan[k + 1].Position)) climbs++;
                     at = next;
-                    node = NodeOf(plan[k].Position);
+                    int now = NodeOf(a);
+                    if (now != node && now >= solver.Surfaces.GroundNodes)
+                    {
+                        raised = true;
+                        if (a.Y - solver.PositionOf(node).Y > 1f) climbs++;
+                    }
+                    node = now;
                 }
             }
             float moved = Vector3.Distance(before, at);
@@ -114,6 +135,7 @@ public static class Traveller
             {
                 if (++goal == goals.Length) return Done(true);
                 plan = null;
+                replan = 0f;
             }
         }
         return Done(false);
@@ -164,7 +186,15 @@ public static class Traveller
             List<TimedStep>? open = solver.Find(node, goals[goal], new Forecast([new float[sim.Density.Length]], 1f, false), 0, who, secondsTo[goal][node] + 1f, 1.5f, secondsTo: secondsTo[goal]);
             if (open is null) return;
             int into = open.FindIndex(s => Thickness(s.Position, out float l) - l > 0.1f);
-            if (into < 0 || Vector3.Distance(open[into].Position, at) > 9f) return; // nothing in the way yet, or too far
+            if (into < 0) return; // nothing in the way
+            if (Vector3.Distance(open[into].Position, at) > 4f)
+            {
+                // Up to the edge first, to make the most of it.
+                plan = open[..Math.Max(1, into - 2)];
+                planned = time;
+                replan = MathF.Min(2f, plan[^1].Seconds + 0.1f);
+                return;
+            }
             Vector3 a = open[Math.Max(0, into - 1)].Position, b = a;
             for (int k = into; k < open.Count && Vector3.Distance(a, b) < CutLength; k++) b = open[k].Position;
             Vector2 start = new(a.X, a.Z), way = new Vector2(b.X, b.Z) - start;
@@ -175,6 +205,7 @@ public static class Traveller
             power -= CutCost;
             cutCount++;
             cooldown = CutCooldown;
+            committed = time + 7f;
             replan = 0.5f; // looks again once it has opened
         }
     }

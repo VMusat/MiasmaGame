@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MiasmaGame.Simulation\MiasmaGame.Simulation.csproj" />
+    <ProjectReference Include="..\..\tools\LevelWorkshop\LevelWorkshop.csproj" />
   </ItemGroup>
 
   <ItemGroup>

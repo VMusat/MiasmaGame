@@ -43,7 +43,7 @@ public readonly record struct TimedStep(Vector3 Position, float Seconds, float D
 /// </summary>
 public sealed class LevelSolver
 {
-    private const float MetresPerTick = 0.5f;
+    private const float MetresPerTick = 0.5f, BackOffSeconds = 8f;
     // What it costs to climb, jump down, and to walk along a log minding one's feet.
     private const float ClimbSeconds = 1.6f, JumpSeconds = 0.4f, DropSeconds = 0.35f, LogPace = 0.5f;
 
@@ -202,7 +202,7 @@ public sealed class LevelSolver
         float tick = MetresPerTick / who.Speed;
         int ticks = (int)MathF.Ceiling(horizon / tick);
         secondsTo ??= SecondsTo(goal, who);
-        if (!settle && !(secondsTo[start] <= horizon)) return null;
+        if (!float.IsFinite(secondsTo[start]) || !settle && secondsTo[start] > horizon) return null; // no way at all, or too far
 
         var layers = new float[ticks + 1][];
         var active = new List<int>[ticks + 1];
@@ -237,6 +237,8 @@ public sealed class LevelSolver
         active[0].Add(start);
         var goalAt = new Vector2(_x[goal], _z[goal]);
         bool raisedGoal = goal >= _ground;
+        // Nobody backs off much farther than where they started: it keeps the search small.
+        float farthest = secondsTo[start] + BackOffSeconds;
         int arrived = -1, end = -1;
         for (int t = 0; t <= ticks && arrived < 0; t++)
         {
@@ -266,7 +268,7 @@ public sealed class LevelSolver
         }
         void Reach(int n, int t, float value, float limit)
         {
-            if (value > limit) return;
+            if (value > limit || secondsTo[n] > farthest) return;
             Touch(t);
             if (layers[t][n] == float.PositiveInfinity) active[t].Add(n);
             if (value < layers[t][n]) layers[t][n] = value;
@@ -329,6 +331,9 @@ public sealed class LevelSolver
     }
 
     private List<(int From, int Edge)>[]? _into;
+
+    /// <summary>Works out what is shared, before using it from several threads at once.</summary>
+    public void Prepare() => Into(0);
 
     private List<(int From, int Edge)> Into(int node)
     {

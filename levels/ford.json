@@ -1,0 +1,345 @@
+{
+  "Name": "The Grey Ford",
+  "Land": {
+    "Seed": 22,
+    "Size": 80,
+    "Wood": 0.75,
+    "Forms": [
+      {
+        "Name": "south bank",
+        "From": [
+          10,
+          60
+        ],
+        "To": [
+          70,
+          60
+        ],
+        "HalfWidth": 11,
+        "Slope": 4,
+        "Height": 5
+      },
+      {
+        "Name": "trough",
+        "From": [
+          12,
+          18
+        ],
+        "To": [
+          68,
+          18
+        ],
+        "HalfWidth": 8,
+        "Slope": 14,
+        "Height": -3.5
+      },
+      {
+        "Name": "first rock",
+        "From": [
+          31,
+          39
+        ],
+        "HalfWidth": 3,
+        "Slope": 7,
+        "Height": 4.2
+      },
+      {
+        "Name": "second rock",
+        "From": [
+          50,
+          39
+        ],
+        "HalfWidth": 3,
+        "Slope": 7,
+        "Height": 4.2
+      },
+      {
+        "Name": "west knoll",
+        "From": [
+          4,
+          40
+        ],
+        "HalfWidth": 4,
+        "Slope": 10,
+        "Height": 5
+      },
+      {
+        "Name": "east knoll",
+        "From": [
+          76,
+          40
+        ],
+        "HalfWidth": 4,
+        "Slope": 10,
+        "Height": 5
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "open",
+        "From": [
+          12,
+          34
+        ],
+        "To": [
+          68,
+          34
+        ],
+        "HalfWidth": 17,
+        "Fade": 4,
+        "Density": 0
+      }
+    ],
+    "Walls": [
+      {
+        "Name": "west breakwater",
+        "From": [
+          27,
+          34.5
+        ],
+        "To": [
+          35,
+          34.5
+        ],
+        "Height": 5.5,
+        "Decay": 0.25,
+        "Thickness": 1.4
+      },
+      {
+        "Name": "east breakwater",
+        "From": [
+          46,
+          34.5
+        ],
+        "To": [
+          54,
+          34.5
+        ],
+        "Height": 5.5,
+        "Decay": 0.25,
+        "Thickness": 1.4
+      },
+      {
+        "Name": "entrance wall",
+        "From": [
+          1,
+          34
+        ],
+        "To": [
+          9,
+          34
+        ],
+        "Height": 4,
+        "Decay": 0.3
+      },
+      {
+        "Name": "exit wall",
+        "From": [
+          71,
+          34
+        ],
+        "To": [
+          79,
+          34
+        ],
+        "Height": 4,
+        "Decay": 0.3
+      },
+      {
+        "Name": "west spur",
+        "From": [
+          31,
+          43.5
+        ],
+        "To": [
+          31,
+          54.5
+        ],
+        "Height": 5,
+        "Decay": 0.2
+      },
+      {
+        "Name": "east spur",
+        "From": [
+          50,
+          43.5
+        ],
+        "To": [
+          50,
+          54.5
+        ],
+        "Height": 5,
+        "Decay": 0.2
+      }
+    ]
+  },
+  "Zones": [
+    {
+      "Name": "pool west",
+      "Center": [
+        22,
+        18
+      ],
+      "Radius": 13,
+      "Thickness": 3.5
+    },
+    {
+      "Name": "pool middle",
+      "Center": [
+        40,
+        18
+      ],
+      "Radius": 13,
+      "Thickness": 3.5
+    },
+    {
+      "Name": "pool east",
+      "Center": [
+        58,
+        18
+      ],
+      "Radius": 13,
+      "Thickness": 3.5
+    }
+  ],
+  "Springs": [
+    {
+      "Name": "west",
+      "Center": [
+        22,
+        16
+      ],
+      "Radius": 9,
+      "Level": 4,
+      "Rate": 0.15
+    },
+    {
+      "Name": "middle",
+      "Center": [
+        40,
+        16
+      ],
+      "Radius": 9,
+      "Level": 4,
+      "Rate": 0.15
+    },
+    {
+      "Name": "east",
+      "Center": [
+        58,
+        16
+      ],
+      "Radius": 9,
+      "Level": 4,
+      "Rate": 0.15
+    }
+  ],
+  "Winds": [
+    {
+      "Name": "first tide",
+      "Center": [
+        21,
+        34
+      ],
+      "Radius": 18,
+      "Kind": "Tide",
+      "Strength": 17,
+      "Period": 14,
+      "Phase": 0,
+      "Direction": 1.5708,
+      "Sheltered": true
+    },
+    {
+      "Name": "second tide",
+      "Center": [
+        40.5,
+        34
+      ],
+      "Radius": 18,
+      "Kind": "Tide",
+      "Strength": 17,
+      "Period": 14,
+      "Phase": 0.5,
+      "Direction": 1.5708,
+      "Sheltered": true
+    },
+    {
+      "Name": "third tide",
+      "Center": [
+        60,
+        34
+      ],
+      "Radius": 18,
+      "Kind": "Tide",
+      "Strength": 17,
+      "Period": 14,
+      "Phase": 0,
+      "Direction": 1.5708,
+      "Sheltered": true
+    }
+  ],
+  "Entrance": [
+    5,
+    40
+  ],
+  "Exit": [
+    75,
+    40
+  ],
+  "Refuges": [
+    {
+      "Name": "first rock",
+      "At": [
+        31,
+        39
+      ],
+      "Radius": 2
+    },
+    {
+      "Name": "second rock",
+      "At": [
+        50,
+        39
+      ],
+      "Radius": 2
+    }
+  ],
+  "Determined": [
+    {
+      "Name": "entrance",
+      "From": [
+        5,
+        40
+      ],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "exit",
+      "From": [
+        75,
+        40
+      ],
+      "Radius": 8,
+      "Value": 1
+    },
+    {
+      "Name": "first cairn",
+      "From": [
+        31,
+        39
+      ],
+      "Radius": 4.5,
+      "Value": 0.9
+    },
+    {
+      "Name": "second cairn",
+      "From": [
+        50,
+        39
+      ],
+      "Radius": 4.5,
+      "Value": 0.9
+    }
+  ]
+}

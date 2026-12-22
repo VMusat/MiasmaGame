@@ -8,6 +8,11 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 - **Dónde se ajusta:** el archivo o nodo con los números.
 - Al probar algo, se marca con ✔ y se anota el resultado.
 
+## Hito 5 · Viento, fuentes y niveles
+| ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
+|---|---|---|---|---|
+| Los seis niveles, por ahora solo en mapa (con ruinas, rocas y miradores) | 2026-12-22 · «Milestone 5 steps 2 and 3» | Mirando los mapas: ¿cuáles apetece jugar? ¿Te convencen las notas de originalidad y espectacularidad? | Los cinco jugadores simulados; ventana mínima en todos los tramos | `levels/*.json`, `scripts/levels.ps1` |
+
 ## Hito 4 · Corte y Leer
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|

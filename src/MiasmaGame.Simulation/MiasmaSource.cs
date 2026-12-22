@@ -15,10 +15,12 @@ namespace MiasmaGame.Simulation;
 public readonly record struct MiasmaSpring(string Name, Vector2 Center, float Radius, float Level, float Rate = 0.2f, float Period = 0f, float Phase = 0f)
 {
     /// <summary>How much of itself it gives at a time (0..1): waves that fill for about half the cycle.</summary>
-    public float Pulse(float time)
+    public float Pulse(float time) => Wave(time, Period, Phase);
+
+    internal static float Wave(float time, float period, float phase)
     {
-        if (Period <= 0f) return 1f;
-        float wave = MathF.Max(0f, MathF.Sin(MathF.Tau * (time / Period + Phase)));
+        if (period <= 0f) return 1f;
+        float wave = MathF.Max(0f, MathF.Sin(MathF.Tau * (time / period + phase)));
         return wave * wave;
     }
 }
@@ -28,5 +30,10 @@ public readonly record struct MiasmaSpring(string Name, Vector2 Center, float Ra
 /// to the high haze.
 /// </summary>
 /// <param name="Rate">Share of what is there it takes each second, at its centre.</param>
+/// <param name="Period">Seconds (of miasma time) between breaths in; 0 = it never stops.</param>
 [method: JsonConstructor]
-public readonly record struct MiasmaSink(string Name, Vector2 Center, float Radius, float Rate = 0.5f, bool Rises = false);
+public readonly record struct MiasmaSink(string Name, Vector2 Center, float Radius, float Rate = 0.5f, bool Rises = false, float Period = 0f, float Phase = 0f)
+{
+    /// <summary>How hard it takes at a time (0..1), like a spring's waves.</summary>
+    public float Pulse(float time) => MiasmaSpring.Wave(time, Period, Phase);
+}

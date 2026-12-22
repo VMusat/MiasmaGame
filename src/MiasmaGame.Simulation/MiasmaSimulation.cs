@@ -716,10 +716,12 @@ public sealed class MiasmaSimulation
     /// <summary>Sinks take a share of what is over them. Counted in <see cref="Drained"/>.</summary>
     private void Drain()
     {
-        float dt = _settings.Dt;
+        float dt = _settings.Dt, t = (float)Time;
         for (int k = 0; k < Sinks.Count; k++)
         {
             MiasmaSink sink = Sinks[k];
+            float rate = sink.Rate * sink.Pulse(t);
+            if (rate <= 0f) continue;
             double taken = 0;
             var (x0, x1, z0, z1) = Bounds(sink.Center, sink.Radius);
             for (int z = z0; z <= z1; z++)
@@ -729,7 +731,7 @@ public sealed class MiasmaSimulation
                     float distance = Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f), sink.Center);
                     if (distance >= sink.Radius) continue;
                     int i = Grid.Index(x, z);
-                    float take = Density[i] * MathF.Min(1f, sink.Rate * dt * MathF.Min(1f, 2f * (1f - distance / sink.Radius)));
+                    float take = Density[i] * MathF.Min(1f, rate * dt * MathF.Min(1f, 2f * (1f - distance / sink.Radius)));
                     Density[i] -= take;
                     taken += take;
                 }

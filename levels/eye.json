@@ -1,13 +1,280 @@
 {
   "Name": "The Eye",
-  "Land": { "Seed": 51, "Size": 80, "Wood": 0.7,
-    "Forms": [ { "Name": "basin", "From": [40, 40], "HalfWidth": 21, "Slope": 8, "Height": -1.8 },
-               { "Name": "eye mound", "From": [40, 40], "HalfWidth": 3, "Slope": 6, "Height": -0.9 } ],
-    "Stands": [ { "Name": "open basin", "From": [40, 40], "HalfWidth": 25, "Fade": 4, "Density": 0 } ],
-    "Rocks": [ { "Name": "rock north", "At": [40, 27], "Size": [3, 2, 3], "Yaw": 20 }, { "Name": "rock south", "At": [41, 53], "Size": [3, 2, 3], "Yaw": 50 } ] },
-  "Zones": [ { "Name": "ring", "Center": [40, 40], "Radius": 22, "Thickness": 1.6 } ],
-  "Springs": [ { "Name": "west spring", "Center": [24, 40], "Radius": 6, "Level": 1.8, "Rate": 0.2 } ],
-  "Winds": [ { "Name": "the eye", "Center": [40, 40], "Radius": 26, "Kind": "Swirl", "Strength": 7, "Period": 14, "Sheltered": true } ],
-  "Determined": [],
-  "Entrance": [7, 40], "Exit": [73, 40]
+  "Land": {
+    "Seed": 51,
+    "Size": 84,
+    "Wood": 0.7,
+    "Forms": [
+      {
+        "Name": "basin",
+        "From": [
+          42,
+          42
+        ],
+        "HalfWidth": 24,
+        "Slope": 8,
+        "Height": -3
+      },
+      {
+        "Name": "eye",
+        "From": [
+          42,
+          42
+        ],
+        "HalfWidth": 3,
+        "Slope": 8,
+        "Height": 0
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "open basin",
+        "From": [
+          42,
+          42
+        ],
+        "HalfWidth": 27,
+        "Fade": 4,
+        "Density": 0
+      }
+    ],
+    "Walls": [
+      {
+        "Name": "west pillar",
+        "From": [
+          24,
+          38
+        ],
+        "To": [
+          24,
+          44
+        ],
+        "Height": 5,
+        "Decay": 0.2,
+        "Thickness": 2
+      },
+      {
+        "Name": "east pillar",
+        "From": [
+          60,
+          40
+        ],
+        "To": [
+          60,
+          46
+        ],
+        "Height": 5,
+        "Decay": 0.2,
+        "Thickness": 2
+      }
+    ]
+  },
+  "Springs": [
+    {
+      "Name": "arm 1",
+      "Center": [
+        60.0,
+        42.0
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.0
+    },
+    {
+      "Name": "arm 2",
+      "Center": [
+        51.0,
+        57.6
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.833
+    },
+    {
+      "Name": "arm 3",
+      "Center": [
+        33.0,
+        57.6
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.667
+    },
+    {
+      "Name": "arm 4",
+      "Center": [
+        24.0,
+        42.0
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.5
+    },
+    {
+      "Name": "arm 5",
+      "Center": [
+        33.0,
+        26.4
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.333
+    },
+    {
+      "Name": "arm 6",
+      "Center": [
+        51.0,
+        26.4
+      ],
+      "Radius": 10,
+      "Level": 4.2,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.167
+    }
+  ],
+  "Sinks": [
+    {
+      "Name": "gap 1",
+      "Center": [
+        60.0,
+        42.0
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.5
+    },
+    {
+      "Name": "gap 2",
+      "Center": [
+        51.0,
+        57.6
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.333
+    },
+    {
+      "Name": "gap 3",
+      "Center": [
+        33.0,
+        57.6
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.167
+    },
+    {
+      "Name": "gap 4",
+      "Center": [
+        24.0,
+        42.0
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.0
+    },
+    {
+      "Name": "gap 5",
+      "Center": [
+        33.0,
+        26.4
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.833
+    },
+    {
+      "Name": "gap 6",
+      "Center": [
+        51.0,
+        26.4
+      ],
+      "Radius": 9.5,
+      "Rate": 2,
+      "Period": 15,
+      "Phase": 0.667
+    }
+  ],
+  "Winds": [
+    {
+      "Name": "the eye",
+      "Center": [
+        42,
+        42
+      ],
+      "Radius": 31,
+      "Kind": "Swirl",
+      "Strength": 7,
+      "Period": 15,
+      "Direction": 1,
+      "Sheltered": true
+    }
+  ],
+  "Entrance": [
+    8,
+    42
+  ],
+  "Exit": [
+    76,
+    42
+  ],
+  "Refuges": [
+    {
+      "Name": "the eye",
+      "At": [
+        42,
+        42
+      ],
+      "Radius": 2.5
+    }
+  ],
+  "Determined": [
+    {
+      "Name": "entrance",
+      "From": [
+        8,
+        42
+      ],
+      "Radius": 7,
+      "Value": 1
+    },
+    {
+      "Name": "exit",
+      "From": [
+        76,
+        42
+      ],
+      "Radius": 8,
+      "Value": 1
+    },
+    {
+      "Name": "standing stone",
+      "From": [
+        42,
+        42
+      ],
+      "Radius": 6,
+      "Value": 0.8
+    }
+  ],
+  "Errand": [
+    42,
+    42
+  ]
 }

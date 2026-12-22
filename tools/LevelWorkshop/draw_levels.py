@@ -74,6 +74,10 @@ def things(img, m, k, big):
         d.polygon(pts, fill=(shade, shade - 6, shade - 14, 255), outline=(30, 30, 30, 255))
         if big:
             d.text(P((cx, cz)), f"{sy:.1f}", font=font(int(1.3 * k)), fill=(20, 20, 20, 255), anchor="mm")
+    for s in m["steps"]:
+        d.line([P(s["from"]), P(s["to"])], fill=(176, 168, 148, 255), width=max(2, int(s["Width"] * k)))
+        if big:
+            arrow(d, P(s["from"]), P(s["to"]), (70, 60, 50, 255), 3)
     for log in m["logs"]:
         d.line([P(log["from"]), P(log["to"])], fill=(134, 88, 48, 255), width=max(2, int(2 * log["Radius"] * k)))
     for name, colour in (("entrance", (255, 176, 60)), ("exit", (120, 230, 120))):
@@ -88,7 +92,7 @@ def things(img, m, k, big):
     for refuge in m["refuges"]:
         x, z = refuge["at"]
         r = refuge["Radius"]
-        d.ellipse([(x - r) * k, (z - r) * k, (x + r) * k, (z + r) * k], outline=(255, 226, 150, 230), width=2)
+        d.ellipse([(x - r) * k, (z - r) * k, (x + r) * k, (z + r) * k], outline=(120, 235, 255, 255) if refuge["Lookout"] else (255, 226, 150, 230), width=4 if refuge["Lookout"] else 2)
     for s in m["springs"]:
         x, z = s["at"]
         r = s["Radius"]

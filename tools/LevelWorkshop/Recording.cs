@@ -37,7 +37,7 @@ public sealed class Recording
     /// <summary>Seconds (of miasma time) after which every wind and spring is back where it was.</summary>
     public static float CycleOf(LevelData level)
     {
-        float[] periods = [.. level.Winds.Where(w => w.Kind != WindKind.Chimney).Select(w => w.Period).Concat(level.Springs.Where(s => s.Period > 0f).Select(s => s.Period)).Distinct()];
+        float[] periods = [.. level.Winds.Where(w => w.Kind != WindKind.Chimney).Select(w => w.Period).Concat(level.Springs.Where(s => s.Period > 0f).Select(s => s.Period)).Concat(level.Sinks.Where(s => s.Period > 0f).Select(s => s.Period)).Distinct()];
         if (periods.Length == 0) return 12f;
         float longest = periods.Max();
         for (int k = 1; k <= 6; k++)

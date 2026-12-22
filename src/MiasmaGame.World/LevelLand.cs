@@ -35,6 +35,19 @@ public readonly record struct RockBlock(string Name, Vector2 At, Vector3 Size, f
 [method: JsonConstructor]
 public readonly record struct FallenLog(string Name, Vector2 From, Vector2 To, float Radius = 0.45f, float Lift = 0f);
 
+/// <summary>
+/// What is left of a wall: a row of masonry of uneven heights. It holds the miasma back, breaks the wind and closes the
+/// view, so it splits a level into parts; its low bits can be climbed.
+/// </summary>
+/// <param name="Height">Height of what still stands whole (m).</param>
+/// <param name="Decay">0 = as built, 1 = some of it down to the ground.</param>
+[method: JsonConstructor]
+public readonly record struct RuinWall(string Name, Vector2 From, Vector2 To, float Height = 3f, float Decay = 0.4f, float Thickness = 1.2f);
+
+/// <summary>Old steps, walked up like a ramp: to the top of a tower, a rock or a wall.</summary>
+[method: JsonConstructor]
+public readonly record struct RuinSteps(string Name, Vector2 Foot, Vector2 Top, float Height, float Width = 2.4f);
+
 /// <summary>Everything solid in a level, as level design writes it. <see cref="Build"/> turns it into the world's data.</summary>
 public sealed record LevelLand
 {
@@ -57,6 +70,11 @@ public sealed record LevelLand
     public IReadOnlyList<TreeStand> Stands { get; init; } = [];
     public IReadOnlyList<RockBlock> Rocks { get; init; } = [];
     public IReadOnlyList<FallenLog> Logs { get; init; } = [];
+    public IReadOnlyList<RuinWall> Walls { get; init; } = [];
+    public IReadOnlyList<RuinSteps> Steps { get; init; } = [];
+
+    /// <summary>Length of each piece of a ruined wall (m).</summary>
+    private const float Course = 2.5f;
 
     /// <summary>The world of this level. Deterministic: the same land always gives the same data.</summary>
     /// <param name="start">Where the player starts: the ground there is drawn as grass, and no tree grows on it.</param>
@@ -70,11 +88,18 @@ public sealed record LevelLand
         };
         Heightfield terrain = BuildTerrain();
         var obstacles = new List<Obstacle>();
-        foreach (RockBlock rock in Rocks)
+        foreach (RockBlock rock in Rocks.Concat(Walls.SelectMany(Pieces)))
         {
             // Seated on the lowest ground under it, so that no corner floats.
             float ground = LowestUnder(terrain, rock);
             obstacles.Add(Obstacle.Rock(rock.Name, new Vector3(rock.At.X, ground, rock.At.Y), rock.Size, rock.Yaw));
+        }
+        foreach (RuinSteps steps in Steps)
+        {
+            Vector2 way = steps.Top - steps.Foot, middle = (steps.Foot + steps.Top) / 2f;
+            // A ramp rises towards its local -Z.
+            float yaw = MathF.Atan2(-way.X, -way.Y) * (180f / MathF.PI), ground = terrain.SampleHeight(steps.Foot.X, steps.Foot.Y);
+            obstacles.Add(Obstacle.Ramp(steps.Name, new Vector3(middle.X, ground, middle.Y), steps.Width, steps.Height, way.Length(), yaw));
         }
         foreach (FallenLog log in Logs)
         {
@@ -86,6 +111,24 @@ public sealed record LevelLand
         List<TreeTrunk> trees = WorldGenerator.PlaceTrees(layout, terrain, new DeterministicRandom(Seed), obstacles, p => DensityAt(terrain, p, start),
             attempts: 20000 * Size * Size / (128 * 128));
         return new WorldData(layout, terrain, trees, obstacles);
+    }
+
+    /// <summary>The blocks a ruined wall is made of. The same wall always falls the same way.</summary>
+    public static IEnumerable<RockBlock> Pieces(RuinWall wall)
+    {
+        Vector2 way = wall.To - wall.From;
+        float length = way.Length();
+        int count = Math.Max(1, (int)MathF.Round(length / Course));
+        ulong seed = 14695981039346656037;
+        foreach (char c in wall.Name) seed = (seed ^ c) * 1099511628211;
+        var random = new DeterministicRandom(seed);
+        float yaw = -MathF.Atan2(way.Y, way.X) * (180f / MathF.PI);
+        for (int k = 0; k < count; k++)
+        {
+            float height = wall.Height * (1f - wall.Decay * random.NextFloat());
+            if (height < 0.3f) continue; // fallen: a gap
+            yield return new RockBlock($"{wall.Name} {k + 1}", wall.From + way * ((k + 0.5f) / count), new Vector3(length / count, height, wall.Thickness), yaw);
+        }
     }
 
     private Heightfield BuildTerrain()
