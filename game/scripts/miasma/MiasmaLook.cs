@@ -60,8 +60,6 @@ public partial class MiasmaLook : Resource
     [Export] public float TearRagged = 1.1f;
     [Export] public float TearShine = 0.5f;
     [Export] public float TearShreds = 0.7f;
-    /// <summary>Light of the blade as it runs along the stroke (0 = none).</summary>
-    [Export] public float TearBlade = 1.5f;
 
     [ExportGroup("Volume")]
     /// <summary>Distance (m) over which the volumetric fog is computed: shorter = more detail.</summary>
@@ -93,7 +91,6 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("tear_ragged", TearRagged);
         material.SetShaderParameter("tear_shine", TearShine);
         material.SetShaderParameter("tear_shreds", TearShreds);
-        material.SetShaderParameter("tear_blade", TearBlade);
         material.SetShaderParameter("wake_radius", WakeRadius);
         material.SetShaderParameter("wake_depth", WakeDepth);
     }

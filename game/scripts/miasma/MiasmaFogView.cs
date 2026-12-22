@@ -95,7 +95,23 @@ public partial class MiasmaFogView : Node3D
     /// <summary>The tears of the last Cuts in the high haze.</summary>
     public MiasmaTears Tears { get; } = new();
 
-    private void OnCut(Vector3 from, Vector3 to, CutStrength strength) => Tears.Start(from, to, strength, Look.TearCloseSeconds);
+    private void OnCut(Vector3 from, Vector3 to, CutStrength strength)
+    {
+        Tears.Start(from, to, strength, Look.TearCloseSeconds);
+        _sharp = SharpSeconds;
+    }
+
+    // Godot blends each frame of fog with the ones before it, which steadies it but softens a sudden blow: for a moment
+    // after a Cut it blends less.
+    private const float Blend = 0.9f, BlendSharp = 0.55f, SharpSeconds = 0.7f;
+    private float _sharp;
+
+    private void UpdateSharpness(float delta)
+    {
+        if (_sharp <= 0f || World?.Environment is not { } env) return;
+        _sharp = Mathf.Max(0f, _sharp - delta);
+        env.VolumetricFogTemporalReprojectionAmount = Mathf.Lerp(Blend, BlendSharp, Mathf.Min(1f, _sharp / SharpSeconds * 2f));
+    }
 
     private const int WakePoints = 8;
     // Seconds between trail points: 8 points cover ~0.6 s of walking (~3 m at walking speed).
@@ -141,6 +157,7 @@ public partial class MiasmaFogView : Node3D
     {
         UpdateWake(delta);
         Tears.Advance((float)delta);
+        UpdateSharpness((float)delta);
         if (_material is not null)
         {
             _material.SetShaderParameter(TearLines, Tears.Lines);

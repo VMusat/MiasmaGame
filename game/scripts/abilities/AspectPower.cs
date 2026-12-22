@@ -20,6 +20,7 @@ public partial class AspectPower : CanvasLayer
     [Export] public Node3D? Player;
 
     private ProgressBar _bar = null!;
+    private ColorRect _spend = null!;
     private Label _label = null!;
 
     public float Current { get; private set; }
@@ -53,9 +54,14 @@ public partial class AspectPower : CanvasLayer
         _label.AddThemeColorOverride("font_outline_color", Colors.Black);
         _label.AddThemeConstantOverride("outline_size", 4);
         AddChild(_bar);
+        _spend = new ColorRect { Name = "Spend", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_spend);
         AddChild(_label);
         Refresh();
     }
+
+    /// <summary>What the stroke being drawn would cost, marked on the bar (0 = nothing): red if there is not enough.</summary>
+    public float Preview { get; set; }
 
     /// <summary>Spends power if there is enough. Returns false (and spends nothing) otherwise.</summary>
     public bool TrySpend(float amount)
@@ -81,6 +87,12 @@ public partial class AspectPower : CanvasLayer
         _bar.Position = new Vector2(16f, screen.Y - 30f);
         _bar.Size = new Vector2(220f, 14f);
         _label.Position = new Vector2(16f, screen.Y - 54f);
+        _spend.Visible = Preview > 0f;
+        if (!_spend.Visible) return;
+        float spent = Mathf.Min(Preview, Current);
+        _spend.Color = Preview > Current ? new Color(0.9f, 0.2f, 0.15f, 0.9f) : new Color(1f, 1f, 1f, 0.75f);
+        _spend.Position = _bar.Position + new Vector2(220f * (Current - spent) / Max, 0f);
+        _spend.Size = new Vector2(220f * spent / Max, 14f);
     }
 
     private bool IsSafeHere()

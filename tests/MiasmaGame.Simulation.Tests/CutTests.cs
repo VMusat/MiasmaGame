@@ -77,6 +77,30 @@ public class CutTests
     }
 
     [Fact]
+    public void TheWayIsAsWideAsItsFootprintSays()
+    {
+        MiasmaSimulation sim = Wall(3.5f).Clone();
+        var cuts = new CutForces();
+        var strength = new CutStrength();
+        cuts.Start(Middle - Vector2.UnitX * 7f, Middle + Vector2.UnitX * 7f, strength);
+        for (int k = 0; k < 40; k++)
+        {
+            cuts.Apply(sim, Step);
+            sim.Step();
+        }
+        int clear = 0, all = 0;
+        for (float x = -4f; x <= 4f; x += 0.5f)
+        {
+            for (float z = -strength.ClearHalf; z <= strength.ClearHalf; z += 0.35f)
+            {
+                all++;
+                if (sim.DensityAt(Middle + new Vector2(x, z)) < 0.3f) clear++;
+            }
+        }
+        Assert.True(clear >= 0.9f * all, $"{clear} of {all} points of the footprint are clear 2 s later");
+    }
+
+    [Fact]
     public void ThickerOrFasterMiasmaClosesSooner_AndMorePowerLater()
     {
         MiasmaSimulation wall = Wall(3.5f);

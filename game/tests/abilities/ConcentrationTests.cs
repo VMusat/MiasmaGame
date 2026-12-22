@@ -4,6 +4,7 @@ using GdUnit4;
 using Godot;
 using MiasmaGame.Abilities;
 using MiasmaGame.Miasma;
+using MiasmaGame.Simulation;
 using MiasmaGame.Tests.Mobility;
 
 namespace MiasmaGame.Tests.AbilityTests;
@@ -26,18 +27,39 @@ public class ConcentrationTests
         return list;
     }
 
-    [TestCase, RequireGodotRuntime]
-    public async Task Strokes_AStraightLineIsACut_OtherShapesAreNothing()
+    /// <summary>Valentin, 2026-12-22: a good stroke with no miasma under it costs; one that is no ability does not; both make one wait.</summary>
+    [TestCase(false, StrokeFate.Empty), TestCase(true, StrokeFate.Broken), RequireGodotRuntime]
+    public async Task TheTwoWaysToFail_LookDifferent_AndOnlyTheEmptyCutCosts(bool scribble, StrokeFate fate)
     {
-        await Task.CompletedTask;
-        Check.Equal(StrokeKind.Line, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 340f))));
-        Check.Equal(StrokeKind.Line, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 300f), wobble: 20f)));
-        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(130f, 300f))));
-        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(Line(new Vector2(100f, 300f), new Vector2(500f, 300f), wobble: 150f)));
-
-        var circle = new List<Vector2>();
-        for (int i = 0; i <= 30; i++) circle.Add(new Vector2(300f, 300f) + Vector2.Right.Rotated(i * Mathf.Tau / 34f) * 100f);
-        Check.Equal(StrokeKind.None, StrokeRecognizer.Recognize(circle));
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(5);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var power = runner.Scene().GetNode<AspectPower>("AspectPower");
+        power.RefillPerSecond = 0f;
+        try
+        {
+            runner.Scene().GetNode<MiasmaSystem>("Miasma").Simulation!.Clear();
+            Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
+            concentration.Cursor = size * 0.5f;
+            Check.True(concentration.Begin(), "could not start concentrating");
+            var from = new Vector2(size.X * 0.3f, size.Y * 0.75f);
+            List<Vector2> points = Line(from, new Vector2(size.X * 0.7f, size.Y * 0.75f), wobble: scribble ? size.X * 0.25f : 0f);
+            concentration.StartStroke(points[0]);
+            foreach (Vector2 point in points) concentration.DrawTo(point);
+            await runner.SimulateFrames(4);
+            Check.Equal(!scribble, concentration.Footprint.Visible);
+            float before = power.Current;
+            concentration.FinishStroke();
+            Check.Equal(fate, concentration.Trail.Fate);
+            Check.True(!concentration.Footprint.Visible, "the footprint stayed after the stroke");
+            if (scribble) CheckExtra.Near(before, power.Current, 0.01f, "aspect power after a broken stroke");
+            else CheckExtra.Below(before - 4f, power.Current, "aspect power after a Cut with nothing there");
+            CheckExtra.Above(1f, (float)concentration.CooldownLeft, "rest left (s)");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
     }
 
     [TestCase, RequireGodotRuntime]

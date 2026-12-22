@@ -78,7 +78,6 @@ public partial class Concentration : CanvasLayer
     private BodyRig? _rig;
     private readonly List<StrokeHit> _hits = [];
     private ColorRect _tint = null!;
-    private Line2D _line = null!;
     private Label _label = null!;
     private double _messageTime;
     private double _cooldown;
@@ -99,6 +98,12 @@ public partial class Concentration : CanvasLayer
     /// <summary>What the last finished stroke was recognised as.</summary>
     public StrokeKind LastStroke { get; private set; }
 
+    /// <summary>The stroke as it is seen in the world.</summary>
+    public StrokeTrail Trail { get; } = new();
+
+    /// <summary>The way the stroke being drawn would open, on the ground.</summary>
+    public CutFootprint Footprint { get; } = new();
+
     /// <summary>World segment of the last Cut.</summary>
     public (Vector3 From, Vector3 To) LastCut { get; private set; }
 
@@ -111,7 +116,6 @@ public partial class Concentration : CanvasLayer
         _rig = Player?.GetNodeOrNull<BodyRig>("Visual/Rig");
         _tint = new ColorRect { Name = "Tint", Color = new Color(0.55f, 0.65f, 0.9f, 0.12f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _tint.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _line = new Line2D { Name = "Stroke", Width = 4f, DefaultColor = new Color(0.95f, 0.95f, 1f, 0.9f) };
         _label = new Label { Name = "Message", Position = new Vector2(12f, 0f) };
         _label.AddThemeColorOverride("font_outline_color", Colors.Black);
         _label.AddThemeConstantOverride("outline_size", 4);
@@ -120,7 +124,8 @@ public partial class Concentration : CanvasLayer
         _failFlash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_tint);
         AddChild(_failFlash);
-        AddChild(_line);
+        AddChild(Trail);
+        AddChild(Footprint);
         AddChild(_label);
         _tint.Visible = false;
         _failFlash.Visible = false;
@@ -145,6 +150,7 @@ public partial class Concentration : CanvasLayer
         {
             DriftCamera((float)real);
             PointAtStroke();
+            if (_drawing) UpdatePreview((float)real);
             // Holding the concentration costs: when the power runs out, it breaks.
             if (Power is not null && !Power.TrySpend(HoldCostPerSecond * (float)real))
             {
@@ -248,9 +254,11 @@ void fragment() {
         _tint.Visible = false;
         _drawing = false;
         LowerArm();
+        HidePreview();
         _stroke.Clear();
         _hits.Clear();
-        _line.ClearPoints();
+        // Let go half way: it comes undone.
+        Trail.Finish(StrokeFate.Empty);
         if (_messageTime <= 0) _label.Text = "";
     }
 
@@ -293,7 +301,8 @@ void fragment() {
         _drawing = true;
         _stroke.Clear();
         _hits.Clear();
-        _line.ClearPoints();
+        _strokeTime = 0f;
+        Trail.Begin();
         AddPoint(at);
     }
 
@@ -307,9 +316,10 @@ void fragment() {
     {
         if (_stroke.Count > 0 && _stroke[^1].DistanceSquaredTo(at) < 9f) return;
         _stroke.Add(at);
-        _line.AddPoint(at);
         // What it touches, now: the camera keeps drifting while drawing.
-        if (Touch(at) is { } hit) _hits.Add(hit);
+        if (Touch(at) is not { } hit) return;
+        _hits.Add(hit);
+        if (Camera is { } camera) Trail.Add(camera.GlobalPosition, new Vector3(hit.At.X, hit.At.Y, hit.At.Z));
     }
 
     /// <summary>Lifts the pen: the stroke does what it is.</summary>
@@ -326,18 +336,35 @@ void fragment() {
     /// </summary>
     public StrokeKind ApplyStroke(IReadOnlyList<Vector2> points)
     {
-        LastStroke = StrokeRecognizer.Recognize(points);
+        System.Numerics.Vector2[] shares = OnScreen(points);
+        LastStroke = StrokeShapes.Recognize(shares, _strokeTime);
+        if (Cursor is null && _stroke.Count > 0) StrokeRecorder.Keep(LastStroke, _strokeTime, shares);
         if (LastStroke == StrokeKind.Line)
         {
             string? failure = TryCut(points);
-            if (failure is null) Say(LastPlan.Empty ? "Cut: nothing there" : "Cut");
+            if (failure is null)
+            {
+                Trail.Finish(LastPlan.Empty ? StrokeFate.Empty : StrokeFate.Struck);
+                Say(LastPlan.Empty ? "Cut: nothing there" : "Cut");
+            }
             else
             {
+                Trail.Finish(StrokeFate.Broken);
                 LastStroke = StrokeKind.None;
                 Say(failure);
             }
         }
-        else Say("...");
+        else if (LastStroke == StrokeKind.None)
+        {
+            Trail.Finish(StrokeFate.Broken);
+            Say("The stroke breaks");
+        }
+        else
+        {
+            // Known shapes whose abilities come later: nothing happens and nothing is spent.
+            Trail.Finish(StrokeFate.Empty);
+            Say($"{LastStroke}: not learnt yet");
+        }
         End();
         return LastStroke;
     }
@@ -371,6 +398,43 @@ void fragment() {
         LastCut = (from, to);
         LastPlan = plan;
         return null;
+    }
+
+    private float _strokeTime, _sincePreview;
+
+    /// <summary>Screen points in shares of its height, as <see cref="StrokeShapes"/> reads them.</summary>
+    private System.Numerics.Vector2[] OnScreen(IReadOnlyList<Vector2> points)
+    {
+        float height = GetViewport().GetVisibleRect().Size.Y;
+        var shares = new System.Numerics.Vector2[points.Count];
+        for (int k = 0; k < shares.Length; k++) shares[k] = new(points[k].X / height, points[k].Y / height);
+        return shares;
+    }
+
+    /// <summary>While drawing: the way it would open and what it would cost, or nothing if it is not a Cut (yet).</summary>
+    private void UpdatePreview(float real)
+    {
+        _strokeTime += real;
+        _sincePreview += real;
+        if (_sincePreview < 0.04f) return;
+        _sincePreview = 0f;
+        if (StrokeShapes.Recognize(OnScreen(_stroke), _strokeTime) != StrokeKind.Line || PlanCut(_stroke) is not { } plan)
+        {
+            HidePreview();
+            return;
+        }
+        float cost = CutCost(plan.Length);
+        Vector2 from = new(plan.From.X, plan.From.Y), to = new(plan.To.X, plan.To.Y);
+        Footprint.Show(from, to, new CutStrength(CutHalfWidth).ClearHalf, Power is null || Power.Current >= cost, p => GroundHeight(new Vector3(p.X, 0f, p.Y)));
+        if (Power is not null) Power.Preview = cost;
+        _label.Text = plan.Empty ? $"Cut  ({cost:0} aspect)  no miasma there" : $"Cut  ({cost:0} aspect)";
+        PlaceLabel();
+    }
+
+    private void HidePreview()
+    {
+        Footprint.Visible = false;
+        if (Power is not null) Power.Preview = 0f;
     }
 
     private CutShape Shape => new(MaxCutRange, Longest: MaxCutLength);

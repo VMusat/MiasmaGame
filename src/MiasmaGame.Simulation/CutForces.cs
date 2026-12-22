@@ -11,6 +11,9 @@ namespace MiasmaGame.Simulation;
 /// <param name="Run">Seconds the blow takes to run along the stroke.</param>
 public sealed record CutStrength(float HalfWidth = 3.5f, float Speed = 18f, float Burst = 10f, float Turbulence = 0.8f, float Hold = 3.5f, float Run = 0.25f)
 {
+    /// <summary>Half the width of the way that is really clear (m): the edges lean in.</summary>
+    public float ClearHalf => 0.7f * HalfWidth;
+
     /// <summary>
     /// The strength of a Montaraz of this power (1 = at the start; progression raises it), where the miasma closes
     /// <paramref name="closing"/> times as fast as usual. Its thickness needs no rule: thick miasma pushes back harder.

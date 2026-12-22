@@ -5,6 +5,7 @@ using MiasmaGame.Abilities;
 using MiasmaGame.CameraRig;
 using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
+using MiasmaGame.Simulation;
 using MiasmaGame.WorldView;
 
 namespace MiasmaGame.DebugTools;
@@ -12,7 +13,7 @@ namespace MiasmaGame.DebugTools;
 /// <summary>
 /// For captures and films (scripts/film.ps1), not used in play: a player who stands in front of the miasma, concentrates,
 /// draws a stroke as a hand would and, after a Cut, walks into the way it opened. Seen by the game's own camera.
-/// CUT_STAGE: forest, hollow, wall, wall2; CUT_STROKE: up, level, slant, scribble; CUT_WAIT: real seconds concentrating before
+/// CUT_STAGE: forest, hollow, clear (no miasma), wall, wall2; CUT_STROKE: up, level, slant, scribble; CUT_WAIT: real seconds concentrating before
 /// drawing; CUT_WALK: 0 to stay.
 /// </summary>
 public partial class CutStage : Node
@@ -42,6 +43,7 @@ public partial class CutStage : Node
             "hollow" => (new Vector2(79.5f, 67.5f), new Vector2(88f, 80f)),
             "wall" => Before(MiasmaGame.Simulation.MiasmaWall.ForPrototype(forest.World)[0]),
             "wall2" => Before(MiasmaGame.Simulation.MiasmaWall.ForPrototype(forest.World)[1]),
+            "clear" => (new Vector2(28.5f, 96.5f), new Vector2(40f, 96.5f)),
             _ => (new Vector2(64.5f, 52.5f), new Vector2(76.5f, 52.5f)),
         };
         _dir = new Vector3(to.X - at.X, 0f, to.Y - at.Y).Normalized();
@@ -111,8 +113,8 @@ public partial class CutStage : Node
         {
             "level" => new Vector2(0.3f + 0.45f * t, 0.45f + bow),
             "slant" => new Vector2(0.42f + 0.2f * t, 0.6f - 0.34f * t),
-            "scribble" => new Vector2(0.4f + 0.2f * t, 0.45f + 0.12f * Mathf.Sin(t * 14f)),
-            _ => new Vector2(0.52f + bow, 0.25f + 0.36f * t),
+            "scribble" => new Vector2(0.55f + 0.09f * Mathf.Cos(3.6f * t), 0.42f - 0.16f * Mathf.Sin(3.6f * t)),
+            _ => new Vector2(0.57f + bow, 0.25f + 0.36f * t),
         };
     }
 

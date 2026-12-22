@@ -52,7 +52,6 @@ uniform vec4 tear_state[TEARS];
 uniform float tear_ragged = 1.1;
 uniform float tear_shine = 0.5;
 uniform float tear_shreds = 0.7;
-uniform float tear_blade = 1.5;
 
 // Cheap smooth noise, about -1..1.
 float ripple(vec3 p) {
@@ -87,7 +86,6 @@ void fog() {
 	float torn = 0.0;
 	float lip = 0.0;
 	float shreds = 0.0;
-	float blade = 0.0;
 	for (int i = 0; i < TEARS; i++) {
 		vec4 s = tear_state[i];
 		if (s.y <= 0.0) {
@@ -110,9 +108,6 @@ void fog() {
 		// Its lips shine as it is torn, then a trace of it is left while it stays open.
 		float fresh = exp(-s.w * 1.6);
 		lip = max(lip, (1.0 - smoothstep(0.0, 0.9, abs(d - half_width - 0.3))) * below * (fresh + 0.12));
-		// The blade itself: a seam of light that runs along the stroke and is gone at once.
-		float seam = 1.0 - smoothstep(0.0, 0.25 + 3.0 * s.w, d);
-		blade = max(blade, seam * exp(-s.w * 7.0) * (1.0 - smoothstep(5.0, 9.0, y - ground)));
 		// Shreds thrown aside by the blow: they fly out, slow down and thin away.
 		float flown = half_width + 5.0 * (1.0 - exp(-s.w * 2.2));
 		float wisps = smoothstep(0.15, 0.6, ripple(vec3(WORLD_POSITION.x, y * 0.5, WORLD_POSITION.z) * 1.9 + s.w * 0.4));
@@ -137,6 +132,5 @@ void fog() {
 	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
 	EMISSION += glow_color * glow * base * mix(0.5, 1.0, surface);
 	EMISSION += (rainbow * 0.6 + glow_color * 0.4) * lip * lit * tear_shine * 0.25;
-	EMISSION += mix(glow_color, vec3(1.0), 0.5) * blade * tear_blade * max(lit, present * step(y, top + 0.5));
 	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }

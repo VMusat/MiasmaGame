@@ -8,6 +8,14 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 - **Dónde se ajusta:** el archivo o nodo con los números.
 - Al probar algo, se marca con ✔ y se anota el resultado.
 
+## Hito 4 · Corte y Leer
+| ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
+|---|---|---|---|---|
+| Apuntar al centro de un muro o de la bruma | 2026-12-22 · «Milestone 4 step 1» | ¿Cae donde esperas? ¿Se entienden vertical = delante, horizontal = a lo ancho, diagonal = entre medias? | 120 situaciones: más del 90 % de los verticales abren paso | `CutShape` en `StrokeAim.cs` |
+| El golpe, la brecha en la bruma y los dos muros altos | 2026-12-22 · «Milestone 4 step 2» | ¿Satisface? ¿8 s son cómodos? ¿Molesta que un corte horizontal te eche encima media miasma? | Un muro de 3,5 m se abre en 0,4 s y dura unos 8 s; se puede rodear | `Concentration` (grupo del Corte), `MiasmaLook` grupo *Tear*, `MiasmaWall.ForPrototype` |
+| Trazo, huella en el suelo y coste en la barra | 2026-12-22 · «Milestone 4 step 3» | ¿La huella ayuda o distrae? ¿Se distinguen los dos fallos? | La huella está despejada al 90 % a los 2 s | `StrokeTrail`, `CutFootprint` |
+| Reconocer línea, círculo, zigzag y punto | 2026-12-22 · «Milestone 4 step 3» | Dibujar cada forma unas 20 veces: se graban solas en `user://strokes.jsonl` para ajustar | Trazos generados: ≥ 90 % de acierto y < 2 % de cortes falsos | `StrokeShapes` |
+
 ## Hito 6, bloque B · Cuerpos y movimiento con peso
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|
