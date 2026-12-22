@@ -152,6 +152,13 @@ public partial class MiasmaSystem : Node
 
     private readonly CutForces _cuts = new();
 
+    /// <summary>Has somebody look ahead from now, with the wind and the Cuts at work.</summary>
+    public void Foresee(Foresight foresight)
+    {
+        ArgumentNullException.ThrowIfNull(foresight);
+        if (Simulation is not null) foresight.Start(Simulation, _cuts, StepInterval);
+    }
+
     public void ResetToZones()
     {
         if (Simulation is not null) Lay();

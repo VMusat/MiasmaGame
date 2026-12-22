@@ -297,6 +297,16 @@ public sealed class MiasmaSimulation
         return max;
     }
 
+    /// <summary>How the miasma moves at a point (m/s of its own clock); zero where there is next to none.</summary>
+    public Vector2 VelocityAt(Vector2 world)
+    {
+        var (x, z) = MiasmaGrid.CellOf(world);
+        if (x < 1 || z < 1 || x >= Grid.Size - 1 || z >= Grid.Size - 1) return Vector2.Zero;
+        int i = Grid.Index(x, z);
+        if (Density[i] < 0.05f) return Vector2.Zero;
+        return new Vector2(FluxEast[i - 1] + FluxEast[i], FluxSouth[i - Grid.Size] + FluxSouth[i]) / (2f * Density[i]);
+    }
+
     /// <summary>Thickness at a world point (X, Z): the cell's value, 0 outside the grid.</summary>
     public float DensityAt(Vector2 world)
     {

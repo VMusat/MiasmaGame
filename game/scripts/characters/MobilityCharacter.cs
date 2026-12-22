@@ -102,6 +102,8 @@ public partial class MobilityCharacter : CharacterBody3D
     [Export] public float EdgeDrop = 1.2f;
     /// <summary>Speed while <see cref="CharacterCommand.Steady"/> is held.</summary>
     [Export] public float CarefulSpeed = 2f;
+    /// <summary>Speed while concentrating.</summary>
+    [Export] public float AbsorbedSpeed = 1.8f;
 
     /// <summary>Hard landings, stumbles and slips when running, slower uphill (Valentin, 2026-12-22).</summary>
     [ExportGroup("Weight")]
@@ -338,7 +340,8 @@ public partial class MobilityCharacter : CharacterBody3D
         Vector3 move = new(Command.Move.X, 0f, Command.Move.Z);
         float moveAmount = Mathf.Min(move.Length(), 1f);
         Vector3 moveDir = moveAmount > 1e-3f ? move.Normalized() : Vector3.Zero;
-        Vector3 desired = moveDir * ((Command.Sprint ? RunSpeed : MoveSpeed) * moveAmount);
+        float pace = Command.Absorbed ? AbsorbedSpeed : Command.Sprint ? RunSpeed : MoveSpeed;
+        Vector3 desired = moveDir * (pace * moveAmount);
         FaceTowards(moveDir == Vector3.Zero ? Command.Look : moveDir);
         float downhill = WeightEnabled && physicallyOnFloor ? Downhill() : 0f;
         if (WeightEnabled)

@@ -92,6 +92,11 @@ public partial class MiasmaFogView : Node3D
     private static readonly StringName CameraPosition = "camera_position";
     private static readonly StringName WakeUniform = "wake", TearLines = "tear_line", TearStates = "tear_state";
 
+    /// <summary>Somebody is concentrating: the harmful layer stands out and the haze steps back.</summary>
+    public bool Focused { get; set; }
+
+    private float _focus;
+
     /// <summary>The tears of the last Cuts in the high haze.</summary>
     public MiasmaTears Tears { get; } = new();
 
@@ -158,8 +163,10 @@ public partial class MiasmaFogView : Node3D
         UpdateWake(delta);
         Tears.Advance((float)delta);
         UpdateSharpness((float)delta);
+        _focus = Mathf.MoveToward(_focus, Focused ? 1f : 0f, (float)(delta / Mathf.Max(Engine.TimeScale, 0.01)) * 4f);
         if (_material is not null)
         {
+            _material.SetShaderParameter("focus", _focus);
             _material.SetShaderParameter(TearLines, Tears.Lines);
             _material.SetShaderParameter(TearStates, Tears.States);
             _material.SetShaderParameter(WakeUniform, _wake);

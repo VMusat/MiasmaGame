@@ -61,6 +61,11 @@ public partial class MiasmaLook : Resource
     [Export] public float TearShine = 0.5f;
     [Export] public float TearShreds = 0.7f;
 
+    [ExportGroup("Focus")]
+    /// <summary>While concentrating: how many times brighter the harmful layer glows, and how much the haze thins (0..1).</summary>
+    [Export] public float FocusGlow = 3f;
+    [Export] public float FocusHaze = 0.7f;
+
     [ExportGroup("Volume")]
     /// <summary>Distance (m) over which the volumetric fog is computed: shorter = more detail.</summary>
     [Export] public float FogLength = 64f;
@@ -89,6 +94,8 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("glow", Glow);
         material.SetShaderParameter("glow_color", GlowColor);
         material.SetShaderParameter("tear_ragged", TearRagged);
+        material.SetShaderParameter("focus_glow", FocusGlow);
+        material.SetShaderParameter("focus_haze", FocusHaze);
         material.SetShaderParameter("tear_shine", TearShine);
         material.SetShaderParameter("tear_shreds", TearShreds);
         material.SetShaderParameter("wake_radius", WakeRadius);

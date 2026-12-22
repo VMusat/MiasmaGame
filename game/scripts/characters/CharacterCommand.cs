@@ -20,6 +20,9 @@ public struct CharacterCommand
     /// <summary>Taking care: slow, and steady on a log or at an edge.</summary>
     public bool Steady;
 
+    /// <summary>Its mind elsewhere (concentrating): it can only walk slowly.</summary>
+    public bool Absorbed;
+
     /// <summary>Hanging: over 0 up, under 0 let go. Null = by <see cref="Move"/>, towards the wall or away from it.</summary>
     public float? Climb;
 

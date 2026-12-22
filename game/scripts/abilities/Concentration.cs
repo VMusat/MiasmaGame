@@ -24,6 +24,12 @@ public partial class Concentration : CanvasLayer
     [Export] public MiasmaSystem? Miasma;
     /// <summary>The fog as drawn: strokes touch what the eye sees of it.</summary>
     [Export] public MiasmaFogView? Fog;
+    /// <summary>Real seconds holding without drawing until the miasma to come appears (Read).</summary>
+    [Export] public float ReadAfter = 1.2f;
+    /// <summary>How far ahead Read sees when it appears and at most (s of game), and the real seconds it takes to get there.</summary>
+    [Export] public float ReadNear = 2f;
+    [Export] public float ReadFar = 8f;
+    [Export] public float ReadGrows = 4f;
     [Export] public ThirdPersonCamera? CameraRig;
     [Export] public Node3D? Player;
     [Export] public AspectPower? Power;
@@ -104,6 +110,11 @@ public partial class Concentration : CanvasLayer
     /// <summary>The way the stroke being drawn would open, on the ground.</summary>
     public CutFootprint Footprint { get; } = new();
 
+    /// <summary>The miasma to come (Read) and the way it is moving.</summary>
+    public ForesightView Ahead { get; private set; } = null!;
+
+    public FlowMotes Motes { get; private set; } = null!;
+
     /// <summary>World segment of the last Cut.</summary>
     public (Vector3 From, Vector3 To) LastCut { get; private set; }
 
@@ -126,6 +137,10 @@ public partial class Concentration : CanvasLayer
         AddChild(_failFlash);
         AddChild(Trail);
         AddChild(Footprint);
+        Ahead = new ForesightView { Name = "Ahead", Miasma = Miasma, Reader = Player };
+        Motes = new FlowMotes { Name = "FlowMotes", Miasma = Miasma, Reader = Player };
+        AddChild(Ahead);
+        AddChild(Motes);
         AddChild(_label);
         _tint.Visible = false;
         _failFlash.Visible = false;
@@ -146,8 +161,14 @@ public partial class Concentration : CanvasLayer
             _messageTime -= real;
             if (_messageTime <= 0 && !Active) _label.Text = "";
         }
+        if (Active && Broken() is { } why)
+        {
+            End();
+            Fail(why);
+        }
         if (Active)
         {
+            UpdateRead((float)real);
             DriftCamera((float)real);
             PointAtStroke();
             if (_drawing) UpdatePreview((float)real);
@@ -232,6 +253,11 @@ void fragment() {
             return false;
         }
         Active = true;
+        _held = 0f;
+        if (Fog is not null) Fog.Focused = true;
+        Motes.Showing = true;
+        Ahead.Prepare();
+        if (Body is not null) Body.Command.Absorbed = true;
         Engine.TimeScale = SlowTimeScale;
         if (Cursor is null)
         {
@@ -239,7 +265,7 @@ void fragment() {
             Input.WarpMouse(GetViewport().GetVisibleRect().Size * 0.5f);
         }
         _tint.Visible = true;
-        _label.Text = "Concentrating: draw a straight line to Cut";
+        _label.Text = "Draw a line to Cut, or wait to Read";
         return true;
     }
 
@@ -255,11 +281,45 @@ void fragment() {
         _drawing = false;
         LowerArm();
         HidePreview();
+        if (Fog is not null) Fog.Focused = false;
+        Motes.Showing = false;
+        Ahead.Seconds = 0f;
+        if (Body is not null) Body.Command.Absorbed = false;
         _stroke.Clear();
         _hits.Clear();
         // Let go half way: it comes undone.
         Trail.Finish(StrokeFate.Empty);
         if (_messageTime <= 0) _label.Text = "";
+    }
+
+    private MobilityCharacter? Body => _rig?.Character;
+
+    private float _held;
+
+    /// <summary>Holding without drawing: the miasma to come, further ahead the longer one holds. Drawing puts it away.</summary>
+    private void UpdateRead(float real)
+    {
+        if (Body is not null) Body.Command.Absorbed = true;
+        if (_drawing)
+        {
+            _held = 0f;
+            Ahead.Seconds = 0f;
+            return;
+        }
+        _held += real;
+        if (_held < ReadAfter) return;
+        Ahead.Seconds = Mathf.Lerp(ReadNear, ReadFar, Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, (_held - ReadAfter) / ReadGrows)));
+        _label.Text = $"Reading: in {Ahead.Seconds:0} s";
+        PlaceLabel();
+    }
+
+    /// <summary>Why it cannot go on concentrating, or null: running, jumping, falling and climbing take the mind away.</summary>
+    private string? Broken()
+    {
+        if (Body is not { } body) return null;
+        bool runs = body.Command.Sprint && body.Command.Move.LengthSquared() > 0.01f;
+        bool flies = body.State == MobilityState.Airborne && Mathf.Abs(body.Velocity.Y) > 1.5f;
+        return runs || flies || body.State == MobilityState.Climbing ? "Focus broken" : null;
     }
 
     /// <summary>The character holds a hand out towards the cursor and, standing still, turns that way.</summary>
@@ -297,7 +357,8 @@ void fragment() {
     /// <summary>Puts the pen down.</summary>
     public void StartStroke(Vector2 at)
     {
-        if (!Active) return;
+        // Hanging by the hands one can read, but not cut.
+        if (!Active || Body?.State == MobilityState.Hanging) return;
         _drawing = true;
         _stroke.Clear();
         _hits.Clear();

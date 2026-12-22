@@ -53,6 +53,11 @@ uniform float tear_ragged = 1.1;
 uniform float tear_shine = 0.5;
 uniform float tear_shreds = 0.7;
 
+// Concentrating (0..1): the harmful layer lights up and the haze steps back, so the danger reads at a glance.
+uniform float focus = 0.0;
+uniform float focus_glow = 3.0;
+uniform float focus_haze = 0.7;
+
 // Cheap smooth noise, about -1..1.
 float ripple(vec3 p) {
 	return (sin(p.x * 1.7 + 1.9 * sin(p.y * 0.9 + p.z * 0.6)) + sin(p.z * 2.1 + 1.6 * sin(p.x * 0.8 - p.y * 1.3)) + sin(p.y * 1.4 + p.x * 0.5 + p.z * 0.9)) * 0.333;
@@ -113,7 +118,7 @@ void fog() {
 		float wisps = smoothstep(0.15, 0.6, ripple(vec3(WORLD_POSITION.x, y * 0.5, WORLD_POSITION.z) * 1.9 + s.w * 0.4));
 		shreds = max(shreds, (1.0 - smoothstep(0.0, 1.6, abs(d - flown))) * wisps * exp(-s.w * 1.3) * below);
 	}
-	haze *= 1.0 - torn;
+	haze *= (1.0 - torn) * (1.0 - focus * focus_haze);
 	float lit = min(in_high * 2.0, 1.0);
 	haze += shreds * tear_shreds * lit;
 
@@ -130,7 +135,7 @@ void fog() {
 	DENSITY = base + haze;
 	float surface = 1.0 - smoothstep(0.0, 0.6, abs(top - y));
 	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
-	EMISSION += glow_color * glow * base * mix(0.5, 1.0, surface);
+	EMISSION += glow_color * glow * mix(1.0, focus_glow, focus) * base * mix(0.5, 1.0, surface);
 	EMISSION += (rainbow * 0.6 + glow_color * 0.4) * lip * lit * tear_shine * 0.25;
 	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }

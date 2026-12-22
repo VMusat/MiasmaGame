@@ -13,7 +13,7 @@ namespace MiasmaGame.DebugTools;
 /// <summary>
 /// For captures and films (scripts/film.ps1), not used in play: a player who stands in front of the miasma, concentrates,
 /// draws a stroke as a hand would and, after a Cut, walks into the way it opened. Seen by the game's own camera.
-/// CUT_STAGE: forest, hollow, clear (no miasma), wall, wall2; CUT_STROKE: up, level, slant, scribble; CUT_WAIT: real seconds concentrating before
+/// CUT_STAGE: forest, hollow, clear (no miasma), wall, wall2; CUT_STROKE: up, level, slant, scribble, read (none: only Read); CUT_WAIT: real seconds concentrating before
 /// drawing; CUT_WALK: 0 to stay.
 /// </summary>
 public partial class CutStage : Node
@@ -68,8 +68,14 @@ public partial class CutStage : Node
                 Next();
                 break;
             case 1:
-                _concentration.Cursor = (size * 0.5f).Lerp(Path(0f) * size, Mathf.Min(1f, (float)_real / Mathf.Max(_wait, 0.01f)));
+                _concentration.Cursor = (size * 0.5f).Lerp(_stroke == "read" ? size * 0.5f : Path(0f) * size, Mathf.Min(1f, (float)_real / Mathf.Max(_wait, 0.01f)));
                 if (_real < _wait) break;
+                if (_stroke == "read")
+                {
+                    _concentration.End();
+                    _state = 9;
+                    break;
+                }
                 _concentration.StartStroke(Path(0f) * size);
                 Next();
                 break;

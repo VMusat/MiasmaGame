@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using MiasmaGame.Abilities;
+using MiasmaGame.Characters;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
 using MiasmaGame.Tests.Mobility;
@@ -238,6 +239,65 @@ public class ConcentrationTests
             Check.Equal(StrokeKind.None, concentration.ApplyStroke(Line(new Vector2(300f, 400f), new Vector2(700f, 400f), wobble: 200f)));
             Check.Equal(0, miasma.ActiveCuts);
             Check.True(!concentration.Active, "a scribble did not end the concentration");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task HoldingWithoutDrawing_ShowsTheMiasmaToCome_FurtherAndFurther_AndDrawingPutsItAway()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(30);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        try
+        {
+            Vector2 size = runner.Scene().GetViewport().GetVisibleRect().Size;
+            concentration.Cursor = size * 0.5f;
+            Check.True(concentration.Begin(), "could not start concentrating");
+            await runner.SimulateFrames(30);
+            Check.Equal(0f, concentration.Ahead.Seconds);
+            await runner.SimulateFrames(120);
+            float soon = concentration.Ahead.Seconds;
+            CheckExtra.Above(concentration.ReadNear - 0.01f, soon, "seconds ahead after holding 2.5 s");
+            CheckExtra.Above(0.5f, concentration.Ahead.Strength, "how visible the miasma to come is");
+            CheckExtra.Above(runner.Scene().GetNode<MiasmaSystem>("Miasma").Simulation!.StepCount, (float)concentration.Ahead.ShownStep, "step shown");
+            await runner.SimulateFrames(60);
+            CheckExtra.Above(soon, concentration.Ahead.Seconds, "seconds ahead a second later");
+            concentration.StartStroke(size * 0.5f);
+            await runner.SimulateFrames(30);
+            CheckExtra.Near(0f, concentration.Ahead.Strength, 0.01f, "how visible it is while drawing");
+        }
+        finally
+        {
+            Engine.TimeScale = 1.0;
+        }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task ConcentratingOneWalksSlowly_AndRunningBreaksIt()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(30);
+        var concentration = runner.Scene().GetNode<Concentration>("Concentration");
+        var player = runner.Scene().GetNode<MobilityCharacter>("Player");
+        player.ReadDeviceInput = false;
+        try
+        {
+            concentration.Cursor = runner.Scene().GetViewport().GetVisibleRect().Size * 0.5f;
+            Check.True(concentration.Begin(), "could not start concentrating");
+            player.Command.Move = Vector3.Forward;
+            await runner.SimulateFrames(120);
+            Check.True(concentration.Active, "walking broke the concentration");
+            float speed = new Vector2(player.Velocity.X, player.Velocity.Z).Length();
+            CheckExtra.Above(0.5f, speed, "walking speed while concentrating (m/s)");
+            CheckExtra.Below(player.AbsorbedSpeed + 0.2f, speed, "walking speed while concentrating (m/s)");
+            player.Command.Sprint = true;
+            await runner.SimulateFrames(3);
+            Check.True(!concentration.Active && concentration.Failing, "running did not break the concentration");
+            Check.True(!player.Command.Absorbed, "still walking slowly afterwards");
         }
         finally
         {
