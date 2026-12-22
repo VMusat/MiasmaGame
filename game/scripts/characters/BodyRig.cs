@@ -18,11 +18,15 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
     /// <summary>Set on the mesh once it is built (an override on a node without a mesh is lost).</summary>
     [Export] public Material? Material;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask = 1u;
+    /// <summary>What the hands lean on in passing.</summary>
+    [Export(PropertyHint.Layers3DPhysics)] public uint HandMask = 5u;
     [Export] public float Height = 1.8f;
     [Export] public float Build = 1f;
     [Export(PropertyHint.Flags)] public BodyExtras Extras = BodyExtras.Hood;
 
     private readonly RayCast3D _ray = new() { Name = "StepRay", TopLevel = true, Enabled = false, HitFromInside = false };
+    private Handhold? _hands;
+    private readonly Vector3?[] _grips = new Vector3?[2];
     private Vector3 _lastRoot, _aim;
 
     public BodyAnimator Animator { get; private set; } = new(new BodyShape());
@@ -44,6 +48,7 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
         _ray.CollisionMask = WorldMask;
         if (Character is not null) _ray.AddException(Character);
         AddChild(_ray, false, InternalMode.Front);
+        _hands = new Handhold(this, Character, HandMask);
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Shape(Height, Build, Extras);
         Mesh?.SetSurfaceOverrideMaterial(0, Material);
@@ -84,6 +89,7 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
         LedgeClimber ledge = Character.Ledge;
         bool hanging = Character.State == MobilityState.Hanging;
         _aim = Helping ?? Reaching ?? _aim; // letting go, the last one
+        FindGrips(root);
         var input = new BodyInput
         {
             Root = root.ToNumerics(),
@@ -98,6 +104,10 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
             Gesture = Helping is not null ? BodyGesture.Help : Reaching is not null ? BodyGesture.Reach : BodyGesture.None,
             Aim = _aim.ToNumerics(),
             Nod = Nod,
+            Weight = Character.State == MobilityState.Grounded ? Character.Weight.Action : WeightAction.None,
+            WeightProgress = Character.Weight.Progress,
+            GripL = _grips[0]?.ToNumerics(),
+            GripR = _grips[1]?.ToNumerics(),
             Lean = Character.Footing.Lean.ToNumerics(),
             Careful = Character.State == MobilityState.Grounded && (Character.Command.Steady || Character.Footing.Narrow),
             GestureRate = 1f / Mathf.Max((float)Engine.TimeScale, 0.05f),
@@ -113,6 +123,22 @@ public partial class BodyRig : Skeleton3D, IGroundProbe
             SetBonePoseRotation(k, new Quaternion(q.X, q.Y, q.Z, q.W));
         }
         Milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    /// <summary>Walking close by a trunk or a rock, the hand of that side rests on it until it is left behind.</summary>
+    private void FindGrips(Vector3 root)
+    {
+        bool can = Character!.State == MobilityState.Grounded && !Limp && Character.Velocity.LengthSquared() < 15f;
+        float yaw = Character.ShownYaw;
+        var right = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+        var ahead = new Vector3(-Mathf.Sin(yaw), 0f, -Mathf.Cos(yaw));
+        Vector3 chest = root + new Vector3(0f, 0.68f * Height, 0f);
+        for (int k = 0; k < 2; k++)
+        {
+            Vector3 side = k == 0 ? -right : right, shoulder = chest + side * 0.2f;
+            if (_grips[k] is { } held && can && held.DistanceTo(shoulder) < 0.62f && (held - shoulder).Dot(side) > 0.05f) continue;
+            _grips[k] = can && _hands!.Reach(chest, (side + ahead * 0.55f).Normalized(), 0.74f, out Vector3 point) ? point : null;
+        }
     }
 
     bool IGroundProbe.Below(NVector3 from, float depth, out NVector3 point, out NVector3 normal)

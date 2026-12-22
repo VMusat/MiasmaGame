@@ -44,6 +44,12 @@ public struct BodyInput
     public Vector3 Lean { get; set; }
     /// <summary>Walking with care: a little lower, arms out.</summary>
     public bool Careful { get; set; }
+    /// <summary>Landing hard, stumbling, slipping; and how far through it (0..1).</summary>
+    public WeightAction Weight { get; set; }
+    public float WeightProgress { get; set; }
+    /// <summary>What each hand rests on, if anything.</summary>
+    public Vector3? GripL { get; set; }
+    public Vector3? GripR { get; set; }
 }
 
 /// <summary>
@@ -64,6 +70,9 @@ public sealed class BodyAnimator
     private Vector3 _velocity, _push, _lean;
     private float _crouch, _crouchSpeed, _gesture, _airTime, _fall, _time, _drop, _careful;
     private BodyGesture _lastGesture;
+    private readonly Vector3[] _grip = new Vector3[2];
+    private readonly float[] _gripping = new float[2];
+    private float _roll;
 
     public BodyAnimator(BodyShape shape)
     {
@@ -118,6 +127,7 @@ public sealed class BodyAnimator
         if (input.Gesture != BodyGesture.None) _lastGesture = input.Gesture;
         _gesture = Approach(_gesture, input.Gesture != BodyGesture.None ? 1f : 0f, dt * MathF.Max(1f, input.GestureRate) / 0.22f);
 
+        _roll = 0f;
         switch (_action)
         {
             case BodyAction.Air: InTheAir(local); break;
@@ -126,6 +136,8 @@ public sealed class BodyAnimator
             default:
                 if (before != BodyAction.Ground) _stride.Reset();
                 OnTheGround(dt, input, local, ground);
+                Rest(dt, input);
+                Heavily(input);
                 break;
         }
         if (_action != BodyAction.Limp && _gesture > 0f) Gesture(input);
@@ -327,6 +339,81 @@ public sealed class BodyAnimator
         }
     }
 
+    /// <summary>A hand on a trunk or a rock in passing.</summary>
+    private void Rest(float dt, in BodyInput input)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            Vector3? on = k == 0 ? input.GripL : input.GripR;
+            if (on is { } point) _grip[k] = point;
+            _gripping[k] = Approach(_gripping[k], on is null ? 0f : 1f, dt / 0.18f);
+            if (_gripping[k] <= 0f) continue;
+            float w = Smooth(0f, 1f, _gripping[k]), side = k == 0 ? -1f : 1f;
+            Mix(Part.HandL + k, ToLocal(_grip[k] - input.Root, input.Yaw), w);
+            Mix(Part.ElbowL + k, new Vector3(side * 0.5f, -1f, 0.5f), w);
+        }
+    }
+
+    /// <summary>Landings, stumbles and slips, over whatever the legs are doing.</summary>
+    private void Heavily(in BodyInput input)
+    {
+        float t = input.WeightProgress;
+        if (input.Weight == WeightAction.None) return;
+        // In fast, out slowly.
+        float w = Smooth(0f, 0.15f, t) * (1f - Smooth(0.5f, 1f, t));
+        Vector3 pelvis = Get(Part.Pelvis);
+        void Both(Vector3 hand, Vector3 elbow, float weight)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                float side = k == 0 ? -1f : 1f;
+                Mix(Part.HandL + k, new Vector3(side * hand.X, hand.Y, hand.Z), weight);
+                Mix(Part.ElbowL + k, new Vector3(side * elbow.X, elbow.Y, elbow.Z), weight);
+            }
+        }
+        switch (input.Weight)
+        {
+            case WeightAction.Heavy:
+                Mix(Part.Pelvis, pelvis with { Y = Shape.HipHeight * 0.68f, Z = 0.08f }, w);
+                Mix(Part.ChestTurn, new Vector3(-0.5f, 0f, 0f), w);
+                break;
+            case WeightAction.Hands:
+                Mix(Part.Pelvis, pelvis with { Y = Shape.HipHeight * 0.5f, Z = 0.12f }, w);
+                Mix(Part.PelvisTurn, new Vector3(-0.4f, 0f, 0f), w);
+                Mix(Part.ChestTurn, new Vector3(-1.05f, 0f, 0f), w);
+                Mix(Part.HeadTurn, new Vector3(0.1f, 0f, 0f), w);
+                Both(new Vector3(0.22f, 0.05f, -0.42f), new Vector3(1f, 0.2f, 0.4f), w);
+                break;
+            case WeightAction.Roll:
+                w = Smooth(0f, 0.12f, t) * (1f - Smooth(0.8f, 1f, t));
+                Mix(Part.Pelvis, new Vector3(0f, 0.42f, 0.05f), w);
+                Mix(Part.PelvisTurn, new Vector3(-0.7f, 0f, 0f), w);
+                Mix(Part.ChestTurn, new Vector3(-1.5f, 0f, 0f), w);
+                Mix(Part.HeadTurn, new Vector3(-0.5f, 0f, 0f), w);
+                Both(new Vector3(0.2f, 0.3f, -0.4f), new Vector3(1f, 0f, 0f), w);
+                for (int k = 0; k < 2; k++)
+                {
+                    float side = k == 0 ? -1f : 1f;
+                    Mix(Part.AnkleL + k, new Vector3(side * 0.1f, 0.12f, -0.05f), w);
+                    Mix(Part.KneeL + k, new Vector3(side * 0.2f, 0.5f, -1f), w);
+                }
+                _roll = -MathF.Tau * Smooth(0.08f, 0.85f, t);
+                break;
+            case WeightAction.Stumble:
+                Mix(Part.Pelvis, pelvis with { Y = pelvis.Y - 0.1f }, w);
+                Mix(Part.ChestTurn, new Vector3(-0.85f, 0.2f, 0f), w);
+                Mix(Part.HeadTurn, new Vector3(0.35f, 0f, 0f), w);
+                Both(new Vector3(0.38f, 0.95f, -0.6f), new Vector3(1f, -0.4f, 0.3f), w);
+                break;
+            case WeightAction.Slip:
+                Mix(Part.Pelvis, pelvis with { Y = Shape.HipHeight * 0.66f, Z = 0.28f }, w);
+                Mix(Part.PelvisTurn, new Vector3(0.25f, 0f, 0f), w);
+                Mix(Part.ChestTurn, new Vector3(0.05f, 0f, 0f), w);
+                Both(new Vector3(0.62f, 0.95f, 0.15f), new Vector3(0.6f, -0.6f, 0.6f), w);
+                break;
+        }
+    }
+
     // ---------------------------------------------------------------- Placing the pieces
 
     private void Place()
@@ -360,6 +447,15 @@ public sealed class BodyAnimator
             Quaternion forearm = TwoBoneSolver.Aim(bend, hand, -elbow);
             Pose.Set(upper + 1, bend, forearm);
             Pose.Set(upper + 2, hand, forearm);
+        }
+        if (_roll == 0f) return;
+        // Head over heels: the whole body round a point low over the ground.
+        Quaternion over = Quaternion.CreateFromAxisAngle(Vector3.UnitX, _roll);
+        var centre = new Vector3(0f, 0.42f, -0.1f);
+        for (int k = 0; k < Pose.Joints.Length; k++)
+        {
+            Pose.Joints[k] = centre + Vector3.Transform(Pose.Joints[k] - centre, over);
+            Pose.Rotations[k] = over * Pose.Rotations[k];
         }
     }
 

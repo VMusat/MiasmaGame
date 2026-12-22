@@ -19,6 +19,10 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | Equilibrio en troncos: **Ctrl** = con cuidado; o A/D contra la inclinación | 2026-12-22 · «Balance and edges» | ¿Da tensión sin desesperar? ¿Se ve a tiempo hacia dónde caes? ¿Corriendo es una apuesta que apetece? | Jugadores simulados: con Ctrl 100 %; andando y corrigiendo 100 %; andando sin hacer nada 4 %; corriendo 33–56 % | `Balance` (`Topple`, `Steps`, `Counter`) |
 | Paradas en bordes (caída > 1,2 m): soltar y pulsar W = tirarse, S = volver, Ctrl + W = descolgarse, Espacio = saltar | 2026-12-22 · «Balance and edges» | ¿Molesta la parada? ¿Se descubre sola la doble pulsación? | Cada salida probada | `Player.tscn`, grupo *Balance*; `Footing` |
 | Llegar corriendo a un borde: patinazo, y si no reaccionas caes y te agarras | 2026-12-22 · «Balance and edges» | ¿Sientes que ha sido culpa tuya? ¿Hay tiempo? (0,8 s) | Se salva con Ctrl o S; se cae y se agarra si no | `Footing.EdgeFall`, `SkidDeceleration` |
+| Caídas con peso: rodillas (> 1,5 m), manos (> 2,4 m) o voltereta si llegas con carrera | 2026-12-22 · «Weight» | ¿El segundo que cuesta levantarse es peso o castigo? | Capturas y tiempos | `Weight` (`HeavyFrom`, `HardFrom`) |
+| Tropiezo al correr contra un escalón de más de 22 cm (saltarlo o andar lo evita) | 2026-12-22 · «Weight» | ¿Se entiende la causa? ¿Cansa? | 72 s corriendo por el bosque: 0; andando nunca | `Weight.StumbleRise`, `Respite` |
+| Resbalón al bajar corriendo una cuesta de más de 30° y paso más lento cuesta arriba | 2026-12-22 · «Weight» | ¿Se nota lo justo? | Regla probada; casi no hay cuestas así en el mapa actual | `Weight.SlipDegrees`, `Uphill` |
+| Manos en troncos y rocas al pasar; agarrado a un árbol no pierdes el equilibrio | 2026-12-22 · «Weight» | ¿Se ve natural o como un tic? | La mano queda sobre la corteza | `BodyRig.FindGrips`, `HoldMask` |
 
 ## Hito 6, bloque A · Acompañantes con carácter
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |

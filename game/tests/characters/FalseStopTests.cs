@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using MiasmaGame.Characters;
+using MiasmaGame.Simulation.Bodies;
 using MiasmaGame.Tests.Mobility;
 using MiasmaGame.Tests.WorldTests;
 
@@ -47,5 +48,10 @@ public class FalseStopTests
         GD.Print($"Edges: {found} ticks near a real or false edge, {wrong} false. {where}");
         Check.True(wrong == 0, $"{wrong} ticks held back with no drop: {where}");
         Check.Equal(0, rig.Character.FallCount, "falls");
+        int[] counts = rig.Character.Weight.Counts;
+        int stumbles = counts[(int)WeightAction.Stumble], slips = counts[(int)WeightAction.Slip];
+        GD.Print($"Weight: {stumbles} stumbles, {slips} slips, {counts[(int)WeightAction.Heavy]} heavy landings in 72 s {(sprint ? "running" : "walking")}");
+        // Running blindly through the forest trips now and then; walking, never.
+        Check.True(sprint ? stumbles + slips <= 6 : stumbles + slips == 0, $"{stumbles} stumbles and {slips} slips");
     }
 }

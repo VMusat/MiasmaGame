@@ -103,6 +103,12 @@ public partial class MobilityCharacter : CharacterBody3D
     /// <summary>Speed while <see cref="CharacterCommand.Steady"/> is held.</summary>
     [Export] public float CarefulSpeed = 2f;
 
+    /// <summary>Hard landings, stumbles and slips when running, slower uphill (Valentin, 2026-12-22).</summary>
+    [ExportGroup("Weight")]
+    [Export] public bool WeightEnabled = true;
+    /// <summary>What a hand can hold on to beside a drop.</summary>
+    [Export(PropertyHint.Layers3DPhysics)] public uint HoldMask = 5u;
+
     /// <summary>All of it. Running it lasts Max / RunStamina seconds.</summary>
     [ExportGroup("Stamina")]
     [Export] public float MaxStamina = 100f;
@@ -138,6 +144,8 @@ public partial class MobilityCharacter : CharacterBody3D
     public Stamina Stamina { get; } = new();
     /// <summary>Balance and edges.</summary>
     public Footing Footing => _footing;
+    /// <summary>Landings, stumbles, slips.</summary>
+    public Weight Weight { get; } = new();
     /// <summary>Times it has lost its balance, and how many of them it caught the edge.</summary>
     public int FallCount { get; private set; }
     public int CaughtCount { get; private set; }
@@ -173,6 +181,8 @@ public partial class MobilityCharacter : CharacterBody3D
     private LedgeClimber _ledge = null!;
     private EdgeHold _hold = null!;
     private Footing _footing = null!;
+    private Handhold _handhold = null!;
+    private float _peakY;
     private bool _heldForward, _heldBack, _byJump;
     private float _radius = 0.35f;
     private float _coyote;
@@ -204,6 +214,7 @@ public partial class MobilityCharacter : CharacterBody3D
         _ledge = new LedgeClimber(_probe);
         _hold = new EdgeHold(_probe);
         _footing = new Footing(_probe);
+        _handhold = new Handhold(this, this, HoldMask);
         ApplySettings();
         LastFloorY = GlobalPosition.Y;
     }
@@ -237,6 +248,8 @@ public partial class MobilityCharacter : CharacterBody3D
         LastFloorY = feetPosition.Y;
         Stamina.Refill();
         _footing.Reset();
+        Weight.Reset();
+        _peakY = feetPosition.Y;
         _visualOffset = 0f;
         _jumpedSinceGrounded = false;
         _grounded = false;
@@ -324,12 +337,24 @@ public partial class MobilityCharacter : CharacterBody3D
         Vector3 moveDir = moveAmount > 1e-3f ? move.Normalized() : Vector3.Zero;
         Vector3 desired = moveDir * ((Command.Sprint ? RunSpeed : MoveSpeed) * moveAmount);
         FaceTowards(moveDir == Vector3.Zero ? Command.Look : moveDir);
+        float downhill = WeightEnabled && physicallyOnFloor ? Downhill() : 0f;
+        if (WeightEnabled)
+        {
+            desired *= Weight.Pace * Weight.Uphill(downhill);
+            if (Weight.Committed)
+            {
+                Vector3 going = new(Velocity.X, 0f, Velocity.Z);
+                desired = going.LengthSquared() > 1f ? going.Normalized() * Mathf.Max(going.Length() * 0.995f, MoveSpeed) : desired;
+            }
+            if (Weight.Down) _jumpBuffer = 0f;
+        }
 
         Vector3 velocity = Velocity;
         Vector3 horizontal = new(velocity.X, 0f, velocity.Z);
         if (onFloor && BalanceEnabled)
         {
             float came = _footing.CameWith;
+            _footing.Held = (_footing.Narrow || _footing.AtEdge) && _handhold.Any(GlobalPosition + new Vector3(0f, 1.15f, 0f), 0.78f);
             switch (_footing.Guide(GlobalPosition, moveDir * moveAmount, Command.Steady, dt, ref desired, ref horizontal))
             {
                 case FootingEvent.Fell when !Command.JumpPressed:
@@ -384,6 +409,7 @@ public partial class MobilityCharacter : CharacterBody3D
                 stepForward = _stepUp.ResultForward;
                 NotifyStep(_stepUp.ResultRise);
                 StepUpCount++;
+                if (WeightEnabled) Weight.Stepped(_stepUp.ResultRise, horizontal.Length());
             }
         }
 
@@ -415,6 +441,12 @@ public partial class MobilityCharacter : CharacterBody3D
             nowOnFloor = IsOnFloor();
         }
         State = _grounded ? MobilityState.Grounded : MobilityState.Airborne;
+        if (WeightEnabled)
+        {
+            Weight.Update(dt, downhill, speed);
+            if (nowOnFloor && !onFloor) Weight.Landed(_peakY - GlobalPosition.Y, speed);
+        }
+        _peakY = nowOnFloor ? GlobalPosition.Y : Mathf.Max(_peakY, GlobalPosition.Y);
         if (nowOnFloor) LastFloorY = GlobalPosition.Y;
         if (nowOnFloor && !jumped) _jumpedSinceGrounded = false;
 
@@ -422,6 +454,15 @@ public partial class MobilityCharacter : CharacterBody3D
         Stamina.Update(dt, speed < 0.3f);
 
         TryLedgeClimb(moveDir, nowOnFloor);
+    }
+
+    /// <summary>Degrees the ground goes down in the direction it moves (negative: up).</summary>
+    private float Downhill()
+    {
+        Vector3 normal = GetFloorNormal(), going = new(Velocity.X, 0f, Velocity.Z);
+        float speed = going.Length();
+        if (speed < 0.5f || normal.Y < 0.1f) return 0f;
+        return Mathf.RadToDeg(Mathf.Atan((normal.X * going.X + normal.Z * going.Z) / (speed * normal.Y)));
     }
 
     /// <summary>Walkable ground under the body's centre no deeper than a step?</summary>
@@ -513,6 +554,7 @@ public partial class MobilityCharacter : CharacterBody3D
     {
         State = MobilityState.Airborne;
         Velocity = Vector3.Zero;
+        _peakY = GlobalPosition.Y;
         _jumpedSinceGrounded = false;
         _jumpBuffer = _coyote = 0f;
     }

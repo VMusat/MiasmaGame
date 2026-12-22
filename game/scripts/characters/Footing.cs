@@ -48,6 +48,9 @@ public sealed class Footing(MotionProbe probe)
     /// <summary>Speed it came with, before the skid.</summary>
     public float CameWith { get; private set; }
 
+    /// <summary>A hand on a trunk or a rock: nobody falls holding on (set every tick before <see cref="Guide"/>).</summary>
+    public bool Held { get; set; }
+
     public void Reset()
     {
         Balance.Reset();
@@ -90,7 +93,7 @@ public sealed class Footing(MotionProbe probe)
         float aside = wish.Dot(side), ahead = wish.Dot(along);
         // Looking a little to one side is not leaning.
         float counter = Mathf.Sign(aside) * Mathf.Clamp((Mathf.Abs(aside) - 0.36f) / 0.34f, 0f, 1f);
-        Balance.Update(dt, horizontal.Dot(along), counter, steady);
+        Balance.Update(dt, horizontal.Dot(along), counter, steady || Held);
         Lean = side * Balance.Lean;
         if (Balance.Lost)
         {
@@ -149,7 +152,7 @@ public sealed class Footing(MotionProbe probe)
         bool pushing = towards > 0.45f;
         if (wish.LengthSquared() < 0.04f) _released = true;
 
-        if (pushing && !steady && CameWith > 0f && !_released) _edgeLean += EdgeFall * dt;
+        if (pushing && !steady && !Held && CameWith > 0f && !_released) _edgeLean += EdgeFall * dt;
         else if (pushing) _edgeLean = Mathf.MoveToward(_edgeLean, 0.4f, 1.5f * dt);
         else
         {
