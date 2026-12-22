@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Risk S9: where a stroke aimed at the visible miasma should land. Pure C#, no Godot. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>StrokeAim</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MiasmaGame.Simulation\MiasmaGame.Simulation.csproj" />
+    <ProjectReference Include="..\..\src\MiasmaGame.World\MiasmaGame.World.csproj" />
+  </ItemGroup>
+</Project>
