@@ -1,6 +1,7 @@
 using Godot;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
+using MiasmaGame.Survival;
 
 namespace MiasmaGame.Companions;
 
@@ -43,6 +44,7 @@ public partial class CompanionCondition : Node
         CompanionState before = Fate.State;
         MiasmaContact contact = _group.Miasma.ContactAt(Brain.Body.GlobalPosition);
         Thickness = contact.Thickness;
+        Fate.Health.Update((float)delta, PlayerHealth.Resting(_group.Miasma.Level, Brain.Body.GlobalPosition));
         Fate.Update(contact.Thickness, contact.FeetAboveGround, (float)delta, Helped);
         Brain.Active = Fate.State == CompanionState.Standing;
         UpdateWantsOut();

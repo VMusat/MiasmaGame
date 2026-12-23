@@ -32,7 +32,10 @@ public partial class DissolutionMeter : Node
     /// <summary>Times the player has been assimilated.</summary>
     public int Assimilations { get; private set; }
 
-    /// <summary>True from assimilation until the player is back and the screen clear.</summary>
+    /// <summary>What the screen says at the end.</summary>
+    public string EndText { get; private set; } = "";
+
+    /// <summary>True from the end (assimilated, or out of life) until the player is back and the screen clear.</summary>
     public bool Ending { get; private set; }
 
     /// <summary>How grey the screen is during the end (0..1).</summary>
@@ -60,19 +63,23 @@ public partial class DissolutionMeter : Node
         if (Miasma?.Simulation is null || Player is null) return;
         MiasmaContact contact = Miasma.ContactAt(Player.GlobalPosition);
         State.Update(contact.Thickness, contact.FeetAboveGround, (float)delta);
-        if (State.Assimilated) BeginEnd();
+        if (!State.Assimilated) return;
+        Assimilations++;
+        End("Assimilated");
+        GD.Print($"Dissolution: assimilated ({Assimilations})");
     }
 
-    private void BeginEnd()
+    /// <summary>The go ends here, whatever the reason: grey, and back at the entrance.</summary>
+    public void End(string what)
     {
+        if (Ending || Player is null) return;
         Ending = true;
-        Assimilations++;
+        EndText = what;
         _endTime = 0;
         _respawned = false;
-        _readInputBefore = Player!.ReadDeviceInput;
+        _readInputBefore = Player.ReadDeviceInput;
         Player.ReadDeviceInput = false;
         Player.Command = default;
-        GD.Print($"Dissolution: assimilated ({Assimilations})");
     }
 
     private void AdvanceEnd(double delta)

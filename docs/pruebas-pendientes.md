@@ -8,6 +8,11 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 - **Dónde se ajusta:** el archivo o nodo con los números.
 - Al probar algo, se marca con ✔ y se anota el resultado.
 
+## Hito 7 · Lenguas, vida y el perro de dos cabezas
+| ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
+|---|---|---|---|---|
+| Barra de vida, avisos de herida y final (**F11** quita 25) | 2026-12-23 · «Life, apart from dissolution» | ¿Se ve a tiempo cuánta queda? ¿Se nota de qué lado viene el golpe? ¿Que solo se recupere en refugios es demasiado duro? | Cuatro mordidas acaban la partida; el acompañante cae y se rescata | `PlayerHealth` (`RestRate`), `HealthSettings` |
+
 ## Hito 5 · Viento, fuentes y niveles
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|

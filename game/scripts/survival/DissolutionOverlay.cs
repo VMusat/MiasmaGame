@@ -61,6 +61,7 @@ public partial class DissolutionOverlay : CanvasLayer
         _material.SetShaderParameter(Amount, EffectAmount);
         _material.SetShaderParameter(Fade, Meter.EndFade);
         _end.Visible = Meter.Ending && Meter.EndFade > 0.5f;
+        if (_end.Visible) _end.Text = Meter.EndText;
 
         float unreliability = Meter.State.Level >= 2 && !Meter.Ending ? Unreliability : 0f;
         if (Power is not null) Power.Unreliability = unreliability;

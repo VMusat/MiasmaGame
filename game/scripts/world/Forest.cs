@@ -68,6 +68,7 @@ public partial class Forest : Node3D
             dissolution.RespawnPoint = startPoint;
             if (companions is not null) dissolution.CameBack += companions.ComeBackWithLeader;
         }
+        GetNodeOrNull<PlayerHealth>("Health")?.Start(Level);
         if (Objective.Length > 0)
         {
             // One comes in looking at what lies ahead.

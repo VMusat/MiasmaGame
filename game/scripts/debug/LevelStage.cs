@@ -33,7 +33,7 @@ public partial class LevelStage : Camera3D
         if (OS.GetEnvironment("STAGE_VIEWS") is { Length: > 0 } views)
             _views = [.. views.Split(';').Select(v => (Point(v.Split('>')[0]), Point(v.Split('>')[1])))];
         if (OS.GetEnvironment("STAGE_EACH") is { Length: > 0 } each) _each = float.Parse(each, CultureInfo.InvariantCulture);
-        foreach (string path in new[] { "CompanionHud", "DebugHud", "LevelRun", "StaminaBar", "AspectPower", "DissolutionOverlay" }) _forest.GetNode<CanvasLayer>(path).Visible = false;
+        foreach (string path in new[] { "CompanionHud", "DebugHud", "LevelRun", "StaminaBar", "HealthBar", "AspectPower", "DissolutionOverlay" }) _forest.GetNode<CanvasLayer>(path).Visible = false;
     }
 
     private static Vector3 Point(string text)

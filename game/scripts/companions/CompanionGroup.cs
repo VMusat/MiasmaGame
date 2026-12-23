@@ -115,7 +115,9 @@ public partial class CompanionGroup : Node3D
     {
         foreach (CompanionCondition condition in _conditions)
         {
-            if (condition.Fate.State == CompanionState.Standing) condition.Fate.Dissolution.Reset();
+            if (condition.Fate.State != CompanionState.Standing) continue;
+            condition.Fate.Dissolution.Reset();
+            condition.Fate.Health.Reset();
         }
         GatherAroundLeader();
     }

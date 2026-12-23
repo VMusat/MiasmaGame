@@ -4,7 +4,7 @@ public enum CompanionState
 {
     /// <summary>On its feet: dissolution rises and falls as the player's does.</summary>
     Standing,
-    /// <summary>Dissolved and down: it can be rescued unharmed.</summary>
+    /// <summary>Dissolved or out of life, and down: it can be rescued unharmed.</summary>
     Fallen,
     /// <summary>Too late to be unharmed: the scars spread. It can still be rescued, but they stay.</summary>
     Assimilating,
@@ -17,13 +17,15 @@ public enum CompanionState
 /// <param name="AssimilationSeconds">Time the scars take to cover it; then it is lost.</param>
 /// <param name="HelpSeconds">How long somebody has to help it for it to get up.</param>
 /// <param name="HelpThickness">Thickness (m) of miasma over it from which it cannot be helped: clear it first.</param>
-/// <param name="RescuedAt">Dissolution (0..1) it gets up with.</param>
+/// <param name="RescuedAt">Dissolution (0..1) it gets up with, at most.</param>
+/// <param name="RescuedHealth">Share of its life (0..1) it gets up with, at least.</param>
 public sealed record CompanionFateSettings(
     float RescueSeconds = 20f,
     float AssimilationSeconds = 15f,
     float HelpSeconds = 2f,
     float HelpThickness = 0.3f,
-    float RescuedAt = 0.6f)
+    float RescuedAt = 0.6f,
+    float RescuedHealth = 0.4f)
 {
     public static readonly CompanionFateSettings Default = new();
 }
@@ -41,6 +43,9 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
     private float _down, _scarsBefore;
 
     public Dissolution Dissolution { get; } = new(dissolution);
+
+    /// <summary>Its life: with none left it falls too, and is rescued the same way (provisional, Milestone 7).</summary>
+    public Health Health { get; } = new();
 
     public CompanionState State { get; private set; } = CompanionState.Standing;
 
@@ -71,7 +76,7 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
         if (State == CompanionState.Standing)
         {
             Dissolution.Update(thickness, feetAboveGround, dt);
-            if (!Dissolution.Assimilated) return;
+            if (!Dissolution.Assimilated && !Health.Empty) return;
             State = CompanionState.Fallen;
             _down = 0f;
             _scarsBefore = Scars;
@@ -84,7 +89,8 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
         {
             Help = 0f;
             State = CompanionState.Standing;
-            Dissolution.Set(_settings.RescuedAt);
+            Dissolution.Set(MathF.Min(Dissolution.Value, _settings.RescuedAt));
+            Health.RaiseTo(_settings.RescuedHealth);
             return;
         }
         _down += dt;
@@ -103,5 +109,6 @@ public sealed class CompanionFate(CompanionFateSettings? settings = null, Dissol
         Help = 0f;
         _down = 0f;
         Dissolution.Reset();
+        Health.Reset();
     }
 }

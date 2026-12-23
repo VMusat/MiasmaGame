@@ -28,6 +28,9 @@
 [ext_resource type="Script" path="res://scripts/levels/WindSigns.cs" id="32_signs"]
 [ext_resource type="Script" path="res://scripts/levels/LevelDressing.cs" id="33_dressing"]
 
+[ext_resource type="Script" path="res://scripts/survival/PlayerHealth.cs" id="34_health"]
+[ext_resource type="Script" path="res://scripts/survival/HealthBar.cs" id="35_health_bar"]
+
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
 
@@ -180,6 +183,16 @@ Miasma = NodePath("../Miasma")
 script = ExtResource("32_signs")
 Miasma = NodePath("../Miasma")
 Around = NodePath("../Player")
+
+[node name="Health" type="Node" parent="." node_paths=PackedStringArray("Meter", "Player")]
+script = ExtResource("34_health")
+Meter = NodePath("../Dissolution")
+Player = NodePath("../Player")
+
+[node name="HealthBar" type="CanvasLayer" parent="." node_paths=PackedStringArray("Health", "Group")]
+script = ExtResource("35_health_bar")
+Health = NodePath("../Health")
+Group = NodePath("../Companions")
 
 [node name="LevelRun" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group", "Meter", "Player")]
 script = ExtResource("31_run")

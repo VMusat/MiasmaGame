@@ -872,6 +872,44 @@ public sealed class MiasmaSimulation
         }
     }
 
+    /// <summary>
+    /// Draws the miasma out in a tongue (Milestone 7): along the line from <paramref name="root"/> to
+    /// <paramref name="head"/>, and in towards that line so that it stays thin; around the root it gathers from
+    /// <paramref name="gather"/> metres. A negative speed draws it back. Determination weakens it until it stops. Moves miasma, creates none.
+    /// </summary>
+    public void Draw(Vector2 root, Vector2 head, float halfWidth, float gather, float speed)
+    {
+        Vector2 along = head - root;
+        float length = along.Length();
+        if (length < 1e-3f) return;
+        along /= length;
+        var normal = new Vector2(-along.Y, along.X);
+        float reach = MathF.Max(gather, 2f * halfWidth);
+        int x0 = (int)MathF.Floor(MathF.Min(root.X, head.X) - reach), x1 = (int)MathF.Ceiling(MathF.Max(root.X, head.X) + reach);
+        int z0 = (int)MathF.Floor(MathF.Min(root.Y, head.Y) - reach), z1 = (int)MathF.Ceiling(MathF.Max(root.Y, head.Y) + reach);
+        for (int z = Math.Max(0, z0); z <= Math.Min(Grid.Size - 1, z1); z++)
+        {
+            for (int x = Math.Max(0, x0); x <= Math.Min(Grid.Size - 1, x1); x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, z + 0.5f) - root;
+                float t = Vector2.Dot(p, along), side = Vector2.Dot(p, normal), off = MathF.Abs(side);
+                if (t > length + 0.5f) continue;
+                if (t < 0f)
+                {
+                    // Behind the root: from all around, towards it.
+                    float d = p.Length();
+                    if (d < gather && d > 1e-3f) Blow(Grid.Index(x, z), -p / d * speed * (1f - 0.5f * d / gather));
+                    continue;
+                }
+                if (off > 2f * halfWidth) continue;
+                float core = Math.Clamp(1.5f - off / halfWidth, 0f, 1f);
+                Vector2 wind = along * (speed * core) - normal * (MathF.Sign(side) * MathF.Abs(speed) * 0.5f * MathF.Min(1f, off / halfWidth));
+                int i = Grid.Index(x, z);
+                Blow(i, wind * Math.Clamp(1f - 3f * Grid.Determination[i], 0f, 1f));
+            }
+        }
+    }
+
     /// <summary>Whirl: gathers towards a point (inward with a swirl).</summary>
     public void Whirl(Vector2 at, float radius, float speed) => Radial(at, radius, -speed, 0.6f * speed);
 
