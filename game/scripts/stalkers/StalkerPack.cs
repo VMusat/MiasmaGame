@@ -6,6 +6,7 @@ using MiasmaGame.Companions;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
 using MiasmaGame.Simulation.Stalkers;
+using MiasmaGame.Survival;
 using MiasmaGame.World;
 using NVector2 = System.Numerics.Vector2;
 
@@ -25,6 +26,7 @@ public partial class StalkerPack : Node3D
     [Export] public MobilityCharacter? Player;
     [Export] public CompanionGroup? Companions;
     [Export] public MiasmaSystem? Miasma;
+    [Export] public PlayerHealth? Health;
 
     private readonly List<StalkerBody> _dogs = [];
     private readonly List<StalkerPrey> _people = [];
@@ -54,13 +56,38 @@ public partial class StalkerPack : Node3D
         foreach (StalkerStart start in level.Stalkers) Bring(start.At, Mathf.DegToRad(start.Yaw));
         if (Miasma is not null) Miasma.CutStarted += OnCut;
         if (Companions is not null) Companions.Said += OnSaid;
+        if (Health?.Meter is { } meter) meter.CameBack += GoBack;
     }
 
     public override void _ExitTree()
     {
         if (Miasma is not null) Miasma.CutStarted -= OnCut;
         if (Companions is not null) Companions.Said -= OnSaid;
+        if (Health?.Meter is { } meter) meter.CameBack -= GoBack;
     }
+
+    /// <summary>The player starts again from the entrance: they do too, from where the level has them, or from well away.</summary>
+    private void GoBack()
+    {
+        Gather(0f);
+        for (int k = 0; k < _dogs.Count; k++)
+        {
+            if (k < _level!.Stalkers.Count && FarEnough(_level.Stalkers[k].At)) _dogs[k].Place(_surfaces!.OnGround(_level.Stalkers[k].At).ToGodot(), Mathf.DegToRad(_level.Stalkers[k].Yaw));
+            else if (Hidden() is { } at) _dogs[k].Place(_surfaces!.OnGround(at).ToGodot(), 0f);
+        }
+    }
+
+    /// <summary>Its teeth in somebody. So far they only take life (Valentin, 2026-12-23).</summary>
+    private void OnBit(StalkerBody dog, int who)
+    {
+        GD.Print($"Stalker: it bites {NameOf(who)}");
+        Bitten?.Invoke(who);
+        if (who == 0) Health?.Hurt(Tuning.BiteHarm, dog.GlobalPosition);
+        else Companions!.Bitten(Companions.Members[who - 1], Tuning.BiteHarm);
+    }
+
+    /// <summary>Somebody has been bitten (index in <see cref="People"/>).</summary>
+    public event Action<int>? Bitten;
 
     /// <summary>One more, at the nearest place to a point where it can stand.</summary>
     public StalkerBody Bring(NVector2 at, float yaw)
@@ -72,6 +99,9 @@ public partial class StalkerPack : Node3D
         StalkerMind mind = dog.Self.Mind;
         mind.Found += who => GD.Print($"Stalker: it has found {NameOf(who)}");
         mind.Lost += who => GD.Print($"Stalker: it has lost {NameOf(who)}");
+        mind.Found += who => Companions?.OnHunted(who, first: true);
+        mind.Turned += who => Companions?.OnHunted(who, first: false);
+        dog.Bit += who => OnBit(dog, who);
         _dogs.Add(dog);
         AddChild(dog, true);
         return dog;
@@ -83,30 +113,47 @@ public partial class StalkerPack : Node3D
     /// </summary>
     public StalkerBody? Call()
     {
-        if (_level is null || Player is null || Miasma?.Simulation is not { } sim) return null;
+        if (_level is null || Player is null || Miasma?.Simulation is null) return null;
         Gather(0f);
         _surfaces ??= StalkerWalk.SurfacesOf(_level.World);
+        if (Hidden() is not { } at) return null;
+        // Not looking at anybody yet.
         var player = new NVector2(Player.GlobalPosition.X, Player.GlobalPosition.Z);
+        float yaw = StalkerWalk.YawOf(new NVector2(-(player - at).Y, (player - at).X));
+        if (_dogs.Count == 0) return Bring(at, yaw);
+        _dogs[0].Place(_surfaces.OnGround(at).ToGodot(), yaw);
+        return _dogs[0];
+    }
+
+    private bool FarEnough(NVector2 p)
+    {
+        // The player always counts, also while coming back.
+        if (Player is not null && NVector2.Distance(new(Player.GlobalPosition.X, Player.GlobalPosition.Z), p) <= NeverNearer + 1f) return false;
+        foreach (StalkerPrey prey in _people)
+        {
+            if (prey.There && NVector2.Distance(prey.Flat, p) <= NeverNearer + 1f) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The best place for one to come out of, near the player but not too near anybody.</summary>
+    private NVector2? Hidden()
+    {
+        MiasmaSimulation sim = Miasma!.Simulation!;
+        var player = new NVector2(Player!.GlobalPosition.X, Player.GlobalPosition.Z);
         (float best, NVector2 at) = (float.MinValue, default);
-        for (int z = 2; z < _surfaces.Map.Cells - 2; z++)
+        for (int z = 2; z < _surfaces!.Map.Cells - 2; z++)
         {
             for (int x = 2; x < _surfaces.Map.Cells - 2; x++)
             {
                 if (!_surfaces.Map.IsWalkable(x, z)) continue;
                 var p = new NVector2(x + 0.5f, z + 0.5f);
-                bool far = true;
-                foreach (StalkerPrey prey in _people) far &= !prey.There || NVector2.Distance(prey.Flat, p) > NeverNearer + 1f;
-                if (!far) continue;
+                if (!FarEnough(p)) continue;
                 float score = 6f * Mathf.Min(sim.DensityAt(p), 2f) - Mathf.Abs(NVector2.Distance(p, player) - 20f);
                 if (score > best) (best, at) = (score, p);
             }
         }
-        if (best == float.MinValue) return null;
-        // Not looking at anybody yet.
-        float yaw = StalkerWalk.YawOf(new NVector2(-(player - at).Y, (player - at).X));
-        if (_dogs.Count == 0) return Bring(at, yaw);
-        _dogs[0].Place(_surfaces.OnGround(at).ToGodot(), yaw);
-        return _dogs[0];
+        return best == float.MinValue ? null : at;
     }
 
     /// <summary>Something to hear, for all of them.</summary>
@@ -129,13 +176,17 @@ public partial class StalkerPack : Node3D
     {
         if (_dogs.Count == 0) return;
         Gather((float)delta);
-        foreach (StalkerBody dog in _dogs) dog.Tick((float)delta, _people);
+        foreach (StalkerBody dog in _dogs)
+        {
+            dog.Tick((float)delta, _people);
+            if (dog.Self.Mind.Hunt.Act != StalkerAct.None) Companions?.Danger(dog.GlobalPosition);
+        }
     }
 
     private void Gather(float dt)
     {
         _people.Clear();
-        if (Player is not null) Add(Player, true, 0.5f, dt);
+        if (Player is not null) Add(Player, Health is not { State.Empty: true } and not { Meter.Ending: true }, 0.5f, dt);
         if (Companions is null) return;
         foreach (CompanionBrain member in Companions.Members) Add(member.Body!, member.Active && !member.Gone, member.Stats.Noise, dt);
     }

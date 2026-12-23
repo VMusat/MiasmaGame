@@ -8,7 +8,7 @@ public enum StalkerMood
     Patrol,
     /// <summary>It has noticed something: it stops and looks.</summary>
     Wary,
-    /// <summary>It is sure of somebody and has them in sight.</summary>
+    /// <summary>It is sure of somebody and hunts them (<see cref="StalkerMind.Hunt"/>).</summary>
     Sure,
     /// <summary>It goes where it last knew of somebody, or where a sound came from, and looks about.</summary>
     Search,
@@ -22,6 +22,12 @@ public struct StalkerWish
     public float Speed { get; set; }
     /// <summary>Standing, what it turns its body to.</summary>
     public Vector2? Face { get; set; }
+    /// <summary>The goal is right ahead with nothing in between: no path to look for.</summary>
+    public bool Direct { get; set; }
+    /// <summary>In the air, at this velocity over the ground.</summary>
+    public Vector2? Leap { get; set; }
+    /// <summary>It has just come down from a leap.</summary>
+    public bool Landed { get; set; }
 }
 
 /// <summary>
@@ -53,9 +59,12 @@ public sealed class StalkerMind
         ArgumentNullException.ThrowIfNull(senses);
         ArgumentNullException.ThrowIfNull(patrol);
         (_senses, _patrol, _t) = (senses, patrol, senses.Tuning);
+        Hunt = new StalkerHunt(senses, patrol.Finder);
     }
 
     public StalkerMood Mood { get; private set; }
+    /// <summary>What it does about whoever it is sure of.</summary>
+    public StalkerHunt Hunt { get; }
     /// <summary>Seconds since it came in.</summary>
     public float Now { get; private set; }
     /// <summary>Whom it minds most, or -1.</summary>
@@ -88,6 +97,8 @@ public sealed class StalkerMind
         Array.Clear(_suspicion);
         Array.Clear(_known);
         Array.Clear(_head);
+        Array.Clear(_ignored);
+        Hunt.Reset();
         (Alarm, Heard, Focus, _goal, Sniffs) = (0f, null, -1, null, 0f);
         _rests = _patrol.Stays(); // it takes the place in before it sets off
         Change(StalkerMood.Patrol);
@@ -104,7 +115,7 @@ public sealed class StalkerMind
         _heardLeft = 2.5f;
     }
 
-    public StalkerWish Update(float dt, Vector3 feet, Vector3 eye, float yaw, bool arrived, IReadOnlyList<StalkerPrey> people)
+    public StalkerWish Update(float dt, Vector3 feet, Vector3 eye, float yaw, bool arrived, IReadOnlyList<StalkerPrey> people, bool fallsShort = false, float speed = 0f)
     {
         ArgumentNullException.ThrowIfNull(people);
         Now += dt;
@@ -117,7 +128,12 @@ public sealed class StalkerMind
             _untilLook += LooksEvery;
             Look(LooksEvery, eye, yaw, people);
         }
-        StalkerWish wish = Decide(dt, feet, arrived);
+        _sinceChose += dt;
+        for (int k = 0; k < People; k++)
+        {
+            if (_ignored[k] > 0f && (_ignored[k] -= dt) <= 0f) Hunt.Forget(k);
+        }
+        StalkerWish wish = Hunts(dt, feet, yaw, speed, arrived, fallsShort, people) ?? Decide(dt, feet, arrived);
         TurnHeads(dt, eye, yaw);
         return wish;
     }
@@ -135,14 +151,18 @@ public sealed class StalkerMind
                 continue;
             }
             float distance = Vector3.Distance(eye, prey.Feet + new Vector3(0f, 1f, 0f)), rate = 0f;
-            _exposed[k] = distance > _t.Sight ? 0f : _senses.Exposed(eye, prey.Feet);
+            _where[k] = prey.Flat;
+            _raised[k] = Hunt.IsRaised(prey.Feet);
+            // It has given this one up: up there, or far enough, it is as if they were not there.
+            bool ignored = _ignored[k] > 0f && (_raised[k] || distance > 8f);
+            _exposed[k] = ignored || distance > _t.Sight ? 0f : _senses.Exposed(eye, prey.Feet);
             if (_exposed[k] > 0f)
             {
                 float at = StalkerWalk.YawOf(prey.Flat - new Vector2(eye.X, eye.Z)) - yaw;
                 float left = _senses.InCone(StalkerWalk.Angle(at - _head[0])), right = _senses.InCone(StalkerWalk.Angle(at - _head[1]));
                 // Two looks are better than one.
                 float cone = MathF.Min(1f, MathF.Max(left, right) + 0.3f * MathF.Min(left, right));
-                rate = _senses.Notices(_exposed[k], cone, distance, prey.Speed);
+                rate = _senses.Notices(_exposed[k], cone, distance, prey.Speed) * (Mood == StalkerMood.Sure ? _t.Alert : 1f);
             }
             if (rate > 0f)
             {
@@ -161,26 +181,88 @@ public sealed class StalkerMind
             if (_suspicion[k] < _t.OneHead || weight <= most) continue;
             (Focus, most) = (k, weight);
         }
+        if (Focus >= 0) Choose(eye, people);
         if (Focus >= 0) _minded = Focus;
+    }
+
+    private readonly Vector2[] _where = new Vector2[People];
+    private readonly bool[] _raised = new bool[People], _candidates = new bool[People];
+    private readonly float[] _ignored = new float[People];
+    private float _sinceChose = float.PositiveInfinity;
+
+    /// <summary>Sure of somebody, whom of all it has in sight it goes for.</summary>
+    private void Choose(Vector3 eye, IReadOnlyList<StalkerPrey> people)
+    {
+        if (_suspicion[Focus] < 1f && Mood != StalkerMood.Sure) return;
+        int current = Mood == StalkerMood.Sure ? _sureOf : -1;
+        bool holds = current >= 0 && current < people.Count && people[current].There && _unseen[current] < _t.LosesAfter;
+        if (holds && (_sinceChose < _t.ChoosesEvery || Hunt.Committed))
+        {
+            Focus = current;
+            return;
+        }
+        for (int k = 0; k < People; k++) _candidates[k] = _suspicion[k] >= _t.Knows && _unseen[k] < _t.LosesAfter;
+        int best = PreyChoice.Pick(Flat(eye), people, _candidates, _raised, current, _t);
+        if (best < 0) return;
+        if (best != current) _sinceChose = 0f;
+        Focus = best;
     }
 
     private int _minded = -1;
 
-    private StalkerWish Decide(float dt, Vector3 feet, bool arrived)
+    /// <summary>The hunt, while there is one; null: it has other things to think of.</summary>
+    private StalkerWish? Hunts(float dt, Vector3 feet, float yaw, float speed, bool arrived, bool fallsShort, IReadOnlyList<StalkerPrey> people)
     {
-        Sniffs = MathF.Max(0f, Sniffs - 2f * dt);
+        // All the time it hangs about under somebody counts, whether it sees them or not from down there.
+        if (Mood is StalkerMood.Sure or StalkerMood.Search && _sureOf >= 0 && _known[_sureOf] && Hunt.IsRaised(_lastSeen[_sureOf]) && Vector3.Distance(feet, _lastSeen[_sureOf]) < 10f)
+        {
+            Hunt.Waits(_sureOf, dt);
+            if (Hunt.TiredOf(_sureOf) && !Hunt.Committed) return Leave(feet, _sureOf);
+        }
         // Once sure, only time out of sight makes it doubt, not the first hint of forgetting.
-        bool sure = Focus >= 0 && (_suspicion[Focus] >= 1f || Mood == StalkerMood.Sure && Focus == _sureOf);
-        if (sure && _unseen[Focus] < _t.LosesAfter)
+        bool sure = Focus >= 0 && (_suspicion[Focus] >= 1f || Mood == StalkerMood.Sure && _suspicion[Focus] >= _t.Knows) && _unseen[Focus] < _t.LosesAfter;
+        if (!sure && !Hunt.Committed)
+        {
+            Hunt.Stop();
+            return null;
+        }
+        if (sure)
         {
             if (Mood != StalkerMood.Sure)
             {
                 Change(StalkerMood.Sure);
                 Found?.Invoke(Focus);
             }
+            else if (Focus != _sureOf) Turned?.Invoke(Focus);
             _sureOf = Focus;
-            return new StalkerWish { Face = Flat(_lastSeen[Focus]) };
         }
+        // What it knows of them: how they are while it sees them, then where they were.
+        bool sees = _sureOf < people.Count && people[_sureOf].There && _unseen[_sureOf] < 0.15f;
+        StalkerPrey at = sees ? people[_sureOf] : new StalkerPrey(_lastSeen[_sureOf], default);
+        var facing = new Vector2(-MathF.Sin(yaw), -MathF.Cos(yaw));
+        return Hunt.Update(dt, feet, facing, speed, _sureOf, at, sees, arrived, fallsShort, people);
+    }
+
+    /// <summary>Up there they can stay: it goes, and far.</summary>
+    private StalkerWish Leave(Vector3 feet, int left)
+    {
+        (_ignored[left], _suspicion[left], _known[left], Focus) = (_t.Ignores, 0f, false, -1);
+        Hunt.Stop();
+        GaveUp?.Invoke(left);
+        (Alarm, Heard) = (0f, null);
+        Change(StalkerMood.Patrol);
+        (_rests, _stays, _goal) = (0f, _patrol.Stays(), _patrol.Away(feet));
+        return new StalkerWish { Goal = _goal, Speed = _t.PatrolSpeed };
+    }
+
+    /// <summary>It goes for another one now.</summary>
+    public event Action<int>? Turned;
+    /// <summary>It leaves somebody it cannot get at.</summary>
+    public event Action<int>? GaveUp;
+
+    private StalkerWish Decide(float dt, Vector3 feet, bool arrived)
+    {
+        Sniffs = MathF.Max(0f, Sniffs - 2f * dt);
         switch (Mood)
         {
             case StalkerMood.Sure:
@@ -299,16 +381,31 @@ public sealed class StalkerMind
         for (int k = 0; k < 2; k++)
         {
             bool follows = minded is not null && (both || k == _lead);
+            // On the hunt the other one goes to whoever else shows at the corner of its eye.
+            float? other = follows || Mood != StalkerMood.Sure ? null : Other(eye, yaw);
             if (!follows && (_scanLeft[k] -= dt) <= 0f)
             {
                 _scanLeft[k] = 1.4f + 0.7f * _patrol.Chance();
                 // Mostly to its own side, now and then across.
                 _scan[k] = Side[k] * (0.55f + 0.75f * _patrol.Chance());
             }
-            float target = Bodies.BeastAnimator.WithinReach(k, follows ? _wanted : _scan[k]);
-            float most = (follows ? HeadTurns : HeadWanders) * dt;
+            float target = Bodies.BeastAnimator.WithinReach(k, follows ? _wanted : other ?? _scan[k]);
+            float most = (follows || other is not null ? HeadTurns : HeadWanders) * dt;
             _head[k] += Math.Clamp(target - _head[k], -most, most);
         }
+    }
+
+    /// <summary>Where the one it knows least of all it could see is, from the way the body faces; null: nobody else.</summary>
+    private float? Other(Vector3 eye, float yaw)
+    {
+        (float? at, float least) = (null, 0.99f);
+        for (int k = 0; k < People; k++)
+        {
+            if (k == Focus || _exposed[k] <= 0f || _suspicion[k] >= least) continue;
+            float off = StalkerWalk.Angle(StalkerWalk.YawOf(_where[k] - Flat(eye)) - yaw);
+            if (MathF.Abs(off) < 1.75f) (at, least) = (off, _suspicion[k]);
+        }
+        return at;
     }
 
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);

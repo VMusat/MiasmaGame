@@ -67,6 +67,17 @@ public partial class CompanionBrain : Node
 
     public CompanionOrder Order { get; private set; } = CompanionOrder.Free;
 
+    /// <summary>It knows that a stalker is hunting. Where it was sent it stays; otherwise the timid run and the rest come to the player.</summary>
+    public bool Alarmed => _alarmedFor > 1.1f - 0.9f * Stats.Awareness && Order != CompanionOrder.GoThere && !Led;
+
+    /// <summary>It is running away from it.</summary>
+    public bool Fleeing => Alarmed && Stats.Combat == CombatAttitude.Flees;
+
+    private float _alarmedFor;
+
+    /// <summary>What it goes by now: with a stalker about, close to the player.</summary>
+    private CompanionOrder Follows => Alarmed ? CompanionOrder.Close : Order;
+
     /// <summary>With <see cref="CompanionOrder.GoThere"/>: it is where it was sent.</summary>
     public bool Arrived { get; private set; }
 
@@ -243,6 +254,9 @@ public partial class CompanionBrain : Node
             return;
         }
         _called -= dt;
+        bool calm = !Alarmed;
+        _alarmedFor = _group.InDanger ? _alarmedFor + dt : 0f;
+        if (calm && Alarmed) (_untilPath, _wait) = (0f, 0f);
         if (UpdateNerves(dt, here, grounded)) return;
         if (_wait > 0f)
         {
@@ -278,7 +292,7 @@ public partial class CompanionBrain : Node
         {
             float leaderSpeed = Order == CompanionOrder.GoThere || WantsOut ? 0f : _group.LeaderVelocity.Length();
             sprint = WantsOut || remaining > _group.Tuning.RunFrom || leaderSpeed > Body.MoveSpeed + 0.05f
-                || (Order == CompanionOrder.Close && remaining > 2.5f);
+                || (Follows == CompanionOrder.Close && remaining > (Alarmed ? 1f : 2.5f));
             sprint &= !Body.Stamina.Winded;
             float top = sprint ? Body.RunSpeed : Body.MoveSpeed;
             // Slows down on arrival, but never below the player's own speed while following.
@@ -317,7 +331,7 @@ public partial class CompanionBrain : Node
         CompanionPathfinder finder = Finder!;
         _stopShort = 0f;
         WaitingOutside = false;
-        MiasmaAversion aversion = Order switch
+        MiasmaAversion aversion = Follows switch
         {
             CompanionOrder.Close => MiasmaAversion.Bold,
             CompanionOrder.KeepDistance => new MiasmaAversion(0.15f, 4f),
@@ -336,6 +350,7 @@ public partial class CompanionBrain : Node
         {
             goal = new NVector2(_calledTo.X, _calledTo.Z);
         }
+        else if (Fleeing) goal = Away(here);
         else if (Led)
         {
             goal = default;
@@ -359,7 +374,7 @@ public partial class CompanionBrain : Node
         else
         {
             follows = true;
-            goal = Order switch
+            goal = Follows switch
             {
                 CompanionOrder.Close => lead + Turn(g.LeaderHeading, _side * 125f) * t.CloseDistance,
                 CompanionOrder.KeepDistance => lead + Turn(g.LeaderHeading, _side * 160f) * t.KeepDistance,
@@ -479,6 +494,30 @@ public partial class CompanionBrain : Node
         bool caught = Body.LoseBalance(side);
         _group.OnSaid(this, caught ? "help, I'm slipping!" : "aaah!");
         return true;
+    }
+
+    /// <summary>Where it runs to from a stalker: as far from it as it gets, not into the miasma, nor out of the player's sight for good.</summary>
+    private NVector2 Away(NVector2 here)
+    {
+        CompanionGroup g = _group!;
+        NVector2 away = here - g.DangerAt;
+        float gap = away.Length();
+        if (gap > g.Tuning.FleesTo) return here;
+        away = gap > 0.1f ? away / gap : NVector2.UnitX;
+        (NVector2 best, float most) = (g.LeaderPosition, 0f);
+        for (int k = 0; k < 9; k++)
+        {
+            NVector2 way = Turn(away, (k + 1) / 2 * 25f * (k % 2 == 0 ? 1f : -1f));
+            for (float far = 9f; far > 2f; far -= 3f)
+            {
+                NVector2 at = here + way * far;
+                if (g.ThicknessAt(at) > 0.1f || !Finder!.IsClear(here, at)) continue;
+                float score = far - 0.7f * k - 2f * Mathf.Max(0f, NVector2.Distance(at, g.LeaderPosition) - g.Tuning.FleesUpTo);
+                if (score > most) (best, most) = (at, score);
+                break;
+            }
+        }
+        return best;
     }
 
     private bool _partial;
@@ -644,7 +683,7 @@ public partial class CompanionBrain : Node
             Arrived = sent;
             return;
         }
-        float from = Order switch
+        float from = Follows switch
         {
             CompanionOrder.Free when !WaitingOutside => 1.5f,
             CompanionOrder.KeepDistance => 1f,

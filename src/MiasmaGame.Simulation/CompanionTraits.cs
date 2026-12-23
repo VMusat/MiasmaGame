@@ -12,7 +12,7 @@ public enum CompanionTrade
     Youngster,
 }
 
-/// <summary>What it does when a fight comes (defined now, used from Milestone 7 on).</summary>
+/// <summary>What it does when a fight comes (so far, with a stalker about: who flees runs from it, the others come to the player).</summary>
 public enum CombatAttitude
 {
     Flees,

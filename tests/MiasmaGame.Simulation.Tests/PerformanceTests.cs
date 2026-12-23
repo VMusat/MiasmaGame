@@ -83,14 +83,20 @@ public class PerformanceTests
         sim.Step(100);
         var future = new MiasmaSimulation(sim.Grid, sim.Settings);
         sim.CopyTo(future);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int k = 0; k < 200; k++)
+        // What a step allocates it would allocate in every go. Once in a while .NET itself does, when it swaps a method
+        // for its optimised version half way (seen 2026-12-23: 3752 bytes in 200 steps, one run in four).
+        long allocated = long.MaxValue;
+        for (int go = 0; go < 3 && allocated > 0; go++)
         {
-            Sim.AllForces(sim);
-            sim.Step();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int k = 0; k < 200; k++)
+            {
+                Sim.AllForces(sim);
+                sim.Step();
+            }
+            sim.CopyTo(future);
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
-        sim.CopyTo(future);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(0, allocated);
     }
 }

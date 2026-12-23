@@ -45,6 +45,13 @@ public partial class CompanionTuning : Resource
     [Export] public float ReactionMin = 0.15f;
     [Export] public float ReactionMax = 0.55f;
 
+    [ExportGroup("Stalkers")]
+    /// <summary>Those who flee keep this far from it if they can, but no further than this from the player.</summary>
+    [Export] public float FleesTo = 16f;
+    [Export] public float FleesUpTo = 24f;
+    /// <summary>They stay on their guard this long after it has stopped hunting.</summary>
+    [Export] public float OnGuard = 3f;
+
     [ExportGroup("Logs")]
     /// <summary>A clumsy one on a log feels hurried with the player further away than this (or running).</summary>
     [Export] public float HurriesFrom = 8f;

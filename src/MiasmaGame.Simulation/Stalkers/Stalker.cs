@@ -61,8 +61,10 @@ public sealed class Stalker
     public Vector2 Update(float dt, Vector3 feet, IReadOnlyList<StalkerPrey> people)
     {
         Feet = feet;
-        StalkerWish wish = Mind.Update(dt, feet, Eye, Walk.Yaw, Walk.Arrived, people);
-        return Walk.Update(dt, feet, wish.Goal, wish.Speed, wish.Face);
+        StalkerWish wish = Mind.Update(dt, feet, Eye, Walk.Yaw, Walk.Arrived, people, Walk.FallsShort, Walk.Speed);
+        if (wish.Leap is { } leap) return Walk.Fly(leap);
+        if (wish.Landed) Walk.Land();
+        return Walk.Update(dt, feet, wish.Goal, wish.Speed, wish.Face, wish.Direct);
     }
 
     /// <summary>What a head looks at (world), a few metres off.</summary>
@@ -81,8 +83,13 @@ public sealed class Stalker
 
     public BeastInput Pose(Vector3 root, Vector3 velocity)
     {
-        float growl = Mind.Mood == StalkerMood.Sure ? 0.7f : 0f;
-        BeastHead Head(int k) => new() { Gaze = Gaze(k), Growl = growl * (k == Mind.Lead ? 1f : 0.6f), Sniff = Mind.Focus < 0 && Mind.Heard is null && k != Mind.Lead ? Mind.Sniffs : 0f };
-        return new BeastInput { Root = root, Yaw = Walk.Yaw, Velocity = velocity, Left = Head(0), Right = Head(1) };
+        StalkerHunt hunt = Mind.Hunt;
+        float growl = hunt.Act switch
+        {
+            StalkerAct.None => 0f, StalkerAct.Announce or StalkerAct.Gather => 1f, StalkerAct.Below => 0.7f, StalkerAct.Chase => 0.4f, _ => 0f,
+        };
+        bool both = hunt.Act is StalkerAct.Gather or StalkerAct.Announce;
+        BeastHead Head(int k) => new() { Gaze = Gaze(k), Growl = growl * (both || k == Mind.Lead ? 1f : 0.6f), Bite = hunt.Bite(second: k != Mind.Lead), Sniff = Mind.Focus < 0 && Mind.Heard is null && k != Mind.Lead ? Mind.Sniffs : 0f };
+        return new BeastInput { Root = root, Yaw = Walk.Yaw, Velocity = velocity, Crouch = hunt.Act == StalkerAct.Gather ? 1f : 0f, Airborne = hunt.Act == StalkerAct.Leap, Left = Head(0), Right = Head(1) };
     }
 }

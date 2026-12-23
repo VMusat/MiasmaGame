@@ -213,6 +213,45 @@ public partial class CompanionGroup : Node3D
         }
     }
 
+    private float _dangerLeft, _saidDanger = float.NegativeInfinity, _clock;
+
+    /// <summary>A stalker hunts one of them, or has until a moment ago; and where it is.</summary>
+    public bool InDanger => _dangerLeft > 0f;
+    public NVector2 DangerAt { get; private set; }
+
+    /// <summary>A stalker is hunting, there: told every tick while it lasts.</summary>
+    public void Danger(Vector3 at)
+    {
+        _dangerLeft = Tuning.OnGuard;
+        DangerAt = new NVector2(at.X, at.Z);
+    }
+
+    /// <summary>It goes for somebody (0 the player): one of them says for whom.</summary>
+    public void OnHunted(int who, bool first)
+    {
+        if (!first && _clock - _saidDanger < 4f) return;
+        CompanionBrain? says = null;
+        foreach (CompanionBrain m in _members)
+        {
+            if (m.Active && !m.Gone && !m.Waiting && m.Stats.Awareness >= (says?.Stats.Awareness ?? 0f)) says = m;
+        }
+        if (says is null) return;
+        _saidDanger = _clock;
+        CompanionBrain? prey = who > 0 && who <= _members.Count ? _members[who - 1] : null;
+        OnSaid(says, prey is null ? "a dog! It's after you!" : prey == says ? "it's after me!" : $"it's after {prey.DisplayName}!");
+    }
+
+    /// <summary>One of them has been bitten.</summary>
+    public void Bitten(CompanionBrain who, float harm)
+    {
+        foreach (CompanionCondition condition in _conditions)
+        {
+            if (condition.Brain != who) continue;
+            condition.Fate.Health.Hurt(harm);
+            OnSaid(who, "aagh!");
+        }
+    }
+
     private static NVector2 Turned(NVector2 v, float degrees)
     {
         (float sin, float cos) = Mathf.SinCos(Mathf.DegToRad(degrees));
@@ -336,6 +375,8 @@ public partial class CompanionGroup : Node3D
     public override void _PhysicsProcess(double delta)
     {
         UpdateHelp((float)delta);
+        _clock += (float)delta;
+        _dangerLeft -= (float)delta;
         // In the air (jumping about on the log) the last answer stands.
         if (Surfaces is not null && Leader?.State == MobilityState.Grounded) LeaderRaisedAt = Surfaces.RaisedAt(Core(LeaderFeet));
         if (Finder is not null && _lookout.Watch(this, (float)delta, out CompanionBrain who, out NVector2 from))

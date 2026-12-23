@@ -68,6 +68,25 @@ public static class AbilitySounds
         return (air + 0.5f * s.Low(260f) + 0.25f * s.Tone(Glide(70f, 104f, drawn))) * breath;
     });
 
+    /// <summary>The two-headed dog lets it be known that it is there: two throats, a little apart, that do not agree.</summary>
+    public static float[] Growl() => Make(1.5f, 0.75f, 30, (t, s) => Throats(t, s, 1f) * Swell(t, 0.25f, 1.5f));
+
+    /// <summary>It is about to leap: the same growl, rising for as long as the warning lasts, and cut short.</summary>
+    public static float[] Threat() => Make(0.75f, 0.95f, 31, (t, s) =>
+        Throats(t, s, 1f + 0.5f * MathF.Min(1f, t / 0.6f)) * (0.35f + 0.65f * MathF.Min(1f, t / 0.55f)) * MathF.Min(1f, t / 0.03f) * MathF.Min(1f, (0.75f - t) / 0.12f));
+
+    /// <summary>Teeth that close.</summary>
+    public static float[] Snap() => Make(0.35f, 0.9f, 32, (t, s) =>
+        (s.Band(2300f, 0.5f) * MathF.Exp(-t * 70f) * 1.6f + s.Tone(Glide(190f, 70f, t / 0.1f)) * MathF.Exp(-t * 24f) + 0.3f * s.Low(500f) * MathF.Exp(-t * 12f)) * MathF.Min(1f, t / 0.002f));
+
+    /// <summary>A growl is a low note chopped some twenty-five times a second, through a wide mouth.</summary>
+    private static float Throats(float t, Voice s, float pitch)
+    {
+        float One(float rate, float phase) => MathF.Pow(0.5f + 0.5f * MathF.Sin(MathF.Tau * rate * pitch * t + phase + 1.5f * MathF.Sin(9f * t + phase)), 2f);
+        float left = One(24f, 0f), right = One(31f, 2f);
+        return s.Tone(68f * pitch) * left + 0.8f * s.Band(320f * pitch, 0.35f) * left + 0.75f * s.Band(520f * pitch, 0.4f) * right + 0.4f * s.Low(180f) * right;
+    }
+
     /// <summary>Wind on its way: air with a note of its own, that comes and goes a little. It loops.</summary>
     /// <param name="note">The note it whistles (hertz): each kind of wind has one.</param>
     public static float[] Whistle(float note) => Make(3f, 0.5f, 28, (t, s) =>

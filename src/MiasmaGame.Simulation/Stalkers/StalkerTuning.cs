@@ -32,7 +32,7 @@ public sealed record StalkerTuning
     public float OneHead { get; init; } = 0.15f;
     public float BothHeads { get; init; } = 0.55f;
     /// <summary>Sure of somebody, it takes this long out of sight to have lost them.</summary>
-    public float LosesAfter { get; init; } = 2f;
+    public float LosesAfter { get; init; } = 1.5f;
 
     // ---- Hearing: a direction, not a place.
     /// <summary>Degrees it may be wrong by with the faintest sound.</summary>
@@ -55,6 +55,43 @@ public sealed record StalkerTuning
     /// <summary>Highest step up and drop down it takes.</summary>
     public float StepUp { get; init; } = 0.8f;
     public float DropDown { get; init; } = 2.2f;
+
+    // ---- Whom it goes for.
+    /// <summary>What it counts for to be alone, to be near and to be running, and to be already after them.</summary>
+    public float ForAlone { get; init; } = 1f;
+    public float ForNear { get; init; } = 0.6f;
+    public float ForNoise { get; init; } = 0.2f;
+    public float Keeps { get; init; } = 0.3f;
+    /// <summary>On the hunt it notices the others this much sooner, and this much suspicion is enough to go for one.</summary>
+    public float Alert { get; init; } = 2f;
+    public float Knows { get; init; } = 0.25f;
+    /// <summary>Once it has chosen, it does not think again for this long.</summary>
+    public float ChoosesEvery { get; init; } = 1.5f;
+
+    // ---- The hunt.
+    /// <summary>The player runs at 7: faster, but it turns badly.</summary>
+    public float ChaseSpeed { get; init; } = 8f;
+    /// <summary>It stands and growls this long when it finds somebody.</summary>
+    public float Announces { get; init; } = 0.7f;
+    /// <summary>The growl before every leap.</summary>
+    public float Warns { get; init; } = 0.6f;
+    /// <summary>After a leap that met nobody, and after one that did: it is busy with what it has in its teeth.</summary>
+    public float Recovers { get; init; } = 1.5f;
+    public float RecoversFed { get; init; } = 2.5f;
+    /// <summary>It begins to gather itself from no further than this, and leaps from this near if it can choose.</summary>
+    public float GathersFrom { get; init; } = 6.5f;
+    public float LeapsFrom { get; init; } = 3.5f;
+    public float LeapsUpTo { get; init; } = 6.2f;
+    public float LeapSpeed { get; init; } = 8f;
+    /// <summary>In the air for at least this long, however near: less, and nobody has time to step aside.</summary>
+    public float LeapsFor { get; init; } = 0.6f;
+    /// <summary>How near its mouth has to come, and how far above its feet it bites.</summary>
+    public float BiteReach { get; init; } = 0.8f;
+    public float BitesUp { get; init; } = 1f;
+    public float BiteHarm { get; init; } = 25f;
+    /// <summary>Under somebody it cannot get at, this long in all; then it minds them no more for a while.</summary>
+    public float WaitsBelow { get; init; } = 12f;
+    public float Ignores { get; init; } = 30f;
 
     // ---- What it does with nobody about.
     /// <summary>It stays by a place this long, sniffing.</summary>

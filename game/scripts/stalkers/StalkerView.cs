@@ -74,7 +74,7 @@ public partial class StalkerView : Node3D
     {
         var text = new StringBuilder(mind.Mood switch
         {
-            StalkerMood.Patrol => "patrolling", StalkerMood.Wary => "wary", StalkerMood.Sure => "SURE", _ => "searching",
+            StalkerMood.Patrol => "patrolling", StalkerMood.Wary => "wary", StalkerMood.Sure => $"{Doing(mind.Hunt.Act)} {(mind.Hunt.Prey >= 0 ? Pack!.NameOf(mind.Hunt.Prey) : "")}", _ => "searching",
         });
         text.Append(CultureInfo.InvariantCulture, $"   hears {mind.Alarm * 100f:0}%\n");
         for (int k = 0; k < Pack!.People.Count; k++)
@@ -83,6 +83,12 @@ public partial class StalkerView : Node3D
         }
         return text.ToString().TrimEnd();
     }
+
+    private static string Doing(StalkerAct act) => act switch
+    {
+        StalkerAct.Announce => "GROWLS at", StalkerAct.Chase => "CHASES", StalkerAct.Gather => "ABOUT TO LEAP at", StalkerAct.Leap => "LEAPS at",
+        StalkerAct.Recover => "recovers, after", StalkerAct.Below => "waits under", _ => "SURE of",
+    };
 
     private void Draw(Stalker stalker)
     {
@@ -107,6 +113,7 @@ public partial class StalkerView : Node3D
             }
         }
         if (mind.Focus >= 0 && mind.LastSeen(mind.Focus) is { } seen) Ring(seen.ToGodot(), 0.8f, 0.16f, Seen);
+        if (mind.Hunt.Act == StalkerAct.Leap) Ring(mind.Hunt.LeapTo.ToGodot(), t.BiteReach, 0.3f, Seen);
         if (mind.Heard is { } heard)
         {
             float vague = 0.8f + 3f * (1f - heard.Strength);

@@ -5,7 +5,7 @@ namespace MiasmaGame.Simulation.Tests;
 /// <summary>What can be known of a sound without hearing it.</summary>
 public class AbilitySoundsTests
 {
-    public static TheoryData<string> Names => new("Focus", "Pulse", "Brush", "Rip", "Empty", "Break", "Closing");
+    public static TheoryData<string> Names => new("Focus", "Pulse", "Brush", "Rip", "Empty", "Break", "Closing", "Reaching", "Growl", "Threat", "Snap");
 
     private static float[] Make(string name) => (float[])typeof(AbilitySounds).GetMethod(name)!.Invoke(null, null)!;
 

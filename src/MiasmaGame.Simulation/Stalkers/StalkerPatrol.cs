@@ -83,6 +83,19 @@ public sealed class StalkerPatrol
         return _places[best].At;
     }
 
+    /// <summary>A place well away from here.</summary>
+    public Vector3? Away(Vector3 from)
+    {
+        (Vector3? best, float most) = (null, 0f);
+        foreach ((Vector3 at, _) in _places)
+        {
+            // Some twenty-five metres is far enough; chance says which.
+            float score = MathF.Min(25f, Vector3.Distance(from, at)) * _random.Range(0.8f, 1f);
+            if (score > most) (best, most) = (at, score);
+        }
+        return best;
+    }
+
     public float Stays() => _random.Range(_tuning.StaysMin, _tuning.StaysMax);
 
     /// <summary>-1..1, for whatever else it leaves to chance.</summary>

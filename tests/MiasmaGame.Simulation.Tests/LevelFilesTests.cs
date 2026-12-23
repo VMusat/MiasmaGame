@@ -7,7 +7,7 @@ namespace MiasmaGame.Simulation.Tests;
 /// <summary>The levels one can play (those with a scene; the others are drafts from before the miasma got deadlier): anybody can get through, at least once per cycle and with no aspect spent (risk G10).</summary>
 public class LevelFilesTests
 {
-    private static string Folder()
+    internal static string Folder()
     {
         string? at = AppContext.BaseDirectory;
         while (at is not null && !File.Exists(Path.Combine(at, "MiasmaGame.sln"))) at = Path.GetDirectoryName(at);

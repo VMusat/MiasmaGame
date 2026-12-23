@@ -58,11 +58,18 @@ public sealed class StalkerWalk
 
     /// <summary>Moves on: to a goal if there is one, else it stands and turns to face something, if given.</summary>
     /// <returns>The velocity over the ground (X, Z).</returns>
-    public Vector2 Update(float dt, Vector3 feet, Vector3? goal, float speed, Vector2? face)
+    public Vector2 Update(float dt, Vector3 feet, Vector3? goal, float speed, Vector2? face, bool direct = false)
     {
         var here = new Vector2(feet.X, feet.Z);
         Vector2? to = null;
-        if (goal is { } wanted) to = Follow(dt, feet, here, wanted);
+        if (direct && goal is { } ahead)
+        {
+            to = new Vector2(ahead.X, ahead.Z);
+            _path.Clear();
+            _goal = null;
+            (Arrived, FallsShort, _stuckFor) = (false, false, 0f);
+        }
+        else if (goal is { } wanted) to = Follow(dt, feet, here, wanted);
         else
         {
             _goal = null;
@@ -77,11 +84,23 @@ public sealed class StalkerWalk
         if (to is not null)
         {
             target = speed * Math.Clamp(1.15f - MathF.Abs(off) / 1.2f, 0.12f, 1f);
-            if (_next >= _path.Count - 1) target = MathF.Min(target, MathF.Sqrt(2f * 0.6f * _tuning.Acceleration * way.Length()));
+            if (!direct && _next >= _path.Count - 1) target = MathF.Min(target, MathF.Sqrt(2f * 0.6f * _tuning.Acceleration * way.Length()));
         }
         Speed += Math.Clamp(target - Speed, -1.4f * _tuning.Acceleration * dt, _tuning.Acceleration * dt);
         return Facing * Speed;
     }
+
+    /// <summary>In the air: where it leapt to, whatever it would rather do now.</summary>
+    public Vector2 Fly(Vector2 velocity)
+    {
+        (Yaw, Speed) = (YawOf(velocity), velocity.Length());
+        _path.Clear();
+        _goal = null;
+        return velocity;
+    }
+
+    /// <summary>On its feet again: most of the run is gone.</summary>
+    public void Land() => Speed *= 0.4f;
 
     private Vector2? Follow(float dt, Vector3 feet, Vector2 here, Vector3 goal)
     {

@@ -8,6 +8,7 @@ using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
 using MiasmaGame.Simulation.Stalkers;
 using MiasmaGame.Stalkers;
+using MiasmaGame.Survival;
 using MiasmaGame.Tests.Mobility;
 using MiasmaGame.World;
 using MiasmaGame.WorldView;
@@ -134,6 +135,76 @@ public class StalkerTests
                 CheckExtra.Above(StalkerPack.NeverNearer, dog!.GlobalPosition.DistanceTo(prey.Feet.ToGodot()), "from the nearest person (m)");
             await runner.SimulateFrames(30);
         }
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task ItLeapsAndBites_AfterWarning_AndOnlyTakesLife()
+    {
+        var (runner, forest, pack) = await Clearing();
+        using var _ = runner;
+        StalkerBody dog = pack.Dogs[0];
+        var health = forest.GetNode<PlayerHealth>("Health");
+        var meter = forest.GetNode<DissolutionMeter>("Dissolution");
+        foreach (CompanionBrain member in forest.GetNode<CompanionGroup>("Companions").Members) (member.Active, member.Gone) = (false, true);
+        float warned = -1f, bitten = -1f, highest = 0f;
+        static float Now() => Engine.GetPhysicsFrames() / (float)Engine.PhysicsTicksPerSecond;
+        dog.Self.Mind.Hunt.Growled += leaps => warned = leaps ? Now() : warned;
+        pack.Bitten += who => bitten = bitten < 0f ? Now() : bitten;
+        forest.Player.Teleport(On(forest, 24f, 25f));
+        dog.Place(On(forest, 32f, 25f), StalkerWalk.YawOf(new NVector2(-1f, 0f)));
+        for (int k = 0; k < 900 && bitten < 0f; k++)
+        {
+            await runner.SimulateFrames(1);
+            highest = Mathf.Max(highest, dog.GlobalPosition.Y - forest.World.Terrain.SampleHeight(dog.GlobalPosition.X, dog.GlobalPosition.Z));
+        }
+        CheckExtra.Above(0f, bitten, "it bites who does nothing (s)");
+        CheckExtra.Above(0.55f, bitten - warned, "from the growl to the bite (s)");
+        CheckExtra.Above(0.3f, highest, "off the ground in the leap (m)");
+        CheckExtra.Below(1.6f, highest, "off the ground in the leap (m)");
+        Check.Equal(75f, health.State.Current);
+        CheckExtra.Below(0.01f, meter.State.Value, "dissolution");
+        // The end of it: both start again, well apart.
+        health.Hurt(75f, dog.GlobalPosition);
+        Check.True(meter.Ending, "with no life left it ends");
+        bool back = false;
+        meter.CameBack += () => back = true;
+        for (int k = 0; k < 900 && !back; k++) await runner.SimulateFrames(1);
+        Check.True(back, "it comes back");
+        CheckExtra.Above(StalkerPack.NeverNearer, dog.GlobalPosition.DistanceTo(forest.Player.GlobalPosition), "the dog, from who comes back (m)");
+    }
+
+    [TestCase, RequireGodotRuntime]
+    public async Task WithItAbout_TheTimidRun_TheOthersCome_AndWhoIsSentGoes()
+    {
+        var (runner, forest, pack) = await Clearing();
+        using var _ = runner;
+        var group = forest.GetNode<CompanionGroup>("Companions");
+        group.Cast(0, new CompanionSheet("Timid", CompanionTrade.None, CompanionStats.Plain with { Combat = CombatAttitude.Flees }));
+        group.Cast(1, new CompanionSheet("Brave", CompanionTrade.None, CompanionStats.Plain with { Combat = CombatAttitude.Protects }));
+        CompanionBrain timid = group.Members[0], brave = group.Members[1];
+        forest.Player.Teleport(On(forest, 20f, 26f));
+        timid.PlaceAt(On(forest, 21f, 28f));
+        brave.PlaceAt(On(forest, 14f, 26f));
+        pack.Dogs[0].Place(On(forest, 33f, 26f), StalkerWalk.YawOf(new NVector2(-1f, 0f)));
+        // The danger alone, with the dog kept in its place.
+        pack.SetPhysicsProcess(false);
+        NVector2 dog = new(30f, 27f);
+        for (int k = 0; k < 40; k++)
+        {
+            group.Danger(On(forest, dog.X, dog.Y));
+            await runner.SimulateFrames(5);
+        }
+        Check.True(timid.Fleeing && brave.Alarmed && !brave.Fleeing, "each one its own way");
+        CheckExtra.Above(13f, NVector2.Distance(timid.Position2D, dog), "the timid one, from the dog (m)");
+        CheckExtra.Below(3.5f, NVector2.Distance(brave.Position2D, group.LeaderPosition), "the brave one, from the player (m)");
+        // Sent up the ledge, both go.
+        Check.True(group.SendTo(On(forest, 12f, 20f)), "they can get there");
+        for (int k = 0; k < 60; k++)
+        {
+            group.Danger(On(forest, dog.X, dog.Y));
+            await runner.SimulateFrames(5);
+        }
+        foreach (CompanionBrain member in group.Members) CheckExtra.Below(3f, NVector2.Distance(member.Position2D, new NVector2(12f, 20f)), $"{member.DisplayName}, from where they were sent (m)");
     }
 
     private static async Task Until(ISceneRunner runner, int frames, Func<bool> done)
