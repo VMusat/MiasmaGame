@@ -45,6 +45,32 @@ public class FogTests
     }
 
     [TestCase, RequireGodotRuntime]
+    public async Task VeilsAndTongues_AreDrawnWhereTheMiasmaIs_AndHideWithTheFog()
+    {
+        using var runner = ISceneRunner.Load(Forest, true);
+        await runner.SimulateFrames(8);
+        var fog = runner.Scene().GetNode<MiasmaFogView>("MiasmaFog");
+        var sim = runner.Scene().GetNode<MiasmaSystem>("Miasma").Simulation!;
+        Check.Equal(fog.Look.VeilSheets, fog.Veils!.Multimesh.InstanceCount);
+        Check.True(fog.Veils.IsVisibleInTree(), "the veils are hidden");
+
+        // Over the pocket, so there is miasma in reach.
+        runner.Scene().GetNode<Characters.MobilityCharacter>("Player").Teleport(new Vector3(76f, 4.1f, 51.5f));
+        await runner.SimulateFrames(150);
+        CheckExtra.Above(0f, fog.Tongues!.Alive, "tongues out");
+        int astray = 0;
+        foreach (Vector3 root in fog.Tongues.Roots())
+        {
+            if (sim.DensityAt(new System.Numerics.Vector2(root.X, root.Z)) < 0.02f) astray++;
+        }
+        CheckExtra.Below(0.2f * fog.Tongues.Alive + 1f, astray, "tongues whose root has no miasma");
+
+        runner.SimulateKeyPressed(Key.F8);
+        await runner.SimulateFrames(2);
+        Check.True(!fog.Veils.IsVisibleInTree() && !fog.Tongues.IsVisibleInTree(), "veils still shown without the fog");
+    }
+
+    [TestCase, RequireGodotRuntime]
     public async Task F8_SwapsTheFogAndTheProvisionalLayer()
     {
         using var runner = ISceneRunner.Load(Forest, true);

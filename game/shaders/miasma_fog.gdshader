@@ -5,14 +5,17 @@
 // Cell (x, z) of the grid = texel (x, z); world x/z in metres = grid coordinates.
 shader_type fog;
 
+#include "res://shaders/miasma_flow.gdshaderinc"
+
 uniform sampler2D ground_height : filter_linear, repeat_disable;
 uniform sampler2D thickness : filter_linear, repeat_disable;
 uniform sampler2D high_top : filter_linear, repeat_disable;
-uniform float grid_size = 128.0;
 
 // Extinction per metre of the base layer: thin mist is see-through, deep miasma opaque.
 uniform float base_density = 1.6;
 uniform float thin_share = 0.35;
+// How far (m) under the surface of the veils the fog starts.
+uniform float veil_depth = 0.35;
 // Half-height of the soft top of the base layer (m).
 uniform float soft_top = 0.2;
 // The two layers must be told apart at a glance (Valentin, 2026-12-22): the base layer, the one that harms, is pale,
@@ -21,6 +24,8 @@ uniform float soft_top = 0.2;
 uniform float high_density = 0.17;
 uniform float high_fade = 0.6;
 uniform float high_gap = 1.2;
+// The haze gathers in long banks that drift one over another, with clearer air between them.
+uniform float high_banks = 0.8;
 uniform vec3 base_albedo : source_color = vec3(0.9, 0.95, 1.0);
 // Light the base layer gives off (per unit of its density, so thin mist glows less); stronger near its surface.
 uniform vec3 glow_color : source_color = vec3(0.72, 0.88, 1.0);
@@ -67,75 +72,94 @@ void fog() {
 	vec2 uv = WORLD_POSITION.xz / grid_size;
 	float y = WORLD_POSITION.y;
 	float ground = texture(ground_height, uv).r;
-	float t = texture(thickness, uv).r;
-	float top = ground + t;
+	// The fog fills the veils from inside: it starts a little under them.
 	float high = texture(high_top, uv).r;
-
-	float present = smoothstep(0.02, 0.06, t);
-	float in_base = (1.0 - smoothstep(top - soft_top, top + soft_top, y)) * step(ground - 0.3, y) * present;
-	float base = base_density * mix(thin_share, 1.0, smoothstep(0.1, 1.5, t)) * in_base;
-	float hole = 0.0;
-	for (int i = 0; i < WAKE_POINTS; i++) {
-		vec4 w = wake[i];
-		float d = distance(WORLD_POSITION.xz, w.xz);
-		hole = max(hole, (1.0 - smoothstep(wake_radius * 0.4, wake_radius, d)) * w.w * (1.0 - smoothstep(w.y + 1.8, w.y + 2.6, y)));
-	}
-	base *= 1.0 - hole * wake_depth;
-
-	float span = max(high - top, 0.01);
-	float above = clamp((y - top) / span, 0.0, 1.0);
-	float in_high = step(top, y) * (1.0 - smoothstep(high_fade, 1.0, above)) * smoothstep(0.3, 1.0, high - top);
-	in_high *= mix(1.0, smoothstep(0.0, high_gap, y - top), present);
-	float haze = high_density * in_high;
-
-	float torn = 0.0;
-	float lip = 0.0;
-	float shreds = 0.0;
-	for (int i = 0; i < TEARS; i++) {
-		vec4 s = tear_state[i];
-		if (s.y <= 0.0) {
-			continue;
+	// Most cells are under the ground or in clear air: they cost next to nothing
+	// (a fog shader may not return early).
+	DENSITY = 0.0;
+	if (y > ground - 0.4 && y < max(high, ground + texture(thickness, uv).r + 3.0)) {
+		float t = 0.0;
+		vec2 from = ragged(WORLD_POSITION.xz, TIME) / grid_size;
+		// Never on top of a wall because there is miasma at its foot.
+		t = ground - texture(ground_height, from).r > 1.2 ? texture(thickness, uv).r : texture(thickness, from).r;
+		t = max(t - veil_depth, 0.0);
+		// It swells with its veils (miasma_veils.gdshader).
+		float top = ground + max(t + swell(WORLD_POSITION.xz, miasma_state(WORLD_POSITION.xz), TIME), 0.0);
+		float present = smoothstep(0.02, 0.06, t);
+		float in_base = (1.0 - smoothstep(top - soft_top, top + soft_top, y)) * step(ground - 0.3, y) * present;
+		float base = base_density * mix(thin_share, 1.0, smoothstep(0.1, 1.5, t)) * in_base;
+		float hole = 0.0;
+		for (int i = 0; i < WAKE_POINTS; i++) {
+			vec4 w = wake[i];
+			float d = distance(WORLD_POSITION.xz, w.xz);
+			hole = max(hole, (1.0 - smoothstep(wake_radius * 0.4, wake_radius, d)) * w.w * (1.0 - smoothstep(w.y + 1.8, w.y + 2.6, y)));
 		}
-		vec4 l = tear_line[i];
-		vec2 way = (l.zw - l.xy) * s.x;
-		vec2 to_here = WORLD_POSITION.xz - l.xy;
-		float along = clamp(dot(to_here, way) / max(dot(way, way), 1e-3), 0.0, 1.0);
-		float d = distance(to_here, way * along);
-		if (d > s.y + 9.0) {
-			continue;
+		base *= 1.0 - hole * wake_depth;
+
+		float span = max(high - top, 0.01);
+		float above = clamp((y - top) / span, 0.0, 1.0);
+		float in_high = step(top, y) * (1.0 - smoothstep(high_fade, 1.0, above)) * smoothstep(0.3, 1.0, high - top);
+		in_high *= mix(1.0, smoothstep(0.0, high_gap, y - top), present);
+		float haze = 0.0;
+		if (in_high > 0.01) {
+			float layer = (y - ground) * 0.32 + carried_noise(WORLD_POSITION.xz, vec2(0.25, 0.1), 0.011, TIME, 24.0).r * 5.0;
+			float bank = 0.5 + 0.5 * sin(layer * 2.2);
+			float patches = carried_noise(WORLD_POSITION.xz + vec2(y * 1.7, -y * 1.1), vec2(0.5, 0.2), 0.022, TIME, 14.0).r;
+			float banks = smoothstep(0.25, 0.8, bank * 0.55 + patches * 0.6) * 1.9;
+			haze = high_density * in_high * mix(1.0, banks, high_banks);
 		}
-		// Ragged edges that keep trembling; wider towards the top, like cloth torn open.
-		float rough = ripple(vec3(WORLD_POSITION.x, y * 0.8 - s.w * 0.7, WORLD_POSITION.z) * 0.9);
-		float half_width = s.y * (0.75 + 0.03 * clamp(y - ground, 0.0, 12.0)) + rough * tear_ragged;
-		float below = 1.0 - smoothstep(s.z - 2.5, s.z, y + rough);
-		float open = (1.0 - smoothstep(half_width - 0.5, half_width + 0.5, d)) * below;
-		torn = max(torn, open);
-		// Its lips shine as it is torn, then a trace of it is left while it stays open.
-		float fresh = exp(-s.w * 1.6);
-		lip = max(lip, (1.0 - smoothstep(0.0, 0.9, abs(d - half_width - 0.3))) * below * (fresh + 0.12));
-		// Shreds thrown aside by the blow: they fly out, slow down and thin away.
-		float flown = half_width + 5.0 * (1.0 - exp(-s.w * 2.2));
-		float wisps = smoothstep(0.15, 0.6, ripple(vec3(WORLD_POSITION.x, y * 0.5, WORLD_POSITION.z) * 1.9 + s.w * 0.4));
-		shreds = max(shreds, (1.0 - smoothstep(0.0, 1.6, abs(d - flown))) * wisps * exp(-s.w * 1.3) * below);
+
+		float torn = 0.0;
+		float lip = 0.0;
+		float shreds = 0.0;
+		for (int i = 0; i < TEARS; i++) {
+			vec4 s = tear_state[i];
+			if (s.y <= 0.0) {
+				continue;
+			}
+			vec4 l = tear_line[i];
+			vec2 way = (l.zw - l.xy) * s.x;
+			vec2 to_here = WORLD_POSITION.xz - l.xy;
+			float along = clamp(dot(to_here, way) / max(dot(way, way), 1e-3), 0.0, 1.0);
+			float d = distance(to_here, way * along);
+			if (d > s.y + 9.0) {
+				continue;
+			}
+			// Ragged edges that keep trembling; wider towards the top, like cloth torn open.
+			float rough = ripple(vec3(WORLD_POSITION.x, y * 0.8 - s.w * 0.7, WORLD_POSITION.z) * 0.9);
+			float half_width = s.y * (0.75 + 0.03 * clamp(y - ground, 0.0, 12.0)) + rough * tear_ragged;
+			float below = 1.0 - smoothstep(s.z - 2.5, s.z, y + rough);
+			float open = (1.0 - smoothstep(half_width - 0.5, half_width + 0.5, d)) * below;
+			torn = max(torn, open);
+			// Its lips shine as it is torn, then a trace of it is left while it stays open.
+			float fresh = exp(-s.w * 1.6);
+			lip = max(lip, (1.0 - smoothstep(0.0, 0.9, abs(d - half_width - 0.3))) * below * (fresh + 0.12));
+			// Shreds thrown aside by the blow: they fly out, slow down and thin away.
+			float flown = half_width + 5.0 * (1.0 - exp(-s.w * 2.2));
+			float wisps = smoothstep(0.15, 0.6, ripple(vec3(WORLD_POSITION.x, y * 0.5, WORLD_POSITION.z) * 1.9 + s.w * 0.4));
+			shreds = max(shreds, (1.0 - smoothstep(0.0, 1.6, abs(d - flown))) * wisps * exp(-s.w * 1.3) * below);
+		}
+		haze *= (1.0 - torn) * (1.0 - focus * focus_haze);
+		float lit = min(in_high * 2.0, 1.0);
+		haze += shreds * tear_shreds * lit;
+
+		float cell = 1.0 / grid_size;
+		float tx = texture(thickness, uv + vec2(cell, 0.0)).r - texture(thickness, uv - vec2(cell, 0.0)).r;
+		float tz = texture(thickness, uv + vec2(0.0, cell)).r - texture(thickness, uv - vec2(0.0, cell)).r;
+		float edge = clamp(length(vec2(tx, tz)) * 0.8, 0.0, 1.0);
+		float rim = max(1.0 - smoothstep(0.0, 0.35, abs(top - y)), edge);
+		float seen = smoothstep(iridescence_near, iridescence_far, distance(WORLD_POSITION, camera_position));
+		// Uneven inside too.
+		if (base > 0.0) base *= 0.65 + 0.7 * carried_noise(WORLD_POSITION.xz + vec2(y * 0.9, -y * 0.6), miasma_state(WORLD_POSITION.xz).yz, 0.07, TIME, 4.0).r;
+		float dense = smoothstep(iridescence_from, iridescence_from + 1.0, t);
+		float hue = fract(dot(WORLD_POSITION.xz, vec2(0.061, 0.043)) + y * 0.12 + TIME * 0.03);
+		vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67)));
+
+		DENSITY = base + haze;
+		float surface = 1.0 - smoothstep(0.0, 0.6, abs(top - y));
+		EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
+		EMISSION += glow_color * glow * mix(1.0, focus_glow, focus) * base * mix(0.5, 1.0, surface);
+		EMISSION += (rainbow * 0.6 + glow_color * 0.4) * lip * lit * tear_shine * 0.25;
+		ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 	}
-	haze *= (1.0 - torn) * (1.0 - focus * focus_haze);
-	float lit = min(in_high * 2.0, 1.0);
-	haze += shreds * tear_shreds * lit;
-
-	float cell = 1.0 / grid_size;
-	float tx = texture(thickness, uv + vec2(cell, 0.0)).r - texture(thickness, uv - vec2(cell, 0.0)).r;
-	float tz = texture(thickness, uv + vec2(0.0, cell)).r - texture(thickness, uv - vec2(0.0, cell)).r;
-	float edge = clamp(length(vec2(tx, tz)) * 0.8, 0.0, 1.0);
-	float rim = max(1.0 - smoothstep(0.0, 0.35, abs(top - y)), edge);
-	float seen = smoothstep(iridescence_near, iridescence_far, distance(WORLD_POSITION, camera_position));
-	float dense = smoothstep(iridescence_from, iridescence_from + 1.0, t);
-	float hue = fract(dot(WORLD_POSITION.xz, vec2(0.061, 0.043)) + y * 0.12 + TIME * 0.03);
-	vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (hue + vec3(0.0, 0.33, 0.67)));
-
-	DENSITY = base + haze;
-	float surface = 1.0 - smoothstep(0.0, 0.6, abs(top - y));
-	EMISSION = rainbow * iridescence * dense * rim * seen * in_base;
-	EMISSION += glow_color * glow * mix(1.0, focus_glow, focus) * base * mix(0.5, 1.0, surface);
-	EMISSION += (rainbow * 0.6 + glow_color * 0.4) * lip * lit * tear_shine * 0.25;
-	ALBEDO = mix(high_albedo, base_albedo, base / max(base + haze, 1e-4));
 }

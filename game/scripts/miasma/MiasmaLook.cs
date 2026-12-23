@@ -24,17 +24,39 @@ public partial class MiasmaLook : Resource
     [Export] public float Glow = 0.1f;
     [Export] public Color GlowColor = new(0.72f, 0.88f, 1f);
     /// <summary>Strength of the iridescent sheen on the dense miasma's top and edges, and the thickness (m) it starts at.</summary>
-    [Export] public float Iridescence = 0.1f;
+    [Export] public float Iridescence = 0.025f;
     [Export] public float IridescenceFrom = 1f;
+
+    [ExportGroup("Veils and tongues")]
+    /// <summary>Thin sheets, one inside another, that give it layers, folds and threads (read when it is built).</summary>
+    [Export] public int VeilSheets = 4;
+    [Export] public float VeilOpacity = 0.75f;
+    /// <summary>Tone of the folds and the inner sheets, and of the crests and the outer ones.</summary>
+    [Export] public Color VeilShade = new(0.27f, 0.31f, 0.4f);
+    [Export] public Color VeilLight = new(0.93f, 0.96f, 1f);
+    [Export] public float VeilGlow = 0.12f;
+    /// <summary>Colour along the torn edges of the sheets, only where the miasma is deep.</summary>
+    [Export] public float VeilIridescence = 0.35f;
+    /// <summary>How much the surface swells (m, up or down).</summary>
+    [Export] public float Swell = 0.7f;
+    /// <summary>How far (m) its fronts reach out or in, in lobes and fingers, from where the simulation has them.</summary>
+    [Export] public float FrontRagged = 1.3f;
+    /// <summary>How far (m) under the sheets the volumetric fog starts.</summary>
+    [Export] public float VeilDepth = 0.35f;
+    /// <summary>Ribbons that lick out of its fronts and crests, at most (read when it is built).</summary>
+    [Export] public int Tongues = 220;
+    [Export] public float TongueOpacity = 0.75f;
 
     [ExportGroup("High layer")]
     /// <summary>Extinction per metre of the high ambient haze: neutral grey, only for the mood, it does no harm.</summary>
-    [Export] public float HighDensity = 0.17f;
-    [Export] public Color HighColor = new(0.56f, 0.54f, 0.54f);
+    [Export] public float HighDensity = 0.07f;
+    [Export] public Color HighColor = new(0.62f, 0.64f, 0.68f);
     /// <summary>Share of its height up to which it keeps its full body (0..1).</summary>
     [Export] public float HighFade = 0.6f;
     /// <summary>Clearer band (m) just over the harmful layer, so its surface reads.</summary>
     [Export] public float HighGap = 1.2f;
+    /// <summary>How much the haze gathers in drifting banks (0 = even, 1 = banks with clear air between them).</summary>
+    [Export] public float HighBanks = 0.8f;
     /// <summary>Height (m) it rises over a full base layer in the open, and among trees.</summary>
     [Export] public float HighOpen = A.OpenHeight;
     [Export] public float HighForest = A.ForestHeight;
@@ -87,6 +109,16 @@ public partial class MiasmaLook : Resource
         material.SetShaderParameter("base_albedo", BaseColor);
         material.SetShaderParameter("iridescence", Iridescence);
         material.SetShaderParameter("iridescence_from", IridescenceFrom);
+        material.SetShaderParameter("veil_opacity", VeilOpacity);
+        material.SetShaderParameter("veil_shade", VeilShade);
+        material.SetShaderParameter("veil_light", VeilLight);
+        material.SetShaderParameter("veil_glow", VeilGlow);
+        material.SetShaderParameter("veil_iridescence", VeilIridescence);
+        material.SetShaderParameter("tongue_opacity", TongueOpacity);
+        material.SetShaderParameter("swell_height", Swell);
+        material.SetShaderParameter("front_ragged", FrontRagged);
+        material.SetShaderParameter("veil_depth", VeilDepth);
+        material.SetShaderParameter("high_banks", HighBanks);
         material.SetShaderParameter("high_density", HighDensity);
         material.SetShaderParameter("high_albedo", HighColor);
         material.SetShaderParameter("high_fade", HighFade);

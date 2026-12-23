@@ -32,6 +32,11 @@ public partial class MiasmaFogView : Node3D
     private FogVolume? _volume;
     private ShaderMaterial? _material;
     private AmbientLayer? _ambient;
+
+    /// <summary>The sheets and the tongues that give the fog its detail, once built.</summary>
+    public MiasmaVeils? Veils { get; private set; }
+    public MiasmaTongues? Tongues { get; private set; }
+
     private static readonly StringName FrostGlobal = "miasma_frost";
     private Image? _thicknessImage, _highImage, _frostImage;
     private ImageTexture? _thicknessTexture, _highTexture, _frostTexture;
@@ -173,12 +178,15 @@ public partial class MiasmaFogView : Node3D
             _material.SetShaderParameter(FocusUniform, _focus);
             _sinceLists += delta / Mathf.Max(Engine.TimeScale, 0.01);
             if (_sinceLists >= ListsEvery) SendLists(_material);
-            if (GetViewport().GetCamera3D() is { } camera) _material.SetShaderParameter(CameraPosition, camera.GlobalPosition);
+            Vector3 eye = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+            _material.SetShaderParameter(CameraPosition, eye);
+            Veils!.Advance(delta, Walker?.GlobalPosition ?? new Vector3(0f, -100f, 0f), _focus);
+            if (Visible) Tongues!.Advance((float)delta, Miasma!.Simulation!, eye);
         }
         _sinceLookApplied += delta;
         if (_sinceLookApplied < 1.0 || _material is null) return;
         _sinceLookApplied = 0;
-        Look.ApplyTo(_material);
+        ApplyLook();
         if (Visible) ApplyEnvironment();
     }
 
@@ -193,6 +201,11 @@ public partial class MiasmaFogView : Node3D
         material.SetShaderParameter(TearLines, lines);
         material.SetShaderParameter(TearStates, states);
         material.SetShaderParameter(WakeUniform, wake);
+    }
+
+    private void ApplyLook()
+    {
+        foreach (ShaderMaterial m in new[] { _material!, Veils!.Material, Tongues!.Material }) Look.ApplyTo(m);
     }
 
     private void ApplyEnvironment()
@@ -211,6 +224,7 @@ public partial class MiasmaFogView : Node3D
         long start = Stopwatch.GetTimestamp();
         if (_volume is null) Build(sim);
         Upload(_thicknessImage!, _thicknessTexture!, sim.Density, sim.Grid.Size);
+        if (Visible) Veils!.Upload(sim);
         if (_steps++ % 2 == 0)
         {
             _ambient!.Update(sim);
@@ -269,7 +283,6 @@ public partial class MiasmaFogView : Node3D
         _material.SetShaderParameter("thickness", _thicknessTexture);
         _material.SetShaderParameter("high_top", _highTexture);
         _material.SetShaderParameter("grid_size", (float)n);
-        Look.ApplyTo(_material);
 
         _volume = new FogVolume
         {
@@ -280,5 +293,12 @@ public partial class MiasmaFogView : Node3D
             Material = _material,
         };
         AddChild(_volume);
+        Veils = new MiasmaVeils { Name = "Veils" };
+        Veils.Build(sim, ground, _material, Look);
+        AddChild(Veils);
+        Tongues = new MiasmaTongues { Name = "Tongues" };
+        Tongues.Build(Look, Veils.Noise);
+        AddChild(Tongues);
+        ApplyLook();
     }
 }

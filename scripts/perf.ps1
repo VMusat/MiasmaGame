@@ -41,7 +41,10 @@ foreach ($resolution in $Resolutions) {
         $process = Start-Process -FilePath $godot -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err `
             -ArgumentList @('--path', "`"$GameDir`"", 'res://scenes/debug/PerfRun.tscn', '--resolution', $resolution)
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { $process.Kill(); Write-Host "TIMEOUT" -ForegroundColor Red; exit 2 }
-        Get-Content $out, $err | Where-Object { $_ -match '^PERF|ERROR' } | ForEach-Object { Write-Host $_ }
+        $lines = Get-Content $out, $err
+        # A shader that does not compile draws nothing: the times would look good and mean nothing.
+        if ($lines -match 'SHADER ERROR') { $lines | Where-Object { $_ -match 'SHADER ERROR' } | ForEach-Object { Write-Host "PERF resolution=INVALID $_" -ForegroundColor Red }; exit 1 }
+        $lines | Where-Object { $_ -match '^PERF|ERROR' } | ForEach-Object { Write-Host $_ }
     }
     finally {
         Remove-Item $out, $err -ErrorAction SilentlyContinue
