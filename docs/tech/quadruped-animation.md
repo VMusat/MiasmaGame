@@ -18,6 +18,13 @@ Share of the stride at which each foot lands, and share of the stride it stays d
 - Planted feet do not move (as in `Stride`); shoulders and hips take their height from the feet, and the spine is what joins them. A flexible spine matters most in the gallop: it bends and stretches once per stride.
 - Changing gait = easing the phase of each foot, not cutting from one to another.
 
+## In the game (`BeastShape`, `BeastStride`, `BeastAnimator`; `StalkerRig`, `BeastMesh`)
+Judged on video (`film.ps1 -Scene BeastStage -Seconds 24`, 2026-12-23). The figures above work as they are.
+- Stride 0.7 + 0.32 m per m/s. Phases are kept unwrapped (trot's right fore at 1, not 0), so easing between gaits goes the short way round.
+- **The arch of the back must peak when hind and fore feet are together under the body**, just before the left hind lands: `cos(turn + 0.7)`, more arch than sag (+0.31 / -0.13 rad). Late by a sixth of a stride it looks like a broken back.
+- Heads keep their own level while the chest pitches; that is what makes them look alive.
+- Filming: a camera moved in `_Process` needs physics interpolation off, or the first frame after a jump is the old place.
+
 ## Sources
 - Trot 0.5 duty and phases, comparison of gaits: <https://arxiv.org/pdf/2412.09440>, <https://arxiv.org/pdf/2410.09336>
 - Gallops: <https://arxiv.org/pdf/2503.13716>
