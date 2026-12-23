@@ -69,7 +69,7 @@ Everything we don't know yet that could sink a milestone or the project. Each en
 | G27 | The simulated miasma cannot reach out in a thin tongue (harmful tongues, Milestone 7) | High | `experiments/tongues/REPORT.md`, against a twin simulation without it | Milestone 7, step 2 | **Resolved 2026-12-23**: 6-8 m in about 2.5 s, 1.5-3 m wide, creating nothing (`MiasmaSimulation.Draw`) |
 | G28 | With no way to defend oneself, the dog feels unfair | High | Every bite warned at least 0.6 s before and heard; F3 shows why it saw you; simulated players by style; Valentin plays | Milestone 7, step 5 | Open 2026-12-23 |
 | G29 | The dog gets stuck among trunks, or waits under a rock for ever | Medium | Long run over the whole map | Milestone 7, step 5 | Open 2026-12-23 |
-| G30 | Tongues and dog make levels that were already hard impossible | Medium | Each level says whether it has them; the same games with and without | Milestone 7, steps 2 and 6 | Open 2026-12-23 |
+| G30 | Tongues and dog make levels that were already hard impossible | Medium | Each level says whether it has them; the same games with and without | Milestone 7, steps 2 and 6 | **Tongues: resolved 2026-12-23** (`experiments/tongues/REPORT.md`): none for who plays with care, 2-3 a minute for who hangs about the edge, and as many ends with as without. The dog: open |
 
 ## Art and asset pipeline
 

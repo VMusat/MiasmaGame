@@ -34,7 +34,7 @@ $log = [IO.Path]::GetTempFileName()
 $p = Start-Process -FilePath $godot -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
     '--path', "`"$GameDir`"", '--resolution', $Resolution, '--fixed-fps', $Fps, '--quit-after', $frames, '--write-movie', "`"$avi`"", "res://scenes/debug/$Scene.tscn")
 if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'Filming took too long.' }
-Get-Content $log, "$log.err" | Where-Object { $_ -match '^(STROKE|CUT|PLAY)|ERROR|Exception' } | Select-Object -First 8 | ForEach-Object { Write-Host $_ }
+Get-Content $log, "$log.err" | Where-Object { $_ -match '^(STROKE|CUT|PLAY)|ERROR|Exception' } | Select-Object -First 14 | ForEach-Object { Write-Host $_ }
 Remove-Item $log, "$log.err" -ErrorAction SilentlyContinue
 $cols, $rows = $Tiles.Split('x')
 $every = [Math]::Max(1, [int]($frames / ([int]$cols * [int]$rows)))

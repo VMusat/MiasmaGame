@@ -11,6 +11,7 @@ public sealed class Foresight : IDisposable
 
     private readonly MiasmaSimulation _ahead;
     private readonly CutForces _cuts = new();
+    private readonly TongueForces _tongues = new();
     private readonly float[][] _moments;
     private Task _work = Task.CompletedTask;
     private volatile bool _stop;
@@ -30,13 +31,16 @@ public sealed class Foresight : IDisposable
     public long KnownUntil => _from + (_ready - 1) * (long)Every;
 
     /// <summary>Starts looking ahead from now. Only the copy is made here; the rest runs in the background.</summary>
-    public void Start(MiasmaSimulation now, CutForces cuts, float stepSeconds)
+    /// <param name="tongues">The tongues that go for people; ahead, people stay where they are now.</param>
+    public void Start(MiasmaSimulation now, CutForces cuts, float stepSeconds, TongueForces? tongues = null)
     {
         ArgumentNullException.ThrowIfNull(now);
         ArgumentNullException.ThrowIfNull(cuts);
         Stop();
         now.CopyTo(_ahead);
         cuts.CopyTo(_cuts);
+        if (tongues is null) _tongues.Eagerness = 0f;
+        else tongues.CopyTo(_tongues);
         _from = now.StepCount;
         _stop = false;
         _work = Task.Run(() => Run(stepSeconds));
@@ -50,6 +54,7 @@ public sealed class Foresight : IDisposable
             {
                 if (_stop) return;
                 _cuts.Apply(_ahead, stepSeconds);
+                _tongues.Apply(_ahead, stepSeconds);
                 _ahead.Step();
             }
             Array.Copy(_ahead.Density, _moments[k], _ahead.Density.Length);

@@ -29,6 +29,8 @@ public partial class LevelScene : Node3D
     [Export] public float Settle = 40f;
     /// <summary>How many times faster than in the test forest its miasma flows, blows and closes.</summary>
     [Export(PropertyHint.Range, "0.5,2.5")] public float Pace = 1f;
+    /// <summary>How eager the miasma is to reach for who lingers by its edge. 0 = it does not.</summary>
+    [Export(PropertyHint.Range, "0,2")] public float Tongues;
     [ExportGroup("Hour")]
     /// <summary>Height of the sun (degrees) and where it comes from.</summary>
     [Export] public float SunHeight = 16f;
@@ -89,6 +91,7 @@ public partial class LevelScene : Node3D
             Errand = errand?.At,
             Settle = Settle,
             Pace = Pace,
+            Tongues = Tongues,
         };
     }
 
@@ -119,7 +122,7 @@ public partial class LevelScene : Node3D
         var root = new LevelScene
         {
             Name = level.Name.Replace(" ", ""), Title = level.Name, Seed = (int)land.Seed, Size = land.Size, BaseHeight = land.BaseHeight,
-            Roughness = land.Roughness, Wood = land.Wood, Settle = level.Settle, Pace = level.Pace,
+            Roughness = land.Roughness, Wood = land.Wood, Settle = level.Settle, Pace = level.Pace, Tongues = level.Tongues,
         };
         void Group(string name, IEnumerable<(string Name, NVector2 At, LevelPiece Piece)> pieces)
         {

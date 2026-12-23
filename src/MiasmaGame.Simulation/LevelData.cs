@@ -56,6 +56,12 @@ public sealed record LevelData
     /// </summary>
     public float Pace { get; init; } = 1f;
 
+    /// <summary>
+    /// How eager the miasma is to go for who lingers by its edge (<see cref="TongueForces"/>): 0 = it does not, 1 = it notices
+    /// somebody still in about 3 s, 2 = in half that.
+    /// </summary>
+    public float Tongues { get; init; }
+
     /// <summary>The settings it runs with.</summary>
     public MiasmaSettings At(MiasmaSettings settings)
     {

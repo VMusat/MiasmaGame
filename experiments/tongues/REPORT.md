@@ -18,3 +18,15 @@
 
 ## Pitfall
 The first version measured plain thickness and reported tongues 10 m wide: it was the level's own tide coming in. **In these levels nothing can be measured without a twin that does not get the force.**
+
+# The rules on top (step 2, 2026-12-23)
+
+`-- people` (somebody who stays 2.4 m from a still edge, one tongue), `-- linger` (somebody who hangs about 2 m from the edge wherever it goes, 6 min per case), `-- why` (what stops tongues in each level).
+
+- With the first numbers one tongue dissolved 90 %: a wave. Now the pull eases off by how thick the miasma already is **where the prey stands**; measured along the whole tongue it saw the pocket itself and fell short in 3 of 20.
+- Forest, River and Eye, 31 still edges: it reached them all 1.4-2 s after the warning, median 12-41 % dissolved, worst 62 %.
+- Hanging about the edge: 1.8 (Lung), 3.2 (River) and 3.3 (Eye) lunges a minute at eagerness 1; leaving at the warning, 1.2-1.3. Ends in 6 minutes without tongues / with: Lung 54 / 59, River 10 / 11, Eye 3 / 3. The levels' own tide is what kills.
+- **Whole games in the Lung (20 with, 20 without): identical, not one tongue.** Those players wait in refuges, so they say nothing about how tongues feel; only that care is never punished.
+
+## Pitfall
+"No tongue ever came" looked like a level that was too fast, then like a bug. It was the test: the lingerer started in the entrance's refuge, by an edge it was protected from. Zero events is a question about the test before it is a result.

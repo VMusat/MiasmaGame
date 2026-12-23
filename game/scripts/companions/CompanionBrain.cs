@@ -179,6 +179,19 @@ public partial class CompanionBrain : Node
         ShowQuirk(CompanionQuirk.Steady);
     }
 
+    /// <summary>
+    /// Away from something that comes for it, for a moment, once it has noticed (the watchful, sooner). Not where it was
+    /// told to stay, nor from up on something.
+    /// </summary>
+    public void StepBack(NVector2 to, float seconds, float notices)
+    {
+        if (Order == CompanionOrder.GoThere || Raised || Led || Waiting) return;
+        (_backTo, _backIn, _backFor) = (to, notices, seconds);
+    }
+
+    private NVector2 _backTo;
+    private float _backIn = -1f, _backFor, _backLeft;
+
     /// <summary>Puts it somewhere (level start, coming back after the end), with nothing in mind.</summary>
     public void PlaceAt(Vector3 feet)
     {
@@ -243,13 +256,18 @@ public partial class CompanionBrain : Node
         if (_whimLeft <= 0f) NewWhim();
         _detourLeft -= dt;
         _untilPath -= dt;
+        if (_backIn >= 0f && (_backIn -= dt) < 0f)
+        {
+            (_detour, _detourLeft, _untilPath, _moving, _backLeft) = (_backTo, _backFor, 0f, true, _backFor);
+        }
         // Half way up or down it finishes that first.
         if (_untilPath <= 0f && grounded && _linkTime <= 0f)
         {
             _untilPath = _group.Tuning.PathInterval;
             ChooseGoal(here);
         }
-        UpdateNoWay(dt, here);
+        _backLeft -= dt;
+        if (_backLeft <= 0f) UpdateNoWay(dt, here); // stepping back does not make it forget that it has no way across
         if (OnNarrow && (_onNarrowFor += dt) > 2f) ShowQuirk(CompanionQuirk.SureFooted);
 
         NVector2 along = FollowPath(here, out float remaining);
@@ -351,7 +369,7 @@ public partial class CompanionBrain : Node
         System.Numerics.Vector3 feet = CompanionGroup.Core(Body!.GlobalPosition), to = CompanionGroup.Core(exact ?? g.OnGround(goal));
         if (exact is null && finder.NearestReachable(feet, to, out System.Numerics.Vector3 near)) to = near;
         // With no way to the player it stays put, even if the miasma opens for a moment: it would be caught half way.
-        if (follows && NoWay && NVector2.Distance(g.LeaderPosition, _noWayLeader) < 4f)
+        if (follows && NoWay && _backLeft <= 0f && NVector2.Distance(g.LeaderPosition, _noWayLeader) < 4f)
         {
             if (g.ThicknessAt(here) <= MiasmaAversion.Careful.Tolerated)
             {

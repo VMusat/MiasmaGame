@@ -36,6 +36,7 @@ public partial class MiasmaFogView : Node3D
     /// <summary>The sheets and the tongues that give the fog its detail, once built.</summary>
     public MiasmaVeils? Veils { get; private set; }
     public MiasmaTongues? Tongues { get; private set; }
+    public HarmfulTongueView? Claws { get; private set; }
 
     private static readonly StringName FrostGlobal = "miasma_frost";
     private Image? _thicknessImage, _highImage, _frostImage;
@@ -182,6 +183,7 @@ public partial class MiasmaFogView : Node3D
             _material.SetShaderParameter(CameraPosition, eye);
             Veils!.Advance(delta, Walker?.GlobalPosition ?? new Vector3(0f, -100f, 0f), _focus);
             if (Visible) Tongues!.Advance((float)delta, Miasma!.Simulation!, eye);
+            Claws!.Advance((float)delta, Miasma!);
         }
         _sinceLookApplied += delta;
         if (_sinceLookApplied < 1.0 || _material is null) return;
@@ -299,6 +301,9 @@ public partial class MiasmaFogView : Node3D
         Tongues = new MiasmaTongues { Name = "Tongues" };
         Tongues.Build(Look, Veils.Noise);
         AddChild(Tongues);
+        Claws = new HarmfulTongueView { Name = "Claws" };
+        Claws.Build(Veils.Material, Veils.Noise);
+        AddChild(Claws);
         ApplyLook();
     }
 }

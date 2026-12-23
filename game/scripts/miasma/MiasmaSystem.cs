@@ -73,6 +73,7 @@ public partial class MiasmaSystem : Node
         _level = Walls ? level : level with { Walls = [] };
         MiasmaSettings s = StartSettings;
         Simulation = _level.NewSimulation(s);
+        Tongues.Eagerness = level.Tongues;
         GD.Print($"Miasma: {level.Name}, {Simulation.Grid.Size}×{Simulation.Grid.Size} cells, {Simulation.Mass():0} m³");
     }
 
@@ -102,6 +103,8 @@ public partial class MiasmaSystem : Node
         while (_accumulator >= dt && steps < MaxStepsPerTick)
         {
             _cuts.Apply(Simulation, StepInterval);
+            MindPeople();
+            Tongues.Apply(Simulation, StepInterval);
             Simulation.Step();
             _accumulator -= dt;
             steps++;
@@ -139,6 +142,7 @@ public partial class MiasmaSystem : Node
         System.Numerics.Vector2 a = new(from.X, from.Z), b = new(to.X, to.Z);
         CutStrength s = strength.With(power, _level.Pace * MiasmaWall.ClosingAlong(_level.Walls, a, b));
         _cuts.Start(a, b, s);
+        Tongues.Sever(a, b);
         CutStarted?.Invoke(from, to, s);
         return s;
     }
@@ -155,13 +159,44 @@ public partial class MiasmaSystem : Node
     public void Foresee(Foresight foresight)
     {
         ArgumentNullException.ThrowIfNull(foresight);
-        if (Simulation is not null) foresight.Start(Simulation, _cuts, StepInterval);
+        if (Simulation is not null) foresight.Start(Simulation, _cuts, StepInterval, Tongues);
+    }
+
+    /// <summary>The tongues that go for who lingers by the edge (Milestone 7).</summary>
+    public TongueForces Tongues { get; } = new();
+
+    /// <summary>Whom the miasma can go for, and whether it minds them now. The first is the player.</summary>
+    public List<(Node3D Body, Func<bool> There)> People { get; } = [];
+
+    /// <summary>One begins to swell towards somebody (index in <see cref="People"/>).</summary>
+    public event Action<HarmfulTongue>? TongueStarted;
+
+    private int _lastTongue = -1;
+
+    // Up on a rock or a log they are out of its reach.
+    private const float OutOfReach = 1.1f;
+
+    private void MindPeople()
+    {
+        for (int k = 0; k < People.Count && k < TongueForces.People; k++)
+        {
+            Vector3 p = People[k].Body.GlobalPosition;
+            Tongues.Mind(k, new System.Numerics.Vector2(p.X, p.Z), People[k].There() && ContactAt(p).FeetAboveGround < OutOfReach);
+        }
+        foreach (HarmfulTongue tongue in Tongues.Tongues)
+        {
+            if (tongue.Id <= _lastTongue) continue;
+            _lastTongue = tongue.Id;
+            TongueStarted?.Invoke(tongue);
+            break;
+        }
     }
 
     public void ResetToZones()
     {
         if (Simulation is not null) _level.Lay(Simulation);
         _cuts.Clear();
+        Tongues.Clear();
         _accumulator = 0;
     }
 

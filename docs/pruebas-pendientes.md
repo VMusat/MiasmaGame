@@ -11,6 +11,7 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 ## Hito 7 · Lenguas, vida y el perro de dos cabezas
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|
+| **Lenguas dañinas** (El Pulmón): salen a por quien se queda unos 3 s a menos de 3 m del borde, fuera de un refugio | 2026-12-23 · «Harmful tongues» | ¿Se distinguen de las decorativas? ¿Da tiempo a apartarse con 1,5 s de aviso? ¿Te las encuentras alguna vez o casi nunca? ¿Se oye el aliento? **Nadie lo ha escuchado** | Una lengua quita del 12 al 41 % de disolución (62 % como mucho) a quien no se mueve. En 20 partidas de El Pulmón **no salió ninguna**: los jugadores simulados esperan en los refugios. A quien se queda junto al borde, 2-3 por minuto | `Tongues` en la raíz de cada nivel; `TongueSettings` |
 | Barra de vida, avisos de herida y final (**F11** quita 25) | 2026-12-23 · «Life, apart from dissolution» | ¿Se ve a tiempo cuánta queda? ¿Se nota de qué lado viene el golpe? ¿Que solo se recupere en refugios es demasiado duro? | Cuatro mordidas acaban la partida; el acompañante cae y se rescata | `PlayerHealth` (`RestRate`), `HealthSettings` |
 
 ## Hito 5 · Viento, fuentes y niveles

@@ -140,6 +140,7 @@ public class LogCrossingTests
         var hud = s.Forest.GetNode<CompanionHud>("CompanionHud");
         CompanionBrain weak = s.Group.Members[1];
         weak.SetAbility(new WalkerAbility(0.4f, 0.6f));
+        s.Forest.Miasma.Tongues.Eagerness = 1f; // one goes for it while it waits: it steps back, and still says so
         bool said = false;
         float worst = 0f;
         for (int k = 0; k < 90; k++)

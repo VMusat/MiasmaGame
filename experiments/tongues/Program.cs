@@ -1,6 +1,10 @@
 using System.Numerics;
 using MiasmaGame.Simulation;
 
+if (args.Length > 0 && args[0] == "why") { People.Why(); return; }
+if (args.Length > 0 && args[0] == "linger") { People.Linger(); return; }
+if (args.Length > 0 && args[0] == "people") { People.Measure(); return; }
+
 // Reach of a tongue beyond the edge it starts from, how thick and wide it is, what it takes from the pocket and how it goes back.
 float rate = args.Length > 0 ? float.Parse(args[0]) : 0.35f;
 var lines = new System.Collections.Concurrent.ConcurrentBag<string>();

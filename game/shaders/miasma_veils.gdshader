@@ -18,6 +18,9 @@ uniform float veil_glow = 0.12;
 uniform float veil_iridescence = 0.35;
 uniform vec3 walker = vec3(0.0);
 uniform float focus = 0.0;
+// The tongues that go for people (HarmfulTongueView): from (xy) and to (zw) on the map, and how lit each is.
+uniform vec4 claw[2];
+uniform float claw_glow[2];
 
 varying float sheet;
 varying vec3 state;
@@ -25,6 +28,16 @@ varying vec3 world;
 varying float on_stone;
 varying vec3 slope;
 varying float upright;
+
+float claws(vec2 xz) {
+	float lit = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 from = claw[i].xy, along = claw[i].zw - from;
+		float t = clamp(dot(xz - from, along) / max(dot(along, along), 0.01), 0.0, 1.0);
+		lit = max(lit, claw_glow[i] * smoothstep(2.2, 0.3, distance(xz, from + along * t)));
+	}
+	return lit;
+}
 
 // The ground with its obstacles; beside a pillar or a wall, the ground at its foot, so the sheets end against the stone
 // instead of climbing it like cloth.
@@ -118,6 +131,14 @@ void fragment() {
 	float sheen = veil_iridescence * edge * smoothstep(0.7, 2.2, t) * smoothstep(3.0, 9.0, -VERTEX.z);
 	ALBEDO = mix(tone, rainbow, sheen * 0.6);
 	EMISSION = tone * veil_glow * (0.4 + light) * (1.0 + focus * 3.0) + rainbow * sheen * 0.12;
+	float lit = claws(world.xz);
+	if (lit > 0.01) {
+		// Dark, against the pale fog, with the colours of the miasma burning along its folds.
+		float vein = smoothstep(0.55, 1.0, sin(body * 22.0 - TIME * 3.0) * 0.5 + 0.5);
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.05, 0.08), lit * 0.85);
+		EMISSION = mix(EMISSION, rainbow * vein * 1.4, lit);
+		a *= 1.0 + 0.8 * lit;
+	}
 	ALPHA = clamp(a, 0.0, 1.0);
 	ROUGHNESS = 1.0;
 }

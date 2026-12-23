@@ -59,6 +59,15 @@ public static class AbilitySounds
         return (s.Band(Glide(2600f, 1500f, near), 0.3f) * syllables + 0.5f * s.Low(240f)) * near * near * MathF.Min(1f, (2.2f - t) / 0.35f);
     });
 
+    /// <summary>The miasma has noticed somebody: a breath drawn in for a second and a half, and let out as it lunges.</summary>
+    public static float[] Reaching() => Make(3f, 0.7f, 29, (t, s) =>
+    {
+        float drawn = MathF.Min(1f, t / 1.5f), since = t - 1.5f;
+        float breath = since < 0f ? drawn * drawn : MathF.Exp(-since * 2.2f);
+        float air = s.Band(since < 0f ? Glide(500f, 1900f, drawn) : Glide(1700f, 420f, since / 1.2f), 0.18f);
+        return (air + 0.5f * s.Low(260f) + 0.25f * s.Tone(Glide(70f, 104f, drawn))) * breath;
+    });
+
     /// <summary>Wind on its way: air with a note of its own, that comes and goes a little. It loops.</summary>
     /// <param name="note">The note it whistles (hertz): each kind of wind has one.</param>
     public static float[] Whistle(float note) => Make(3f, 0.5f, 28, (t, s) =>

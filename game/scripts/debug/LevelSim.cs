@@ -35,6 +35,8 @@ public partial class LevelSim : Node
     private ThirdPersonCamera _camera = null!;
     private LevelRun _run = null!;
     private LevelSolver _solver = null!;
+    private float _noticed; // the most the miasma has minded anybody (a tongue at 3), and how long it has minded the player
+    private double _near;
     private Random _random = new(1);
     private string _style = "patient";
     private Forecast? _cycle;
@@ -68,6 +70,7 @@ public partial class LevelSim : Node
         _player.ReadDeviceInput = false;
         if (OS.GetEnvironment("PLAY_STYLE") is { Length: > 0 } style) _style = style;
         if (int.TryParse(OS.GetEnvironment("PLAY_CHANCE"), out int chance)) _chance = chance;
+        if (OS.GetEnvironment("PLAY_TONGUES") is { Length: > 0 } tongues) _forest.Miasma.Tongues.Eagerness = float.Parse(tongues, CultureInfo.InvariantCulture);
         _random = new Random(_chance * 7919);
         _group.CastByChance((ulong)_chance);
         if (OS.GetEnvironment("PLAY_ORDER") == "close") _group.Give(CompanionOrder.Close);
@@ -119,6 +122,9 @@ public partial class LevelSim : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        TongueForces minding = _forest.Miasma.Tongues;
+        for (int k = 0; k < _forest.Miasma.People.Count; k++) _noticed = Math.Max(_noticed, minding.Attention(k));
+        if (minding.Attention(0) > 0f) _near += delta;
         if (_done) return;
         float dt = (float)delta;
         _time += dt;
@@ -324,7 +330,7 @@ public partial class LevelSim : Node
     {
         _done = true;
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"PLAY style={_style} chance={_chance} arrived={_run.Finished && _meter.Assimilations == 0} time={_time - _start:0} waited={_waited:0} cuts={_cuts} empty={_empty} aspect={_spent:0} dissolved={_worst * 100f:0} with={_run.Brought} down={_down} gone={_group.Members.Count(m => m.Gone)} ends={_meter.Assimilations} people={string.Join("+", _group.Members.Select(m => $"{m.Sheet.Trade}/{m.Sheet.Quirk}"))}"));
+            $"PLAY style={_style} chance={_chance} arrived={_run.Finished && _meter.Assimilations == 0} time={_time - _start:0} waited={_waited:0} cuts={_cuts} empty={_empty} aspect={_spent:0} dissolved={_worst * 100f:0} with={_run.Brought} down={_down} tongues={_forest.Miasma.Tongues.Lunges} noticed={_noticed:0.0} near={_near:0.0} gone={_group.Members.Count(m => m.Gone)} ends={_meter.Assimilations} people={string.Join("+", _group.Members.Select(m => $"{m.Sheet.Trade}/{m.Sheet.Quirk}"))}"));
         if (OS.GetEnvironment("PLAY_STAY").Length == 0) GetTree().Quit();
     }
 

@@ -179,6 +179,44 @@ public partial class CompanionGroup : Node3D
             if (_members[k].Profile is { } profile) Cast(k, profile.Random ? anybody[k] : profile.ToSheet());
         }
         GatherAroundLeader();
+        if (Miasma is null) return;
+        Miasma.People.Clear();
+        if (Leader is not null) Miasma.People.Add((Leader, () => true));
+        foreach (CompanionBrain member in _members) Miasma.People.Add((member.Body!, () => member.Active && !member.Gone));
+        Miasma.TongueStarted += OnTongue;
+    }
+
+    public override void _ExitTree()
+    {
+        if (Miasma is not null) Miasma.TongueStarted -= OnTongue;
+    }
+
+    /// <summary>The miasma reaches for somebody: the most watchful one says so, and whoever it is for steps back if it is one of them.</summary>
+    private void OnTongue(HarmfulTongue tongue)
+    {
+        CompanionBrain? watchful = null;
+        foreach (CompanionBrain m in _members)
+        {
+            if (m.Active && !m.Gone && !m.Waiting && m.Stats.Awareness >= Mathf.Max(0.5f, watchful?.Stats.Awareness ?? 0f)) watchful = m;
+        }
+        CompanionBrain? prey = tongue.Prey > 0 && tongue.Prey <= _members.Count ? _members[tongue.Prey - 1] : null;
+        if (watchful is not null) OnSaid(watchful, prey is null ? "it reaches for you, back!" : prey == watchful ? "it reaches for me!" : $"it reaches for {prey.DisplayName}!");
+        if (prey is null) return;
+        NVector2 here = prey.Position2D;
+        // Straight away from it if there is room, or a little to one side.
+        foreach (float turn in (ReadOnlySpan<float>)[0f, 35f, -35f, 70f, -70f])
+        {
+            NVector2 to = here + Turned(tongue.Way, turn) * 5.5f;
+            if (ThicknessAt(to) > 0.1f || prey.Finder?.IsClear(to, to) != true) continue;
+            prey.StepBack(to, 3f, 1.2f - 0.9f * prey.Stats.Awareness);
+            return;
+        }
+    }
+
+    private static NVector2 Turned(NVector2 v, float degrees)
+    {
+        (float sin, float cos) = Mathf.SinCos(Mathf.DegToRad(degrees));
+        return new NVector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
     }
 
     /// <summary>Somebody takes the place of a member, as fresh as they come.</summary>
