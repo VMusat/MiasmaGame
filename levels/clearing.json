@@ -1,0 +1,148 @@
+{
+  "Name": "Test clearing",
+  "Land": {
+    "Seed": 7,
+    "Size": 60,
+    "BaseHeight": 6,
+    "Roughness": 0.2,
+    "Wood": 0,
+    "Forms": [
+      {
+        "Name": "hollow",
+        "From": [28, 10],
+        "HalfWidth": 4,
+        "Slope": 5,
+        "Height": -2
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "copse",
+        "From": [13, 47],
+        "HalfWidth": 7,
+        "Fade": 2,
+        "Density": 0.75
+      },
+      {
+        "Name": "few",
+        "From": [45, 24],
+        "HalfWidth": 5,
+        "Fade": 2,
+        "Density": 0.45
+      },
+      {
+        "Name": "north edge",
+        "From": [3, 2],
+        "HalfWidth": 2,
+        "Fade": 2,
+        "Density": 0.8,
+        "To": [57, 2]
+      },
+      {
+        "Name": "south edge",
+        "From": [3, 58],
+        "HalfWidth": 2,
+        "Fade": 2,
+        "Density": 0.8,
+        "To": [57, 58]
+      }
+    ],
+    "Rocks": [
+      {
+        "Name": "tall",
+        "At": [25, 31],
+        "Size": [4.5, 2.8, 2],
+        "Yaw": 20
+      },
+      {
+        "Name": "ledge",
+        "At": [33, 40],
+        "Size": [5, 1.6, 4],
+        "Yaw": -12
+      },
+      {
+        "Name": "low",
+        "At": [18, 21],
+        "Size": [3, 0.65, 2.5],
+        "Yaw": 35
+      },
+      {
+        "Name": "tall 2",
+        "At": [37, 20],
+        "Size": [2.4, 2.4, 2.6],
+        "Yaw": 50
+      }
+    ],
+    "Logs": [],
+    "Walls": [
+      {
+        "Name": "wall",
+        "From": [42, 34],
+        "To": [50, 32],
+        "Height": 3,
+        "Decay": 0.35,
+        "Thickness": 1.2
+      }
+    ],
+    "Steps": []
+  },
+  "Zones": [
+    {
+      "Name": "pocket",
+      "Center": [28, 10],
+      "Radius": 6,
+      "Thickness": 3,
+      "Refill": 0
+    }
+  ],
+  "Walls": [],
+  "Springs": [
+    {
+      "Name": "pocket",
+      "Center": [28, 10],
+      "Radius": 5,
+      "Level": 3,
+      "Rate": 0.3,
+      "Period": 0,
+      "Phase": 0,
+      "Share": 0.5
+    }
+  ],
+  "Sinks": [],
+  "Winds": [],
+  "Determined": [
+    {
+      "Name": "lantern",
+      "From": [42, 44],
+      "Radius": 6,
+      "Value": 1
+    },
+    {
+      "Name": "entrance",
+      "From": [7, 30],
+      "Radius": 5,
+      "Value": 0.9
+    }
+  ],
+  "Entrance": [7, 30],
+  "Exit": [54, 30],
+  "ExitRadius": 4,
+  "Refuges": [
+    {
+      "Name": "lantern",
+      "At": [42, 44],
+      "Radius": 2.5,
+      "Lookout": false
+    }
+  ],
+  "Pace": 1,
+  "Tongues": 0,
+  "Stalkers": [
+    {
+      "Name": "dog",
+      "At": [50, 12],
+      "Yaw": 100
+    }
+  ],
+  "Settle": 20
+}

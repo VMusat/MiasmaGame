@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/Forest.tscn" id="1_forest"]
+[ext_resource type="Script" path="res://scripts/debug/StalkerStage.cs" id="2_stage"]
+
+[node name="StalkerStage" type="Node3D"]
+
+[node name="Forest" parent="." instance=ExtResource("1_forest")]
+
+[node name="Camera" type="Camera3D" parent="."]
+script = ExtResource("2_stage")

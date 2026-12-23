@@ -6,6 +6,7 @@ using MiasmaGame.Companions;
 using MiasmaGame.Levels;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
+using MiasmaGame.Stalkers;
 using MiasmaGame.Survival;
 using MiasmaGame.World;
 
@@ -69,6 +70,7 @@ public partial class Forest : Node3D
             if (companions is not null) dissolution.CameBack += companions.ComeBackWithLeader;
         }
         GetNodeOrNull<PlayerHealth>("Health")?.Start(Level);
+        GetNodeOrNull<StalkerPack>("Stalkers")?.Start(Level);
         if (Objective.Length > 0)
         {
             // One comes in looking at what lies ahead.

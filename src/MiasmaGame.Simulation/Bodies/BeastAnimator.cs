@@ -53,6 +53,9 @@ public sealed class BeastAnimator(BeastShape shape)
         return Pose[bone] + Vector3.Transform(new Vector3(0f, 0.07f, -0.12f) * Shape.Size, Pose.Rotations[(int)bone]);
     }
 
+    /// <summary>The nearest to a yaw (radians, left positive) a head (0 left, 1 right) can turn from the way the body faces.</summary>
+    public static float WithinReach(int head, float yaw) => head == 0 ? Math.Clamp(yaw, -0.75f, 1.7f) : Math.Clamp(yaw, -1.7f, 0.75f);
+
     /// <summary>Placed somewhere else: it starts from scratch.</summary>
     public void Reset() => _fresh = true;
 
@@ -157,7 +160,7 @@ public sealed class BeastAnimator(BeastShape shape)
             pitch = Glance(t * 0.8f + 5f, 11 + k) * 0.2f - 0.05f;
         }
         // Further out than in: the other neck is there.
-        yaw = k == 0 ? Math.Clamp(yaw, -0.75f, 1.7f) : Math.Clamp(yaw, -1.7f, 0.75f);
+        yaw = WithinReach(k, yaw);
         pitch = Math.Clamp(pitch, -0.9f, 0.8f);
         pitch = float.Lerp(pitch, -1.15f, head.Sniff);
         float quick = head.Bite > 0f ? 22f : head.Gaze is null ? 5f : 9f;

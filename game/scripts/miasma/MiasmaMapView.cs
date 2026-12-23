@@ -1,21 +1,24 @@
 using Godot;
 using MiasmaGame.Simulation;
+using MiasmaGame.Stalkers;
 
 namespace MiasmaGame.Miasma;
 
 /// <summary>
 /// Top-down debug map of the miasma grid in a corner of the screen, cycled with miasma_map (F3): off → thickness →
-/// flow → determination → wind (with the springs and sinks) → off. One texel per cell, refreshed after every simulation step; the player is a dot.
+/// flow → determination → wind (with the springs and sinks) → off. With a stalker about, what it perceives comes first
+/// (<see cref="StalkerView"/>). One texel per cell, refreshed after every simulation step; the player is a dot.
 /// Map orientation: +X to the right, +Z down.
 /// </summary>
 public partial class MiasmaMapView : CanvasLayer
 {
     private static readonly StringName ActionMap = "miasma_map";
 
-    public enum Mode { Off, Thickness, Flow, Determination, Wind }
+    public enum Mode { Off, Thickness, Flow, Determination, Wind, Stalkers }
 
     [Export] public MiasmaSystem? Miasma;
     [Export] public Node3D? Player;
+    [Export] public StalkerPack? Pack;
     /// <summary>Screen pixels per cell.</summary>
     [Export] public int PixelsPerCell = 3;
     /// <summary>Small maps are drawn larger, up to about this side (px).</summary>
@@ -30,7 +33,7 @@ public partial class MiasmaMapView : CanvasLayer
     [Export] public Mode StartMode = Mode.Off;
 
     private TextureRect _rect = null!;
-    private ColorRect _dot = null!;
+    private ColorRect _dot = null!, _dog = null!;
     private Label _legend = null!;
     private Image? _image;
     private ImageTexture? _texture;
@@ -52,6 +55,8 @@ public partial class MiasmaMapView : CanvasLayer
         _legend.AddThemeConstantOverride("outline_size", 4);
         AddChild(_rect);
         _rect.AddChild(_dot);
+        _dog = new ColorRect { Name = "Stalker", Color = new Color(1f, 0.1f, 0.15f), Size = new Vector2(8f, 8f), Visible = false };
+        _rect.AddChild(_dog);
         AddChild(_legend);
         Current = StartMode;
         Visible = Current != Mode.Off;
@@ -70,7 +75,12 @@ public partial class MiasmaMapView : CanvasLayer
 
     public void Cycle()
     {
-        Current = (Mode)(((int)Current + 1) % 5);
+        Current = Current switch
+        {
+            Mode.Off when Pack is { Dogs.Count: > 0 } => Mode.Stalkers,
+            Mode.Stalkers => Mode.Thickness,
+            _ => (Mode)(((int)Current + 1) % 5),
+        };
         Visible = Current != Mode.Off;
         if (Visible) Refresh();
     }
@@ -113,7 +123,7 @@ public partial class MiasmaMapView : CanvasLayer
             float r = 0.55f - 0.35f * forest, g = 0.58f - 0.25f * forest, b = 0.5f - 0.3f * forest;
             switch (Current)
             {
-                case Mode.Thickness:
+                case Mode.Thickness or Mode.Stalkers:
                 {
                     float t = Mathf.Clamp(sim.Density[i] / FullThickness, 0f, 1f);
                     // Grey-white mist turning violet where it is thick (corazón).
@@ -191,8 +201,11 @@ public partial class MiasmaMapView : CanvasLayer
             Mode.Thickness => $"Miasma thickness (violet = {FullThickness:0.#} m+)   F3 next",
             Mode.Flow => $"Miasma flow (hue = direction, strength = speed up to {FullSpeed:0.#} m/s)   F3 next",
             Mode.Determination => "Determination (blue = 1)   F3 next",
+            Mode.Stalkers => "Stalker (red) and you. On the ground: what each head sees\nred ring = last seen, green = heard   F3 next",
             _ => $"Wind (hue = direction, up to {FullWind:0.#} m/s)\nSprings red, sinks black   F3 off",
         };
+        _dog.Visible = Pack is { Dogs.Count: > 0 };
+        if (_dog.Visible) _dog.Position = new Vector2(Pack!.Dogs[0].GlobalPosition.X * pixels - 4f, Pack.Dogs[0].GlobalPosition.Z * pixels - 4f);
         if (Player is null) return;
         Vector3 p = Player.GlobalPosition;
         _dot.Position = new Vector2(p.X * pixels - 3f, p.Z * pixels - 3f);

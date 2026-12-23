@@ -92,6 +92,7 @@ public partial class LevelScene : Node3D
             Settle = Settle,
             Pace = Pace,
             Tongues = Tongues,
+            Stalkers = [.. All<StalkerPiece>().Select(p => p.ToData())],
         };
     }
 
@@ -161,6 +162,7 @@ public partial class LevelScene : Node3D
         Group("Sinks", level.Sinks.Select(d => (d.Name, d.Center, (LevelPiece)SinkPiece.From(d))));
         Group("Winds", level.Winds.Select(d => (d.Name, d.Center, (LevelPiece)WindPiece.From(d))));
         Group("Determination", level.Determined.Select(d => (d.Name, d.From, (LevelPiece)DeterminedPiece.From(d))));
+        Group("Stalkers", level.Stalkers.Select(d => (d.Name, d.At, (LevelPiece)StalkerPiece.From(d))));
         return root;
     }
 

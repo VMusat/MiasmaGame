@@ -32,7 +32,7 @@ public partial class LevelRun : CanvasLayer
     private float _atExit;
 
     /// <summary>The levels one goes through with F10; empty is the test forest.</summary>
-    public static readonly string[] Playable = ["", "river", "lung", "eye"];
+    public static readonly string[] Playable = ["", "river", "lung", "eye", "clearing"];
 
     /// <summary>Is there something to finish here?</summary>
     public bool Playing { get; private set; }

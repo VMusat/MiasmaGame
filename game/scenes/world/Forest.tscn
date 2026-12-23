@@ -30,6 +30,8 @@
 
 [ext_resource type="Script" path="res://scripts/survival/PlayerHealth.cs" id="34_health"]
 [ext_resource type="Script" path="res://scripts/survival/HealthBar.cs" id="35_health_bar"]
+[ext_resource type="Script" path="res://scripts/stalkers/StalkerPack.cs" id="36_pack"]
+[ext_resource type="Script" path="res://scripts/stalkers/StalkerView.cs" id="37_stalker_view"]
 
 [sub_resource type="Resource" id="Resource_tuning"]
 script = ExtResource("7_tuning")
@@ -117,8 +119,9 @@ Character = NodePath("../Player")
 CameraRig = NodePath("../CameraRig")
 Miasma = NodePath("../Miasma")
 
-[node name="MiasmaMap" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Player")]
+[node name="MiasmaMap" type="CanvasLayer" parent="." node_paths=PackedStringArray("Miasma", "Player", "Pack")]
 script = ExtResource("8_map")
+Pack = NodePath("../Stalkers")
 Miasma = NodePath("../Miasma")
 Player = NodePath("../Player")
 
@@ -193,6 +196,17 @@ Player = NodePath("../Player")
 script = ExtResource("35_health_bar")
 Health = NodePath("../Health")
 Group = NodePath("../Companions")
+
+[node name="Stalkers" type="Node3D" parent="." node_paths=PackedStringArray("Player", "Companions", "Miasma")]
+script = ExtResource("36_pack")
+Player = NodePath("../Player")
+Companions = NodePath("../Companions")
+Miasma = NodePath("../Miasma")
+
+[node name="StalkerView" type="Node3D" parent="." node_paths=PackedStringArray("Pack", "Map")]
+script = ExtResource("37_stalker_view")
+Pack = NodePath("../Stalkers")
+Map = NodePath("../MiasmaMap")
 
 [node name="LevelRun" type="CanvasLayer" parent="." node_paths=PackedStringArray("Group", "Meter", "Player")]
 script = ExtResource("31_run")

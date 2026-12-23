@@ -14,7 +14,8 @@ if they differ. The other three (vale, ford, gorge) only have a file; `LEVELS_DO
 
 ## In the game
 - `Forest.tscn` is where any level is played: `LevelId`, `MIASMA_LEVEL=lung` (scripts) or **F10** (next level). Empty = the test forest, left as it was.
-- `LevelRun` = objective, errand, whoever waits, arrival and result. `LevelDressing` = looks only. `WindSigns` = leaves, branches and whistle, 2 s ahead of the wind. F3 has a fifth map: wind, springs and sinks.
+- `LevelRun` = objective, errand, whoever waits, arrival and result. `LevelDressing` = looks only. `WindSigns` = leaves, branches and whistle, 2 s ahead of the wind. F3 has a fifth map: wind, springs and sinks. With a stalker about, F3 starts with what it perceives.
+- `StalkerPiece` puts a two-headed dog in a level (docs/tech/stalkers.md). `clearing` is the test clearing for them, not a level to beat.
 - `scripts/playsim.ps1 -Scene LevelSim -Level lung`: 12 simulated games in the whole game (about 40 s). `PLAY_LOGS=1` lets it use logs. Film one: `MIASMA_LEVEL=lung PLAY_NOW=1 PLAY_STAY=1`, `film.ps1 -Scene LevelSim`. Fixed views: `LevelStage`. Frame times: `perf.ps1 -Level lung -Seconds 15`.
 
 ### Map against game (2026-12-22, after the levels were made harder; 60 games, 4 per cell)

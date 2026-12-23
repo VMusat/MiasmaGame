@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/LevelScene.cs" id="LevelScene"]
+[ext_resource type="Script" path="res://scripts/levels/PlacePiece.cs" id="PlacePiece"]
+[ext_resource type="Script" path="res://scripts/levels/RefugePiece.cs" id="RefugePiece"]
+[ext_resource type="Script" path="res://scripts/levels/TreeStandPiece.cs" id="TreeStandPiece"]
+[ext_resource type="Script" path="res://scripts/levels/RockPiece.cs" id="RockPiece"]
+[ext_resource type="Script" path="res://scripts/levels/RuinWallPiece.cs" id="RuinWallPiece"]
+[ext_resource type="Script" path="res://scripts/levels/ZonePiece.cs" id="ZonePiece"]
+[ext_resource type="Script" path="res://scripts/levels/SpringPiece.cs" id="SpringPiece"]
+[ext_resource type="Script" path="res://scripts/levels/DeterminedPiece.cs" id="DeterminedPiece"]
+[ext_resource type="Script" path="res://scripts/levels/StalkerPiece.cs" id="StalkerPiece"]
+[ext_resource type="Script" path="res://scripts/levels/LandFormPiece.cs" id="LandFormPiece"]
+
+[node name="TestClearing" type="Node3D"]
+script = ExtResource("LevelScene")
+Title = "Test clearing"
+Objective = "See what it notices (F3), and what it does not"
+Seed = 7
+Size = 60
+Roughness = 0.2
+Wood = 0.0
+Settle = 20.0
+SunHeight = 24.0
+
+[node name="Places" type="Node3D" parent="."]
+
+[node name="Entrance" type="Node3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 6, 30)
+script = ExtResource("PlacePiece")
+Radius = 3.0
+
+[node name="Exit" type="Node3D" parent="Places"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 6, 30)
+script = ExtResource("PlacePiece")
+Is = 1
+
+[node name="Refuges" type="Node3D" parent="."]
+
+[node name="lantern" type="Node3D" parent="Refuges"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 44)
+script = ExtResource("RefugePiece")
+Radius = 2.5
+
+[node name="Land" type="Node3D" parent="."]
+
+[node name="hollow" type="Node3D" parent="Land"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 6, 10)
+script = ExtResource("LandFormPiece")
+HalfWidth = 4.0
+Slope = 5.0
+Height = -2.0
+
+[node name="Trees" type="Node3D" parent="."]
+
+[node name="copse" type="Node3D" parent="Trees"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 6, 47)
+script = ExtResource("TreeStandPiece")
+HalfWidth = 7.0
+Density = 0.75
+
+[node name="few" type="Node3D" parent="Trees"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 6, 24)
+script = ExtResource("TreeStandPiece")
+HalfWidth = 5.0
+Density = 0.45
+
+[node name="north edge" type="Node3D" parent="Trees"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 6, 2)
+script = ExtResource("TreeStandPiece")
+HalfWidth = 2.0
+Density = 0.8
+Reach = Vector2(54, 0)
+
+[node name="south edge" type="Node3D" parent="Trees"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 6, 58)
+script = ExtResource("TreeStandPiece")
+HalfWidth = 2.0
+Density = 0.8
+Reach = Vector2(54, 0)
+
+[node name="Rocks" type="Node3D" parent="."]
+
+[node name="tall" type="Node3D" parent="Rocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 6, 31)
+script = ExtResource("RockPiece")
+Size = Vector3(4.5, 2.8, 2)
+Yaw = 20.0
+
+[node name="ledge" type="Node3D" parent="Rocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 6, 40)
+script = ExtResource("RockPiece")
+Size = Vector3(5, 1.6, 4)
+Yaw = -12.0
+
+[node name="low" type="Node3D" parent="Rocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 6, 21)
+script = ExtResource("RockPiece")
+Size = Vector3(3, 0.65, 2.5)
+Yaw = 35.0
+
+[node name="tall 2" type="Node3D" parent="Rocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37, 6, 20)
+script = ExtResource("RockPiece")
+Size = Vector3(2.4, 2.4, 2.6)
+Yaw = 50.0
+
+[node name="Ruins" type="Node3D" parent="."]
+
+[node name="wall" type="Node3D" parent="Ruins"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 34)
+script = ExtResource("RuinWallPiece")
+Reach = Vector2(8, -2)
+Height = 3.0
+Decay = 0.35
+
+[node name="Zones" type="Node3D" parent="."]
+
+[node name="pocket" type="Node3D" parent="Zones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 6, 10)
+script = ExtResource("ZonePiece")
+Radius = 6.0
+Thickness = 3.0
+
+[node name="Springs" type="Node3D" parent="."]
+
+[node name="pocket" type="Node3D" parent="Springs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 6, 10)
+script = ExtResource("SpringPiece")
+Radius = 5.0
+Level = 3.0
+Rate = 0.3
+
+[node name="Determination" type="Node3D" parent="."]
+
+[node name="lantern" type="Node3D" parent="Determination"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 6, 44)
+script = ExtResource("DeterminedPiece")
+Radius = 6.0
+Value = 1.0
+Shows = 2
+
+[node name="entrance" type="Node3D" parent="Determination"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 6, 30)
+script = ExtResource("DeterminedPiece")
+Radius = 5.0
+Shows = 0
+
+[node name="Stalkers" type="Node3D" parent="."]
+
+[node name="dog" type="Node3D" parent="Stalkers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 6, 12)
+script = ExtResource("StalkerPiece")
+Yaw = 100.0

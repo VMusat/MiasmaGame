@@ -10,6 +10,11 @@ namespace MiasmaGame.Simulation;
 [method: JsonConstructor]
 public readonly record struct Refuge(string Name, Vector2 At, float Radius = 2.5f, bool Lookout = false);
 
+/// <summary>A stalker is here when the level starts.</summary>
+/// <param name="Yaw">Degrees it faces: 0 towards -Z, 90 towards -X.</param>
+[method: JsonConstructor]
+public readonly record struct StalkerStart(string Name, Vector2 At, float Yaw = 0f);
+
 /// <summary>
 /// A level as data: its land, its miasma and winds, and where it starts and ends. Written by level design (levels/*.json,
 /// or exported from its Godot scene), simulated without the engine and built by the game from the same data.
@@ -61,6 +66,8 @@ public sealed record LevelData
     /// somebody still in about 3 s, 2 = in half that.
     /// </summary>
     public float Tongues { get; init; }
+
+    public IReadOnlyList<StalkerStart> Stalkers { get; init; } = [];
 
     /// <summary>The settings it runs with.</summary>
     public MiasmaSettings At(MiasmaSettings settings)
