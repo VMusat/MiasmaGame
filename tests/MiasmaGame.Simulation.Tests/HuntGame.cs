@@ -19,6 +19,8 @@ internal enum PreyStyle
     Climber,
     /// <summary>Out of its sight, and keeps something between them.</summary>
     Hider,
+    /// <summary>Stands there and does as a companion does when it comes (<see cref="Person.Dodge"/>).</summary>
+    Companion,
     /// <summary>Stays by the first of the others.</summary>
     Follows,
 }
@@ -34,6 +36,8 @@ internal sealed class HuntGame
     public sealed class Person
     {
         public PreyStyle Style;
+        public CompanionDodge? Dodge;
+        public float Runs = 7f;
         public float Reflex = HuntGame.Reflex;
         public Vector3 Feet;
         public Vector2 Velocity;
@@ -209,6 +213,7 @@ internal sealed class HuntGame
             PreyStyle.Hider => Hide(p, dog, gap, away),
             PreyStyle.Follows => Vector2.Distance(p.Flat, People[0].Flat) > 1.6f ? People[0].Flat - p.Flat : default,
             PreyStyle.Faces => default,
+            PreyStyle.Companion => p.Dodge!.Update(Dt, p.Flat, hunt.Act is StalkerAct.Leap or StalkerAct.Strike ? new StrikeLine(dog, minds.Self.Walk.Facing, new(hunt.LeapTo.X, hunt.LeapTo.Z)) : null, to => Free(to) ? 0f : float.PositiveInfinity) ?? default,
             _ => Flee(p, away),
         };
         if (p.Style is PreyStyle.Dodger or PreyStyle.Hider or PreyStyle.Faces)
@@ -228,7 +233,7 @@ internal sealed class HuntGame
         bool runs = way != default && !p.Breath.Winded && (hunt.Act != StalkerAct.None || mind.Mood == StalkerMood.Search);
         // Who knows better keeps some breath for when it is near.
         if (p.Style is PreyStyle.Dodger or PreyStyle.Hider && gap > 7f && p.Breath.Share < 0.9f) runs = false;
-        Vector2 wants = way == default ? default : Vector2.Normalize(way) * (runs ? 7f : 4.5f);
+        Vector2 wants = way == default ? default : Vector2.Normalize(way) * (runs ? p.Runs : 4.5f);
         Vector2 change = wants - p.Velocity;
         float most = 30f * Dt;
         p.Velocity += change.Length() > most ? Vector2.Normalize(change) * most : change;

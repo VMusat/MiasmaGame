@@ -285,6 +285,35 @@ public class StalkerHuntTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Companions_StepAside_EachInItsOwnWay()
+    {
+        float Bitten(CompanionTrade? trade)
+        {
+            int bites = 0, attacks = 0;
+            for (ulong seed = 1; seed <= Games; seed++)
+            {
+                HuntGame game = Plain.Value.Game(new(60, 73), new(60, 60), seed);
+                HuntGame.Person p = game.Add(trade is null ? PreyStyle.Stands : PreyStyle.Companion, new(60, 60));
+                if (trade is { } t)
+                {
+                    CompanionStats stats = CompanionRoster.Typical(t);
+                    (p.Dodge, p.Runs) = (new CompanionDodge(stats, seed), stats.Run);
+                }
+                game.Run(40f, each: () => p.Life = new Health());
+                bites += game.Bitten.Count;
+                attacks += game.Dog.Mind.Hunt.Leaps;
+            }
+            return bites / (float)attacks;
+        }
+        float nobody = Bitten(null);
+        var each = Enum.GetValues<CompanionTrade>().Where(t => t != CompanionTrade.None).ToDictionary(t => t, t => Bitten(t));
+        output.WriteLine($"GAMES bitten in each attack: standing {nobody:0.00}, " + string.Join(", ", each.Select(e => FormattableString.Invariant($"{e.Key} {e.Value:0.00} (reacts in {new CompanionDodge(CompanionRoster.Typical(e.Key), 1).ReactsIn:0.00})"))));
+        Assert.True(each[CompanionTrade.Hunter] < 0.35f, "the watchful get away");
+        Assert.True(each[CompanionTrade.Hunter] < each[CompanionTrade.Peddler], "sooner than the clumsy");
+        Assert.True(each.Values.All(v => v < nobody), "all of them better than not trying");
+    }
+
+    [Fact]
     public void ItDoesNotKeepChangingItsMind()
     {
         HuntGame game = Plain.Value.Game(new(60, 40), new(60, 60), 3);

@@ -133,6 +133,7 @@ public partial class CompanionBrain : Node
     /// </summary>
     public void Become(CompanionSheet sheet)
     {
+        _dodge = null;
         Sheet = sheet;
         Stats = sheet.Effective;
         QuirkKnown = !sheet.QuirkHidden;
@@ -253,6 +254,7 @@ public partial class CompanionBrain : Node
             Body.Command = default;
             return;
         }
+        if (grounded && !OnNarrow && _linkTime <= 0f && StepsAside(dt, here)) return;
         _called -= dt;
         bool calm = !Alarmed;
         _alarmedFor = _group.InDanger ? _alarmedFor + dt : 0f;
@@ -320,6 +322,21 @@ public partial class CompanionBrain : Node
             Look = amount > 0f ? Vector3.Zero : LookAround(here, dt),
             Steady = OnNarrow, // shown by the body
         };
+    }
+
+    private CompanionDodge? _dodge;
+
+    /// <summary>It gets out of a stalker's way, or stands there frozen.</summary>
+    private bool StepsAside(float dt, NVector2 here)
+    {
+        _dodge ??= new CompanionDodge(Stats, Sheet.Seed);
+        bool frozen = _dodge.Frozen;
+        if (_dodge.Update(dt, here, _group!.StrikeAt(here), CostOf) is not { } way) return false;
+        if (_dodge.Frozen && !frozen) _group.Freezes(this);
+        Body!.Command = new CharacterCommand { Move = new Vector3(way.X, 0f, way.Y), Sprint = !Body.Stamina.Winded };
+        _untilPath = 0f; // it is not where it was
+        return true;
+        float CostOf(NVector2 to) => Finder!.IsClear(here, to) ? 3f * Mathf.Max(0f, _group.ThicknessAt(to) - _group.ThicknessAt(here)) : float.PositiveInfinity;
     }
 
     // ---- Where to be.

@@ -32,14 +32,14 @@ All numbers: `StalkerTuning`. Reach of each sound: constants of `StalkerPack`.
 - The leap goes to where the prey was going to be when it took off, lasts at least `LeapsFor`, and only bites where it lands. That is what makes it possible to dodge.
 - On the hunt the free head goes to whoever else shows at the corner of its eye: that is how it finds who is alone.
 - All the time under somebody raised counts towards leaving them (`WaitsBelow`), also while it does not see them.
-- Companions: `CompanionBrain.Alarmed` (close to the player) and `Fleeing` (the timid). Go there wins over both. They do not dodge.
+- Companions: `CompanionBrain.Alarmed` (close to the player) and `Fleeing` (the timid). Go there wins over both. `CompanionDodge` gets them out of the way of the last of an attack (`StrikeLine`: from the leap, or the last `StrikesFor` of a rush): they react in 0.38 s less 0.18 × awareness plus 0.06 × clumsiness, give or take 0.08; those who `Freezes` stand still every other time. Not on logs nor half way up something.
 - When the player comes back after the end, dogs go back too, never within 15 m.
 
 ## Checking
 - `HuntGame` (test project): the hunt without the engine, against simulated people with the player's speeds, breath and 0.28 s of reflexes. 20 games take half a second. `StalkerHuntTests` prints a GAMES line per style: read them after touching any number.
 - In a level: `playsim.ps1 -Scene LevelSim -Level river`; `$env:STALKERS` = 0 without dogs, 2 with a pair for each. The simulated player steps aside but does not climb.
 - `test.ps1 --filter "FullyQualifiedName~StalkerTests"` (core and game, 15 s).
-- Film: `$env:MIASMA_LEVEL='clearing'; .\scripts\film.ps1 -Scene StalkerStage -Seconds 68 -Tiles 5x7`. `STALKER_SCENES="2,3"` plays only those (5 to 8 are the hunt, 66 s; 9 the three attacks and 10 the pair, 84 s); prints every change of mood.
+- Film: `$env:MIASMA_LEVEL='clearing'; .\scripts\film.ps1 -Scene StalkerStage -Seconds 68 -Tiles 5x7`. `STALKER_SCENES="2,3"` plays only those (5 to 8 are the hunt, 66 s; 9 the three attacks and 10 the pair, 84 s; 11 and 12 a companion alone who steps aside, 65 s); prints every change of mood.
 - After changing `clearing.tscn`: `levels.ps1 -Levels clearing -Trips 0 -Export`.
 
 ## Known pitfalls
@@ -50,5 +50,6 @@ All numbers: `StalkerTuning`. Reach of each sound: constants of `StalkerPack`.
 - Biting all along the flight, or leaps under half a second, make dodging useless whatever the other numbers are. Print the distance from mouth to prey step by step before turning knobs.
 - Who runs away needs the dog on their heels before the leap (`From`): braking to a fixed distance leaves it short for ever.
 - In game tests count time with `Engine.GetPhysicsFrames()`: a simulated frame is not a physics step.
+- A companion takes 0.2 s (12 physics steps) to be done with an attack: in a test, leave more than that between two or they count as one.
 - A look costs 3 lines of sight; going over every trunk of the test forest took 0.5 ms. The trunks are in squares of 6 m.
 - Actors that stop at every corner make no running noise: to film hearing, make them run in circles.

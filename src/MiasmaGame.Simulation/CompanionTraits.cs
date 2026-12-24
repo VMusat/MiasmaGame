@@ -56,8 +56,8 @@ public enum CompanionQuirk
 /// <param name="Discipline">How soon it obeys and how well it keeps its place.</param>
 /// <param name="Curiosity">How far it strays when free.</param>
 /// <param name="Awareness">Whether it warns of the miasma coming, and from how far.</param>
-/// <param name="Combat">Not used yet (Milestone 7).</param>
-/// <param name="Noise">Draws stalkers. Not used yet (Milestone 7).</param>
+/// <param name="Combat">With a stalker about: runs, comes to the player, or freezes when it leaps (<see cref="CompanionDodge"/>).</param>
+/// <param name="Noise">How far its steps are heard: it draws stalkers.</param>
 /// <param name="Stamina">How long it can run and hang.</param>
 public readonly record struct CompanionStats(
     float Walk = 4.5f,

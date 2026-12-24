@@ -190,7 +190,10 @@ public partial class StalkerPack : Node3D
         foreach (StalkerBody dog in _dogs)
         {
             dog.Tick((float)delta, _people);
-            if (dog.Self.Mind.Hunt.Act != StalkerAct.None) Companions?.Danger(dog.GlobalPosition);
+            StalkerHunt hunt = dog.Self.Mind.Hunt;
+            if (hunt.Act != StalkerAct.None) Companions?.Danger(dog.GlobalPosition);
+            if (hunt.Act is StalkerAct.Leap or StalkerAct.Strike)
+                Companions?.Strike(new StrikeLine(new(dog.GlobalPosition.X, dog.GlobalPosition.Z), dog.Self.Walk.Facing, new(hunt.LeapTo.X, hunt.LeapTo.Z)));
         }
     }
 

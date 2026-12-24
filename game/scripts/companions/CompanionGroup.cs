@@ -241,6 +241,38 @@ public partial class CompanionGroup : Node3D
         OnSaid(says, prey is null ? "a dog! It's after you!" : prey == says ? "it's after me!" : $"it's after {prey.DisplayName}!");
     }
 
+    private readonly List<(StrikeLine Line, ulong At)> _strikes = [];
+
+    /// <summary>A stalker is on its way through the air, or over the last metres: told every tick while it lasts.</summary>
+    public void Strike(StrikeLine line)
+    {
+        ulong now = Engine.GetPhysicsFrames();
+        _strikes.RemoveAll(s => s.At != now);
+        _strikes.Add((line, now));
+    }
+
+    /// <summary>The attack whose teeth will close nearest to a place, if there is one.</summary>
+    public StrikeLine? StrikeAt(NVector2 here)
+    {
+        ulong now = Engine.GetPhysicsFrames();
+        StrikeLine? nearest = null;
+        foreach ((StrikeLine line, ulong at) in _strikes)
+        {
+            if (now - at <= 1 && (nearest is not { } n || NVector2.Distance(line.To, here) < NVector2.Distance(n.To, here))) nearest = line;
+        }
+        return nearest;
+    }
+
+    private float _saidFrozen = float.NegativeInfinity;
+
+    /// <summary>One of them cannot move for fear.</summary>
+    public void Freezes(CompanionBrain who)
+    {
+        if (_clock - _saidFrozen < 8f) return;
+        _saidFrozen = _clock;
+        OnSaid(who, "I can't move!");
+    }
+
     /// <summary>One of them has been bitten.</summary>
     public void Bitten(CompanionBrain who, float harm)
     {

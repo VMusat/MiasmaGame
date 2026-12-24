@@ -18,12 +18,12 @@ namespace MiasmaGame.DebugTools;
 /// (F3), one situation after another. STALKER_SCENES="1,2" plays only those.
 /// 0 its rounds, 1 somebody in the open, 2 lost behind a rock, 3 only heard, 4 hidden in the fog. The hunt: 5 bitten,
 /// 6 dodged, 7 up on a ledge, 8 with companions (one alone, one timid), 9 facing it, stepping aside every other time;
-/// 10 (the last: they stay) a pair.
+/// 10 (then there are two for good) a pair; 11 a hunter and 12 a healer, alone, who step aside.
 /// </summary>
 public partial class StalkerStage : Camera3D
 {
     /// <param name="Way">Where the player goes, one after another.</param>
-    private sealed record Act(string Name, float Seconds, NVector2 Dog, NVector2 Faces, float Waits, bool Runs, NVector2 Eye, NVector2 Looks, float High, NVector2[] Way, bool Dodges = false, bool Near = false, bool Company = false, bool Pair = false);
+    private sealed record Act(string Name, float Seconds, NVector2 Dog, NVector2 Faces, float Waits, bool Runs, NVector2 Eye, NVector2 Looks, float High, NVector2[] Way, bool Dodges = false, bool Near = false, bool Company = false, bool Pair = false, int Only = -1);
 
     private static readonly Act[] Acts =
     [
@@ -38,6 +38,8 @@ public partial class StalkerStage : Camera3D
         new("The other one comes to you; the timid one runs, and so ends up alone", 14f, new(33, 26), new(20, 26), 60f, true, new(24, 43), new(20, 25), 12f, [new(21, 25)], Company: true),
         new("You stand up to it: it goes round you, and attacks in more than one way", 40f, new(33, 26), new(20, 26), 0f, true, new(26, 40), new(22, 25), 7f, [new(20, 25)], Dodges: true, Near: true),
         new("Two of them: they share out the room and take turns", 45f, new(33, 26), new(20, 26), 0f, true, new(26, 40), new(22, 25), 7f, [new(20, 25)], Dodges: true, Near: true, Pair: true),
+        new("The hunter sees it coming and steps aside", 26f, new(33, 26), new(20, 26), 60f, true, new(24, 41), new(20, 25), 9f, [new(6, 50)], Company: true, Only: 0),
+        new("The healer steps aside too, when not frozen with fear", 40f, new(33, 26), new(20, 26), 60f, true, new(24, 41), new(20, 25), 9f, [new(6, 50)], Company: true, Only: 1),
     ];
 
     private static NVector2[] Laps(NVector2 around, float radius, int laps) =>
@@ -105,7 +107,7 @@ public partial class StalkerStage : Camera3D
             player.Command = new CharacterCommand { Move = new Vector3(_aside.X, 0f, _aside.Y), Sprint = true };
         }
         else _aside = default;
-        if (act.Near) Follow((float)delta);
+        if (act.Near || act.Only >= 0) Follow((float)delta);
         if (hunt.Act != _doing)
         {
             _doing = hunt.Act;
@@ -123,7 +125,8 @@ public partial class StalkerStage : Camera3D
     /// <summary>Beside the two of them, near enough to see the teeth.</summary>
     private void Follow(float dt)
     {
-        Vector3 a = _forest.Player.GlobalPosition, b = _pack.Dogs[0].GlobalPosition;
+        int only = Acts[_play[_act]].Only;
+        Vector3 a = only >= 0 ? _forest.GetNode<CompanionGroup>("Companions").Members[only].Body!.GlobalPosition : _forest.Player.GlobalPosition, b = _pack.Dogs[0].GlobalPosition;
         Vector3 middle = a.Lerp(b, 0.45f);
         bool pair = Acts[_play[_act]].Pair && _pack.Dogs.Count > 1;
         if (pair) middle = a.Lerp((b + _pack.Dogs[1].GlobalPosition) * 0.5f, 0.35f);
@@ -138,7 +141,7 @@ public partial class StalkerStage : Camera3D
         Act a = Acts[_play[act]];
         _title.Text = a.Name;
         var map = _forest.GetNode<MiasmaMapView>("MiasmaMap");
-        while (map.Current != (a.Near ? MiasmaMapView.Mode.Off : MiasmaMapView.Mode.Stalkers)) map.Cycle();
+        while (map.Current != (a.Near || a.Only >= 0 ? MiasmaMapView.Mode.Off : MiasmaMapView.Mode.Stalkers)) map.Cycle();
         (_middle, _doing) = (default, StalkerAct.None);
         _forest.GetNode<PlayerHealth>("Health").State.Reset();
         CompanionGroup group = _forest.GetNode<CompanionGroup>("Companions");
@@ -146,9 +149,12 @@ public partial class StalkerStage : Camera3D
         {
             CompanionBrain member = group.Members[k];
             if (a.Company) group.Cast(k, new CompanionSheet(k == 0 ? "Timid" : "Alone", CompanionTrade.None, CompanionStats.Plain with { Combat = k == 0 ? CombatAttitude.Flees : CombatAttitude.Protects }));
-            member.Gone = !a.Company;
-            member.Body!.Visible = a.Company;
-            if (a.Company) member.PlaceAt(On(k == 0 ? new NVector2(20, 27) : new NVector2(23, 14), 0.05f));
+            if (a.Only >= 0) group.Cast(k, new CompanionSheet(k == 0 ? "Hunter" : "Healer", k == 0 ? CompanionTrade.Hunter : CompanionTrade.Healer, CompanionRoster.Typical(k == 0 ? CompanionTrade.Hunter : CompanionTrade.Healer)));
+            bool there = a.Company && (a.Only < 0 || a.Only == k);
+            member.Gone = !there;
+            member.Body!.Visible = there;
+            if (there) member.PlaceAt(On(a.Only >= 0 ? new NVector2(20, 26) : k == 0 ? new NVector2(20, 27) : new NVector2(23, 14), 0.05f));
+            if (a.Only == k) group.SendTo(On(new NVector2(20, 26), 0.05f));
         }
         map.Visible = false; // what is on the ground says it all
         _forest.Player.Teleport(On(a.Way[0], 0.05f));

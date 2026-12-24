@@ -208,6 +208,41 @@ public class StalkerTests
         foreach (CompanionBrain member in group.Members) CheckExtra.Below(3f, NVector2.Distance(member.Position2D, new NVector2(12f, 20f)), $"{member.DisplayName}, from where they were sent (m)");
     }
 
+    [TestCase, RequireGodotRuntime]
+    public async Task WhenItLeaps_TheWatchfulStepAside_AndSomeFreeze()
+    {
+        var (runner, forest, pack) = await Clearing();
+        using var _ = runner;
+        var group = forest.GetNode<CompanionGroup>("Companions");
+        group.Cast(0, new CompanionSheet("Watchful", CompanionTrade.None, CompanionStats.Plain with { Awareness = 1f }));
+        group.Cast(1, new CompanionSheet("Fearful", CompanionTrade.None, CompanionStats.Plain with { Combat = CombatAttitude.Freezes }));
+        pack.SetPhysicsProcess(false);
+        int froze = 0, times = 0;
+        group.Said += (who, what) => froze += what == "I can't move!" ? 1 : 0;
+        forest.Player.Teleport(On(forest, 20f, 26f));
+        CompanionBrain watchful = group.Members[0], fearful = group.Members[1];
+        float least = float.MaxValue;
+        for (int go = 0; go < 6; go++)
+        {
+            watchful.PlaceAt(On(forest, 24f, 24f));
+            fearful.PlaceAt(On(forest, 12f, 26f));
+            // Longer than it takes them to be done with the last one.
+            await runner.SimulateFrames(30);
+            NVector2 a = watchful.Position2D, b = fearful.Position2D, way = new(0f, 1f);
+            ulong from = Engine.GetPhysicsFrames();
+            while (Engine.GetPhysicsFrames() - from < 36)
+            {
+                group.Strike(new StrikeLine(a - 4f * way, way, a));
+                group.Strike(new StrikeLine(b - 4f * way, way, b));
+                await runner.SimulateFrames(1);
+            }
+            least = Mathf.Min(least, Mathf.Abs(watchful.Position2D.X - a.X));
+            if (NVector2.Distance(fearful.Position2D, b) < 0.4f) times++;
+        }
+        CheckExtra.Above(0.8f, least, "metres aside, the watchful one, at least");
+        Check.True(times is > 0 and < 6 && froze > 0, $"the fearful one froze {times} of 6 times and said so {froze}");
+    }
+
     private static async Task Until(ISceneRunner runner, int frames, Func<bool> done)
     {
         for (int k = 0; k < frames && !done(); k += 5) await runner.SimulateFrames(5);
