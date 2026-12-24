@@ -89,6 +89,32 @@ public sealed record StalkerTuning
     public float BiteReach { get; init; } = 0.8f;
     public float BitesUp { get; init; } = 1f;
     public float BiteHarm { get; init; } = 25f;
+    /// <summary>Getting away from it faster than this is running away: it attacks at once. Whoever does not, it goes round.</summary>
+    public float FleesAt { get; init; } = 3f;
+    /// <summary>It comes up to them like this, goes round this far off, this fast and for this long, and attacks sooner if they come this near.</summary>
+    public float ApproachSpeed { get; init; } = 5f;
+    public float CirclesAt { get; init; } = 6.5f;
+    public float CircleSpeed { get; init; } = 3.2f;
+    public float CirclesMin { get; init; } = 2f;
+    public float CirclesMax { get; init; } = 4.5f;
+    public float TooNear { get; init; } = 3.5f;
+    /// <summary>The rush: how fast, from how many seconds off after somebody who runs, for how long at the end it cannot turn, and how long it runs on.</summary>
+    public float RushSpeed { get; init; } = 9f;
+    public float RushesWithin { get; init; } = 1f;
+    public float StrikesFor { get; init; } = 0.6f;
+    public float PassesFor { get; init; } = 0.7f;
+    /// <summary>Going round to bite from the side: how fast, and how far round (radians).</summary>
+    public float RoundSpeed { get; init; } = 6.5f;
+    public float Rounds { get; init; } = 1.6f;
+    /// <summary>In a pair, the one whose turn it is not runs to where they will be in this many seconds at most.</summary>
+    public float CutsOffBy { get; init; } = 1.6f;
+    /// <summary>Between one's attack and the other's.</summary>
+    public float Between { get; init; } = 1.5f;
+    /// <summary>The other comes from as far as this, and the one that called waits for it this long.</summary>
+    public float CallsWithin { get; init; } = 45f;
+    public float WaitsForOther { get; init; } = 8f;
+    /// <summary>On their rounds they keep about this near each other.</summary>
+    public float KeepsWithin { get; init; } = 9f;
     /// <summary>Under somebody it cannot get at, this long in all; then it minds them no more for a while.</summary>
     public float WaitsBelow { get; init; } = 12f;
     public float Ignores { get; init; } = 30f;

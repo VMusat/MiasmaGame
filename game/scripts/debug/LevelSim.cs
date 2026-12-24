@@ -10,6 +10,8 @@ using MiasmaGame.Companions;
 using MiasmaGame.Levels;
 using MiasmaGame.Miasma;
 using MiasmaGame.Simulation;
+using MiasmaGame.Simulation.Stalkers;
+using MiasmaGame.Stalkers;
 using MiasmaGame.Survival;
 using MiasmaGame.WorldView;
 using NVector2 = System.Numerics.Vector2;
@@ -37,6 +39,10 @@ public partial class LevelSim : Node
     private LevelSolver _solver = null!;
     private float _noticed; // the most the miasma has minded anybody (a tongue at 3), and how long it has minded the player
     private double _near;
+    private StalkerPack _pack = null!;
+    private Vector3 _aside;
+    private float _reacts, _hunted;
+    private int _bitten, _bittenOthers;
     private Random _random = new(1);
     private string _style = "patient";
     private Forecast? _cycle;
@@ -68,6 +74,12 @@ public partial class LevelSim : Node
         _camera = _forest.GetNode<ThirdPersonCamera>("CameraRig");
         _run = _forest.GetNode<LevelRun>("LevelRun");
         _player.ReadDeviceInput = false;
+        _pack = _forest.GetNode<StalkerPack>("Stalkers");
+        _pack.Bitten += who =>
+        {
+            if (who == 0) _bitten++;
+            else _bittenOthers++;
+        };
         if (OS.GetEnvironment("PLAY_STYLE") is { Length: > 0 } style) _style = style;
         if (int.TryParse(OS.GetEnvironment("PLAY_CHANCE"), out int chance)) _chance = chance;
         if (OS.GetEnvironment("PLAY_TONGUES") is { Length: > 0 } tongues) _forest.Miasma.Tongues.Eagerness = float.Parse(tongues, CultureInfo.InvariantCulture);
@@ -146,6 +158,7 @@ public partial class LevelSim : Node
             return;
         }
         Vector3 here = _player.GlobalPosition;
+        if (StepsAside(here, dt)) return;
         if (_trace && (int)(_time / 2f) != (int)((_time - dt) / 2f))
         {
             GD.Print($"T {_time:0} goal {Goal} phase {_phase} me {here:0.0} {_player.State} miasma {Miasma(here):0.00} dissolved {_meter.State.Value:0.00} plan {(_plan is null ? "none" : $"{_plan.Count} to {_plan[^1].Position:0.0} in {_plan[^1].Seconds:0.0}")}; " +
@@ -161,6 +174,29 @@ public partial class LevelSim : Node
         if (_plan is not null && Flat(here, Along(_time - _planned - _late, out _)) > 3f) _replan = Mathf.Min(_replan, 0f);
         if (_replan <= 0f) Think(here);
         Follow(here, dt);
+    }
+
+    /// <summary>What anybody would do about a dog in the air: aside. Whoever reads is quicker about it.</summary>
+    private bool StepsAside(Vector3 here, float dt)
+    {
+        if (_pack.Dogs.Any(d => d.Self.Mind.Hunt.Act != StalkerAct.None)) _hunted += dt;
+        StalkerBody? dog = _pack.Dogs.FirstOrDefault(d => d.Self.Mind.Hunt is { Prey: 0, Act: StalkerAct.Leap or StalkerAct.Strike } hunt && Flat(d.GlobalPosition, here) < 8f);
+        if (dog is null)
+        {
+            (_reacts, _aside) = (0f, default);
+            return false;
+        }
+        if ((_reacts += dt) < (Reads ? 0.28f : 0.36f)) return false;
+        if (_aside == default)
+        {
+            NVector2 facing = dog.Self.Walk.Facing;
+            var left = new Vector3(facing.Y, 0f, -facing.X);
+            // To the side with less miasma.
+            _aside = Miasma(here + 2f * left) <= Miasma(here - 2f * left) ? left : -left;
+        }
+        _player.Command = new CharacterCommand { Move = _aside, Sprint = true };
+        _replan = 0f;
+        return true;
     }
 
     private float Miasma(Vector3 p) => _group.ThicknessAt(new NVector2(p.X, p.Z));
@@ -330,7 +366,7 @@ public partial class LevelSim : Node
     {
         _done = true;
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"PLAY style={_style} chance={_chance} arrived={_run.Finished && _meter.Assimilations == 0} time={_time - _start:0} waited={_waited:0} cuts={_cuts} empty={_empty} aspect={_spent:0} dissolved={_worst * 100f:0} with={_run.Brought} down={_down} tongues={_forest.Miasma.Tongues.Lunges} noticed={_noticed:0.0} near={_near:0.0} gone={_group.Members.Count(m => m.Gone)} ends={_meter.Assimilations} people={string.Join("+", _group.Members.Select(m => $"{m.Sheet.Trade}/{m.Sheet.Quirk}"))}"));
+            $"PLAY style={_style} chance={_chance} arrived={_run.Finished && _meter.Assimilations == 0} time={_time - _start:0} waited={_waited:0} cuts={_cuts} empty={_empty} aspect={_spent:0} dissolved={_worst * 100f:0} with={_run.Brought} down={_down} tongues={_forest.Miasma.Tongues.Lunges} noticed={_noticed:0.0} near={_near:0.0} gone={_group.Members.Count(m => m.Gone)} ends={_meter.Assimilations} bitten={_bitten} others={_bittenOthers} hunted={_hunted:0} people={string.Join("+", _group.Members.Select(m => $"{m.Sheet.Trade}/{m.Sheet.Quirk}"))}"));
         if (OS.GetEnvironment("PLAY_STAY").Length == 0) GetTree().Quit();
     }
 

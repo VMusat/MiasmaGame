@@ -86,7 +86,7 @@ public partial class StalkerView : Node3D
 
     private static string Doing(StalkerAct act) => act switch
     {
-        StalkerAct.Announce => "GROWLS at", StalkerAct.Chase => "CHASES", StalkerAct.Gather => "ABOUT TO LEAP at", StalkerAct.Leap => "LEAPS at",
+        StalkerAct.Announce => "GROWLS at", StalkerAct.Chase => "CHASES", StalkerAct.Circle => "goes round", StalkerAct.Rush => "RUSHES at", StalkerAct.Round => "CLOSES IN on", StalkerAct.Strike => "STRIKES at", StalkerAct.Pass => "runs on past", StalkerAct.Gather => "ABOUT TO LEAP at", StalkerAct.Leap => "LEAPS at",
         StalkerAct.Recover => "recovers, after", StalkerAct.Below => "waits under", _ => "SURE of",
     };
 
@@ -113,7 +113,7 @@ public partial class StalkerView : Node3D
             }
         }
         if (mind.Focus >= 0 && mind.LastSeen(mind.Focus) is { } seen) Ring(seen.ToGodot(), 0.8f, 0.16f, Seen);
-        if (mind.Hunt.Act == StalkerAct.Leap) Ring(mind.Hunt.LeapTo.ToGodot(), t.BiteReach, 0.3f, Seen);
+        if (mind.Hunt.Act is StalkerAct.Leap or StalkerAct.Strike) Ring(mind.Hunt.LeapTo.ToGodot(), t.BiteReach, 0.3f, Seen);
         if (mind.Heard is { } heard)
         {
             float vague = 0.8f + 3f * (1f - heard.Strength);

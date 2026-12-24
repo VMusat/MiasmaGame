@@ -17,12 +17,13 @@ namespace MiasmaGame.DebugTools;
 /// For captures of what the stalker perceives, not used in play: the test clearing seen from above with its senses drawn
 /// (F3), one situation after another. STALKER_SCENES="1,2" plays only those.
 /// 0 its rounds, 1 somebody in the open, 2 lost behind a rock, 3 only heard, 4 hidden in the fog. The hunt: 5 bitten,
-/// 6 dodged, 7 up on a ledge, 8 with companions (one alone, one timid).
+/// 6 dodged, 7 up on a ledge, 8 with companions (one alone, one timid), 9 facing it, stepping aside every other time;
+/// 10 (the last: they stay) a pair.
 /// </summary>
 public partial class StalkerStage : Camera3D
 {
     /// <param name="Way">Where the player goes, one after another.</param>
-    private sealed record Act(string Name, float Seconds, NVector2 Dog, NVector2 Faces, float Waits, bool Runs, NVector2 Eye, NVector2 Looks, float High, NVector2[] Way, bool Dodges = false, bool Near = false, bool Company = false);
+    private sealed record Act(string Name, float Seconds, NVector2 Dog, NVector2 Faces, float Waits, bool Runs, NVector2 Eye, NVector2 Looks, float High, NVector2[] Way, bool Dodges = false, bool Near = false, bool Company = false, bool Pair = false);
 
     private static readonly Act[] Acts =
     [
@@ -35,6 +36,8 @@ public partial class StalkerStage : Camera3D
         new("Changing direction once it is in the air", 15f, new(33, 26), new(20, 26), 0f, true, new(24, 42), new(20, 27), 9f, [new(22, 26), new(12, 25), new(9, 33), new(14, 38), new(22, 37)], Dodges: true, Near: true),
         new("Up on a ledge: it waits below, and goes", 26f, new(30, 53), new(32, 44), 0f, true, new(46, 50), new(32, 41), 9f, [new(32.5f, 44.5f), new(33, 40)], Near: true),
         new("The other one comes to you; the timid one runs, and so ends up alone", 14f, new(33, 26), new(20, 26), 60f, true, new(24, 43), new(20, 25), 12f, [new(21, 25)], Company: true),
+        new("You stand up to it: it goes round you, and attacks in more than one way", 40f, new(33, 26), new(20, 26), 0f, true, new(26, 40), new(22, 25), 7f, [new(20, 25)], Dodges: true, Near: true),
+        new("Two of them: they share out the room and take turns", 45f, new(33, 26), new(20, 26), 0f, true, new(26, 40), new(22, 25), 7f, [new(20, 25)], Dodges: true, Near: true, Pair: true),
     ];
 
     private static NVector2[] Laps(NVector2 around, float radius, int laps) =>
@@ -43,7 +46,7 @@ public partial class StalkerStage : Camera3D
     private readonly Label _title = new() { Position = new Vector2(30f, 24f) };
     private Forest _forest = null!;
     private StalkerPack _pack = null!;
-    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    private int[] _play = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     private StalkerAct _doing;
     private NVector2 _aside;
     private int _act = -1, _next;
@@ -80,7 +83,9 @@ public partial class StalkerStage : Camera3D
         Current = true;
         MobilityCharacter player = _forest.Player;
         player.Command = default;
-        StalkerHunt hunt = _pack.Dogs[0].Self.Mind.Hunt;
+        // Of a pair, whichever has its turn.
+        int which = act.Pair && _pack.Pair is { } two ? two.Turn : 0;
+        StalkerHunt hunt = _pack.Dogs[which].Self.Mind.Hunt;
         // In the hunt they set off when it growls, as anybody would.
         if (act.Near && _next == 1 && hunt.Act == StalkerAct.None) _in = Mathf.Min(_in, 6f);
         bool off = act.Near ? _next > 1 || hunt.Act != StalkerAct.None && hunt.For > 0.3f : _in > act.Waits;
@@ -90,11 +95,11 @@ public partial class StalkerStage : Camera3D
             if (way.Length() < 0.6f) _next++;
             else player.Command = new CharacterCommand { Move = way.Normalized(), Sprint = act.Runs, JumpPressed = act.Near && !act.Dodges && way.Length() < 4f && player.Velocity.Length() < 1.5f && Engine.GetPhysicsFrames() % 20 == 0 };
         }
-        if (act.Dodges && (hunt.Act == StalkerAct.Leap && hunt.For > 0.25f || hunt.Act == StalkerAct.Recover && hunt.For < 0.3f))
+        if (act.Dodges && ((act.Way.Length > 1 || hunt.Leaps % 2 == 0) && (hunt.Act is StalkerAct.Leap or StalkerAct.Strike && hunt.For > 0.25f || hunt.Act is StalkerAct.Recover or StalkerAct.Pass && hunt.For < 0.3f)))
         {
             if (_aside == default)
             {
-                NVector2 facing = _pack.Dogs[0].Self.Walk.Facing;
+                NVector2 facing = _pack.Dogs[which].Self.Walk.Facing;
                 _aside = new NVector2(-facing.Y, facing.X);
             }
             player.Command = new CharacterCommand { Move = new Vector3(_aside.X, 0f, _aside.Y), Sprint = true };
@@ -105,7 +110,7 @@ public partial class StalkerStage : Camera3D
         {
             _doing = hunt.Act;
             if (act.Near || act.Company) _title.Text = act.Name + (_doing == StalkerAct.None ? "" : $"\n{_doing} {_pack.NameOf(Mathf.Max(0, hunt.Prey))}");
-            GD.Print($"PLAY   {_in:0.0} s {_doing} {hunt.Prey}, {_pack.Dogs[0].GlobalPosition.DistanceTo(player.GlobalPosition):0.0} m from you, bites {hunt.Bites} of {hunt.Leaps}");
+            GD.Print($"PLAY   {_in:0.0} s dog {which} {_doing} {hunt.Kind} {hunt.Prey}, {_pack.Dogs[which].GlobalPosition.DistanceTo(player.GlobalPosition):0.0} m from you, bites {hunt.Bites} of {hunt.Leaps}");
         }
         StalkerMind mind = _pack.Dogs[0].Self.Mind;
         if (mind.Mood == _mood) return;
@@ -120,8 +125,10 @@ public partial class StalkerStage : Camera3D
     {
         Vector3 a = _forest.Player.GlobalPosition, b = _pack.Dogs[0].GlobalPosition;
         Vector3 middle = a.Lerp(b, 0.45f);
+        bool pair = Acts[_play[_act]].Pair && _pack.Dogs.Count > 1;
+        if (pair) middle = a.Lerp((b + _pack.Dogs[1].GlobalPosition) * 0.5f, 0.35f);
         _middle = _middle == default ? middle : _middle.Lerp(middle, 1f - Mathf.Exp(-4f * dt));
-        float back = Mathf.Clamp(a.DistanceTo(b) * 0.75f, 5.5f, 15f);
+        float back = pair ? Mathf.Clamp(Mathf.Max(a.DistanceTo(b), a.DistanceTo(_pack.Dogs[1].GlobalPosition)) * 1.3f, 9f, 18f) : Mathf.Clamp(a.DistanceTo(b) * 0.75f, 5.5f, 15f);
         LookAtFromPosition(_middle + new Vector3(0.25f, 0.8f, 1f).Normalized() * back, _middle + Vector3.Up * 0.8f);
     }
 
@@ -146,6 +153,11 @@ public partial class StalkerStage : Camera3D
         map.Visible = false; // what is on the ground says it all
         _forest.Player.Teleport(On(a.Way[0], 0.05f));
         _pack.Dogs[0].Place(On(a.Dog, 0f), StalkerWalk.YawOf(a.Faces - a.Dog));
+        if (a.Pair)
+        {
+            StalkerBody other = _pack.Dogs.Count > 1 ? _pack.Dogs[1] : _pack.Bring(a.Dog + new NVector2(1f, 3f), 0f);
+            other.Place(On(a.Dog + new NVector2(1f, 3f), 0f), StalkerWalk.YawOf(a.Faces - a.Dog));
+        }
         _mood = StalkerMood.Patrol;
         LookAtFromPosition(On(a.Eye, a.High), On(a.Looks, 0f));
     }

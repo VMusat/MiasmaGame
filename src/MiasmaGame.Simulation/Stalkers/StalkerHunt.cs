@@ -9,22 +9,44 @@ public enum StalkerAct
     /// <summary>It has just found somebody: it stands and growls before it comes.</summary>
     Announce,
     Chase,
+    /// <summary>Its prey stands up to it: it goes round them at a distance and makes ready.</summary>
+    Circle,
     /// <summary>Low, growling with both heads: it is about to leap. The warning before every bite.</summary>
     Gather,
     /// <summary>In the air, to where its prey was going to be. It cannot turn any more.</summary>
     Leap,
-    /// <summary>After a leap, whatever came of it.</summary>
+    /// <summary>Growling, it comes running to bite as it goes by, or from one side after going round.</summary>
+    Rush,
+    /// <summary>Growling, it goes round fast and closes in, to come in from the side.</summary>
+    Round,
+    /// <summary>The last of a rush: the way it goes is settled and its mouth opens.</summary>
+    Strike,
+    /// <summary>It has bitten, or not, and runs on.</summary>
+    Pass,
+    /// <summary>After an attack, whatever came of it.</summary>
     Recover,
     /// <summary>Its prey is out of its reach: it prowls underneath, for a while.</summary>
     Below,
 }
 
+/// <summary>The ways it has of biting. They all begin with a growl.</summary>
+public enum StalkerAttack
+{
+    /// <summary>Gathers itself, leaps, and bites where it lands.</summary>
+    Leap,
+    /// <summary>Comes running, bites in passing and goes on.</summary>
+    Rush,
+    /// <summary>Goes round and in from the side, and stays by them.</summary>
+    Flank,
+}
+
 /// <summary>
-/// The dog's hunt (Milestone 7): runs after its prey, gathers itself with a growl, leaps to where the prey is going to be
-/// and bites whoever its mouth meets. Changing direction once it is in the air is enough to dodge it. Pure and
+/// The dog's hunt (Milestone 7): runs after its prey, warns with a growl and attacks in one of three ways (the rest of it, in
+/// StalkerHunt.Attacks.cs), biting whoever its mouth meets. Who faces it is gone round first; who runs away is attacked at
+/// once (Valentin, 2026-12-24). Every attack ends going where its prey was going to be: changing direction then dodges it. Pure and
 /// deterministic; it only knows of its prey what the mind has seen.
 /// </summary>
-public sealed class StalkerHunt
+public sealed partial class StalkerHunt
 {
     // Gravity of its body (m/s²), for how high to leap; how far its mouth is ahead of its feet and how near it has to be.
     public const float Gravity = 15f, Mouth = 0.75f;
@@ -41,12 +63,15 @@ public sealed class StalkerHunt
     private float _leapTime, _cannot, _again, _sinceLeap = float.PositiveInfinity, _stands, _growlIn;
     private int _turn;
     private bool _bitten, _fed;
+    private readonly Func<float> _chance;
 
-    public StalkerHunt(StalkerSenses senses, CompanionPathfinder finder)
+    /// <param name="chance">Seeded, -1..1.</param>
+    public StalkerHunt(StalkerSenses senses, CompanionPathfinder finder, Func<float> chance)
     {
         ArgumentNullException.ThrowIfNull(senses);
         ArgumentNullException.ThrowIfNull(finder);
-        (_senses, _finder, _t) = (senses, finder, senses.Tuning);
+        ArgumentNullException.ThrowIfNull(chance);
+        (_senses, _finder, _t, _chance) = (senses, finder, senses.Tuning, chance);
     }
 
     public StalkerAct Act { get; private set; }
@@ -55,8 +80,10 @@ public sealed class StalkerHunt
     /// <summary>Whom it is after, or -1.</summary>
     public int Prey { get; private set; } = -1;
     /// <summary>It finishes what it has started, whatever it sees.</summary>
-    public bool Committed => Act is StalkerAct.Gather or StalkerAct.Leap or StalkerAct.Recover;
-    /// <summary>Where the leap goes.</summary>
+    public bool Committed => Attacking || Act == StalkerAct.Recover;
+    /// <summary>From the growl until its teeth have closed and it has run on.</summary>
+    public bool Attacking => Act is StalkerAct.Gather or StalkerAct.Leap or StalkerAct.Rush or StalkerAct.Round or StalkerAct.Strike or StalkerAct.Pass;
+    /// <summary>Where the leap, or the last of a rush, goes.</summary>
     public Vector3 LeapTo => _leapTo;
     public int Leaps { get; private set; }
     public int Bites { get; private set; }
@@ -75,7 +102,8 @@ public sealed class StalkerHunt
         Go(StalkerAct.None);
         Prey = -1;
         Array.Clear(_below);
-        (_again, _cannot, _sinceLeap) = (0f, 0f, float.PositiveInfinity);
+        (_again, _cannot, _sinceLeap, _flees) = (0f, 0f, float.PositiveInfinity, 0f);
+        _ready = false;
     }
 
     /// <summary>Lets go: it has lost them.</summary>
@@ -116,8 +144,10 @@ public sealed class StalkerHunt
         if (!Committed && who != Prey)
         {
             Prey = who;
-            _cannot = 0f;
+            (_cannot, _flees) = (0f, 0f); // what it had made ready for one does for another
         }
+        // Running away for a moment, not a step back.
+        _flees = Math.Clamp(_flees + (Away(here, at) > _t.FleesAt ? dt : -dt), 0f, 0.5f);
         if (Act == StalkerAct.None)
         {
             Go(StalkerAct.Announce);
@@ -145,6 +175,24 @@ public sealed class StalkerHunt
                     break;
                 }
                 return new StalkerWish { Leap = _leap };
+            case StalkerAct.Circle:
+                if (Circle(dt, feet, here, facing, at, sees) is { } round) return round;
+                break;
+            case StalkerAct.Round:
+                return Round(feet, here, at, sees);
+            case StalkerAct.Rush:
+                if (Rush(feet, here, facing, at, sees) is { } rush) return rush;
+                break;
+            case StalkerAct.Strike:
+                Snap(feet, people);
+                if (For < _leapTime + 0.1f) return new StalkerWish { Leap = _leap };
+                if (!_bitten) Miss();
+                Go(Kind == StalkerAttack.Rush ? StalkerAct.Pass : StalkerAct.Recover);
+                return new StalkerWish { Landed = Kind != StalkerAttack.Rush };
+            case StalkerAct.Pass:
+                if (Pass(here, facing) is { } on) return on;
+                Go(StalkerAct.Recover);
+                return new StalkerWish { Landed = true };
             case StalkerAct.Leap:
                 Snap(feet, people);
                 if (For < _leapTime) return new StalkerWish { Leap = _leap };
@@ -152,12 +200,8 @@ public sealed class StalkerHunt
                 return new StalkerWish { Landed = true };
             case StalkerAct.Recover:
                 if (_sinceLeap < _leapTime + 0.12f) Snap(feet, people);
-                else if (!_bitten)
-                {
-                    _bitten = true;
-                    Bit?.Invoke(-1);
-                }
-                float rests = _fed ? _t.RecoversFed : _t.Recovers;
+                else if (!_bitten) Miss();
+                float rests = (_fed ? _t.RecoversFed : _t.Recovers) * (Kind == StalkerAttack.Rush ? 0.6f : 1f); // it has been running on
                 if (For < rests) return new StalkerWish { Face = For > 0.5f * rests ? at.Flat : null };
                 Go(StalkerAct.Chase);
                 break;
@@ -178,16 +222,37 @@ public sealed class StalkerHunt
             Go(StalkerAct.Below);
             return new StalkerWish { Face = at.Flat };
         }
-        if (sees && !high && _again <= 0f && WouldReach(feet, here, facing, gap, at))
+        // Whoever does not run it goes round first.
+        bool flees = Flees;
+        if (sees && !high && !flees && (!_ready || !MayAttack) && gap < _t.CirclesAt + 1.5f && Open(feet, at.Feet))
         {
-            Go(StalkerAct.Gather);
-            Growled?.Invoke(true);
-            return new StalkerWish { Goal = at.Feet, Direct = true, Speed = _t.ChaseSpeed };
+            StartCircle();
+            return new StalkerWish { Goal = at.Feet, Direct = true, Speed = _t.CircleSpeed };
+        }
+        if (sees && !high && _again <= 0f && MayAttack && (flees || _ready))
+        {
+            if (flees && !_ready) (Kind, _ready) = (Choose(runs: true), true);
+            if (Kind == StalkerAttack.Leap ? WouldReach(feet, here, facing, gap, at) : WouldRush(feet, here, facing, at)) return Attack(at);
         }
         // A little ahead of them, as anything that runs after something does.
-        Vector2 ahead = at.Flat + Flat(at.Velocity) * MathF.Min(0.5f, gap / 20f);
+        // The one whose turn it is not cuts them off.
+        Vector2 ahead = at.Flat + Flat(at.Velocity) * (MayAttack ? MathF.Min(0.5f, gap / 20f) : MathF.Min(_t.CutsOffBy, 0.2f + gap / 8f));
+        if (!MayAttack && flees && Flat(at.Velocity).Length() > 0.5f)
+        {
+            // Beside them, on its own side, not into them.
+            Vector2 way = Vector2.Normalize(Flat(at.Velocity)), left = new(-way.Y, way.X);
+            ahead += left * (Vector2.Dot(here - at.Flat, left) >= 0f ? 3.5f : -3.5f);
+        }
         bool straight = _finder.IsClear(here, ahead) && MathF.Abs(at.Feet.Y - feet.Y) < 2f;
-        return new StalkerWish { Goal = straight ? _finder.Surfaces.OnGround(ahead) : at.Feet, Direct = straight, Speed = _t.ChaseSpeed };
+        float pace = flees || _ready || high || !sees ? _t.ChaseSpeed : _t.ApproachSpeed;
+        // Somebody near who does not run: slow enough to turn to them, or it would go round and round them.
+        if (!flees && gap > 0.1f)
+        {
+            float aside = MathF.Sqrt(MathF.Max(0f, 1f - MathF.Pow(Vector2.Dot((at.Flat - here) / gap, facing), 2f)));
+            if (Vector2.Dot(at.Flat - here, facing) < 0f) aside = 1f;
+            pace = MathF.Min(pace, MathF.Max(1f, MathF.Sqrt(0.4f * _t.Grip * gap / MathF.Max(0.1f, aside))));
+        }
+        return new StalkerWish { Goal = straight ? _finder.Surfaces.OnGround(ahead) : at.Feet, Direct = straight, Speed = pace };
     }
 
     /// <summary>If it gathered itself now, would the leap get there?</summary>
@@ -214,60 +279,6 @@ public sealed class StalkerHunt
     private float From(float away) => MathF.Max(0.8f, _t.LeapsFrom - 0.6f * MathF.Max(0f, away));
 
     private bool Open(Vector3 from, Vector3 to) => _senses.Lines.Clear(from + new Vector3(0f, 0.7f, 0f), to + new Vector3(0f, 0.7f, 0f));
-
-    private bool TryLeap(Vector3 feet, Vector2 here, Vector2 facing, StalkerPrey at)
-    {
-        Vector2 to = at.Flat;
-        float time = 0.4f;
-        for (int k = 0; k < 4; k++)
-        {
-            to = at.Flat + Flat(at.Velocity) * time;
-            time = Math.Clamp(Vector2.Distance(here, to) / _t.LeapSpeed, _t.LeapsFor, 0.75f);
-        }
-        Vector2 way = to - here;
-        float far = way.Length();
-        if (far < 0.05f) (way, far) = (facing, 1f);
-        way /= far;
-        // Whoever has got up on something or behind it has spoilt the leap. Otherwise, once it has growled it leaps: if they
-        // have slipped to one side or got too far, it misses.
-        if (at.Feet.Y - feet.Y > _t.BitesUp || !Open(feet, at.Feet)) return false;
-        float off = StalkerWalk.Angle(StalkerWalk.YawOf(way) - StalkerWalk.YawOf(facing));
-        if (MathF.Abs(off) > LeapsAside)
-        {
-            float yaw = StalkerWalk.YawOf(facing) + Math.Clamp(off, -LeapsAside, LeapsAside);
-            way = new Vector2(-MathF.Sin(yaw), -MathF.Cos(yaw));
-        }
-        // The mouth gets there, and only just if they stand: the body stays short of them.
-        float spare = 0.3f * (1f - Math.Clamp(Flat(at.Velocity).Length() / 3f, 0f, 1f));
-        far = MathF.Max(0.15f, MathF.Min(far, _t.LeapsUpTo) - Mouth - spare);
-        _leap = way * (far / time);
-        _leapTo = _finder.Surfaces.OnGround(here + way * far);
-        (_leapTime, _sinceLeap, _bitten, _fed) = (time, 0f, false, false);
-        Leaps++;
-        Go(StalkerAct.Leap);
-        float up = Math.Clamp(at.Feet.Y - feet.Y, -1f, _t.StepUp);
-        Leapt?.Invoke(up / time + 0.5f * Gravity * time);
-        return true;
-    }
-
-    /// <summary>Whoever its mouth meets, once a leap.</summary>
-    private void Snap(Vector3 feet, IReadOnlyList<StalkerPrey> people)
-    {
-        // Where it comes down, which is what one sees coming; not on whoever it flies past.
-        if (_bitten || _sinceLeap < 0.88f * _leapTime) return;
-        Vector2 mouth = Flat(feet) + Vector2.Normalize(_leap) * Mouth;
-        (int who, float nearest) = (-1, _t.BiteReach);
-        for (int k = 0; k < people.Count; k++)
-        {
-            float up = people[k].Feet.Y - feet.Y, d = Vector2.Distance(people[k].Flat, mouth);
-            if (!people[k].There || up > _t.BitesUp || up < -1.6f || d >= nearest) continue;
-            (who, nearest) = (k, d);
-        }
-        if (who < 0) return;
-        _bitten = _fed = true;
-        Bites++;
-        Bit?.Invoke(who);
-    }
 
     /// <summary>Round the foot of whatever they are on, looking up.</summary>
     private StalkerWish Below(float dt, Vector3 feet, Vector2 here, StalkerPrey at, bool arrived)

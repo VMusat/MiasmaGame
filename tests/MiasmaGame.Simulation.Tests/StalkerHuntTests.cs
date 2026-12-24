@@ -33,7 +33,9 @@ public class StalkerHuntTests(ITestOutputHelper output)
     }
 
     private static readonly Lazy<Ground> Plain = new(() => new Ground(LevelTests.Plain(120)));
-    private static readonly Lazy<Ground> Clearing = new(() => new Ground(LevelData.FromJson(File.ReadAllText(Path.Combine(LevelFilesTests.Folder(), "clearing.json"))) with { Zones = [], Springs = [] }));
+    private static readonly Lazy<Ground> Clearing = new(() => Of("clearing")), River = new(() => Of("river"));
+
+    private static Ground Of(string level) => new(LevelData.FromJson(File.ReadAllText(Path.Combine(LevelFilesTests.Folder(), level + ".json"))) with { Zones = [], Springs = [] });
 
     /// <summary>Somebody somewhere, and the dog facing them some 14 m away with nothing in between.</summary>
     private static (Vector2 Person, Vector2 Dog) Somewhere(Ground g, DeterministicRandom random)
@@ -58,15 +60,27 @@ public class StalkerHuntTests(ITestOutputHelper output)
     }
 
     /// <summary>Bites in all, and games out of <see cref="Games"/> of forty seconds in which they were bitten once at most. Nobody is ever bitten without warning.</summary>
-    private (int Away, int Bites) Play(Ground g, PreyStyle style, float seconds = 40f)
+    private (int Away, int Bites) Play(Ground g, PreyStyle style, float seconds = 40f, bool pair = false)
     {
         int escaped = 0, away = 0, bites = 0, leaps = 0, feints = 0, lost = 0, tired = 0;
+        int[] kinds = new int[3], hits = new int[3];
         float first = 0f, warning = float.PositiveInfinity;
         for (ulong seed = 1; seed <= Games; seed++)
         {
             (Vector2 person, Vector2 dog) = Somewhere(g, new DeterministicRandom(seed * 7919));
             HuntGame game = g.Game(dog, person, seed);
-            game.Add(style, person);
+            if (pair) game.Bring(dog + new Vector2(2f, 2f), person, seed + 100);
+            // Who stands up to it steps aside at once or a little late, as people do.
+            game.Add(style, person).Reflex = style == PreyStyle.Faces ? 0.22f + 0.2f * (seed - 1) / (Games - 1) : HuntGame.Reflex;
+            foreach (HuntGame.Hound h in game.Hounds)
+            {
+                StalkerHunt hunt = h.Self.Mind.Hunt;
+                hunt.Bit += who =>
+                {
+                    kinds[(int)hunt.Kind]++;
+                    if (who >= 0) hits[(int)hunt.Kind]++;
+                };
+            }
             game.Dog.Mind.Lost += _ => lost++;
             game.Dog.Mind.GaveUp += _ => tired++;
             game.Run(12f, () => game.Dog.Mind.Mood == StalkerMood.Sure);
@@ -75,12 +89,12 @@ public class StalkerHuntTests(ITestOutputHelper output)
             if (game.Bitten.Count == 0) escaped++;
             if (game.Bitten.Count <= 1) away++;
             bites += game.Bitten.Count;
-            leaps += game.Dog.Mind.Hunt.Leaps;
-            feints += game.Dog.Mind.Hunt.Feints;
+            leaps += game.Hounds.Sum(h => h.Self.Mind.Hunt.Leaps);
+            feints += game.Hounds.Sum(h => h.Self.Mind.Hunt.Feints);
             first += (game.Bitten.Count > 0 ? game.Bitten[0].At : game.Time) - from;
             warning = MathF.Min(warning, game.LeastWarning);
         }
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"GAMES {g.Level.Name} {style}: unbitten {escaped}/{Games}, away {away}, {bites / (float)Games:0.0} bites and {leaps / (float)Games:0.0} leaps and {feints / (float)Games:0.0} feints a game, first bite {first / Games:0.0} s, lost {lost}, gave up {tired}, least warning {warning:0.00} s"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"GAMES {(pair ? "PAIR " : "")}{g.Level.Name} {style}: unbitten {escaped}/{Games}, away {away}, {bites / (float)Games:0.0} bites and {leaps / (float)Games:0.0} leaps and {feints / (float)Games:0.0} feints a game, first bite {first / Games:0.0} s, lost {lost}, gave up {tired}, least warning {warning:0.00} s, bites of leaps {hits[0]}/{kinds[0]}, rushes {hits[1]}/{kinds[1]}, flanks {hits[2]}/{kinds[2]}"));
         Assert.True(warning >= Tuning.Warns - 0.02f, $"bitten {warning} s after the growl");
         Assert.True(feints <= 0.5f * leaps + 5, $"{feints} warnings of nothing for {leaps} leaps");
         return (away, bites);
@@ -98,7 +112,13 @@ public class StalkerHuntTests(ITestOutputHelper output)
     public void Dodging_SavesYouMostly() => Assert.True(Play(Clearing.Value, PreyStyle.Dodger).Away >= 14);
 
     [Fact]
+    public void FacingIt_AndSteppingAsideInTime_SavesYou() => Assert.True(Play(Plain.Value, PreyStyle.Faces).Away >= 10);
+
+    [Fact]
     public void Climbing_SavesYouMostly() => Assert.True(Play(Clearing.Value, PreyStyle.Climber).Away >= 14);
+
+    [Fact]
+    public void ClimbingInTheRiver_SavesYouMostly() => Assert.True(Play(River.Value, PreyStyle.Climber).Away >= 14);
 
     [Fact]
     public void Hiding_SavesYouMostly() => Assert.True(Play(Clearing.Value, PreyStyle.Hider).Away >= 12);
@@ -118,7 +138,7 @@ public class StalkerHuntTests(ITestOutputHelper output)
                 game.Add(PreyStyle.Stands, middle + new Vector2(side * apart, 0f));
                 game.Add(PreyStyle.Stands, middle + new Vector2(side * -1f, random.Range(-1f, 1f)));
                 game.Add(PreyStyle.Stands, middle + new Vector2(0f, -1.5f));
-                game.Run(25f, () => game.Bitten.Count > 0);
+                game.Run(40f, () => game.Bitten.Count > 0);
                 Assert.NotEmpty(game.Bitten);
                 if (game.Bitten[0].Who == 0) you++;
             }
@@ -127,6 +147,141 @@ public class StalkerHuntTests(ITestOutputHelper output)
         int together = First(1.2f), apart = First(9f);
         output.WriteLine($"GAMES first bite for you: together {together}/{Games}, apart {apart}/{Games}");
         Assert.True(apart >= 16 && together <= 12, $"together {together}, apart {apart}");
+    }
+
+    [Fact]
+    public void WhoStandsUpToIt_IsGoneRoundFirst_WhoRunsIsAttackedAtOnce()
+    {
+        (float Circled, float First, int Kinds) Meet(PreyStyle style)
+        {
+            float circled = 0f, first = 0f;
+            var kinds = new HashSet<StalkerAttack>();
+            for (ulong seed = 1; seed <= 10; seed++)
+            {
+                HuntGame game = Plain.Value.Game(new(60, 73), new(60, 60), seed);
+                game.Add(style, new(60, 60));
+                game.Run(12f, () => game.Dog.Mind.Mood == StalkerMood.Sure);
+                float from = game.Time;
+                StalkerHunt hunt = game.Dog.Mind.Hunt;
+                game.Run(20f, () => hunt.Attacking, () => circled += hunt.Act == StalkerAct.Circle ? HuntGame.Dt : 0f);
+                first += game.Time - from;
+                game.Run(30f, () => game.People[0].Life.Empty, () =>
+                {
+                    if (hunt.Attacking) kinds.Add(hunt.Kind);
+                });
+            }
+            return (circled / 10f, first / 10f, kinds.Count);
+        }
+        var faces = Meet(PreyStyle.Faces);
+        var runs = Meet(PreyStyle.Straight);
+        output.WriteLine(FormattableString.Invariant($"GAMES before its first attack: {faces.Circled:0.0} s going round who faces it (attack at {faces.First:0.0} s), {runs.Circled:0.0} s who runs (at {runs.First:0.0} s)"));
+        Assert.True(faces.Circled > 1.5f && runs.Circled < 0.3f, $"{faces} {runs}");
+        Assert.Equal((3, 2), (faces.Kinds, runs.Kinds)); // all three; whoever runs is not gone round
+    }
+
+    [Fact]
+    public void APair_TakesTurns_AndKeepsToBothSides()
+    {
+        int attacks = 0, turns = 0, both = 0, leapt = 0;
+        float opposite = 0f, nearest = float.PositiveInfinity;
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            HuntGame game = Plain.Value.Game(new(60, 73), new(60, 60), seed);
+            game.Bring(new(63, 74), new(60, 60), seed + 100);
+            HuntGame.Person p = game.Add(PreyStyle.Stands, new(60, 60));
+            foreach (HuntGame.Hound h in game.Hounds) h.Self.Mind.Hunt.Leapt += _ => leapt++;
+            Vector2 Side(int k) => Vector2.Normalize(new Vector2(game.Hounds[k].Feet.X, game.Hounds[k].Feet.Z) - p.Flat);
+            int last = -1;
+            var was = new bool[2];
+            game.Run(60f, each: () =>
+            {
+                p.Life = new Health();
+                StalkerHunt[] hunts = [.. game.Hounds.Select(h => h.Self.Mind.Hunt)];
+                for (int k = 0; k < 2; k++)
+                {
+                    if (hunts[k].Attacking && !was[k])
+                    {
+                        attacks++;
+                        if (last != k) turns++;
+                        last = k;
+                        Vector2 a = Side(0), b = Side(1);
+                        opposite += MathF.Acos(Math.Clamp(Vector2.Dot(a, b), -1f, 1f)) * 180f / MathF.PI;
+                    }
+                    was[k] = hunts[k].Attacking;
+                }
+                if (was[0] && was[1]) both++;
+                nearest = MathF.Min(nearest, Vector3.Distance(game.Hounds[0].Feet, game.Hounds[1].Feet));
+            });
+        }
+        output.WriteLine(FormattableString.Invariant($"GAMES a pair, 10 min: {attacks} attacks, {turns} by the other one than the last, {both} steps with both at once, {leapt} leaps; {opposite / attacks:0} degrees between them as one attacks, {nearest:0.0} m at the nearest"));
+        Assert.Equal(0, both);
+        Assert.True(attacks > 60 && turns >= 0.8f * attacks, $"{turns} of {attacks}");
+        Assert.True(opposite / attacks > 95f, $"{opposite / attacks} degrees");
+    }
+
+    [Theory]
+    [InlineData(PreyStyle.Faces)]
+    [InlineData(PreyStyle.Straight)]
+    [InlineData(PreyStyle.Dodger)]
+    [InlineData(PreyStyle.Hider)]
+    [InlineData(PreyStyle.Climber)]
+    internal void APair_AgainstEachOfThem(PreyStyle style)
+    {
+        int away = Play(Clearing.Value, style, pair: true).Away;
+        Assert.True(style != PreyStyle.Climber || away >= 14, $"{away}"); // up on a rock one is as safe from two as from one
+    }
+
+    [Fact]
+    public void WhenItHasBitten_ItGoesOffThem_AlsoByARock()
+    {
+        Ground g = Clearing.Value;
+        RockBlock rock = g.Level.Land.Rocks.First(r => r.Name == "low");
+        float longest = 0f;
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            float turn = seed * MathF.Tau / 6f;
+            Vector2 by = rock.At + 1.9f * new Vector2(MathF.Cos(turn), MathF.Sin(turn));
+            HuntGame game = g.Game(by + new Vector2(0f, 12f), by, seed);
+            HuntGame.Person p = game.Add(PreyStyle.Stands, by);
+            float on = 0f;
+            game.Run(40f, each: () =>
+            {
+                p.Life = new Health();
+                on = Vector2.Distance(new(game.Dog.Feet.X, game.Dog.Feet.Z), p.Flat) < 1.5f && !game.Dog.Mind.Hunt.Committed ? on + HuntGame.Dt : 0f;
+                longest = MathF.Max(longest, on);
+            });
+        }
+        output.WriteLine(FormattableString.Invariant($"GAMES by a rock: stays on them {longest:0.0} s at most after a bite"));
+        Assert.True(longest < 2f, $"{longest} s");
+    }
+
+    [Fact]
+    public void RoundsOfTheRiver_InAPair_WithoutGettingStuckOrFarApart()
+    {
+        int stuck = 0;
+        float far = 0f, time = 0f, still = 0f;
+        var cells = new HashSet<(int, int)>();
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            HuntGame game = River.Value.Game(new(42, 68), new(42, 50), seed);
+            game.Bring(new(44.5f, 68), new(42, 50), seed + 100);
+            Vector3 from = game.Dog.Feet;
+            float since = 0f;
+            game.Run(240f, each: () =>
+            {
+                Vector3 a = game.Hounds[0].Feet, b = game.Hounds[1].Feet;
+                time += HuntGame.Dt;
+                if (Vector3.Distance(a, b) > 16f) far += HuntGame.Dt;
+                cells.Add(((int)a.X / 12, (int)a.Z / 12));
+                since = Vector3.Distance(a, from) > 0.5f ? 0f : since + HuntGame.Dt;
+                if (since == 0f) from = a;
+                still = MathF.Max(still, since);
+            });
+            stuck += game.Hounds.Sum(h => h.Self.Walk.StuckCount);
+        }
+        output.WriteLine(FormattableString.Invariant($"GAMES rounds of the river, 16 min: stuck {stuck} times, {still:0} s in one place at most, over 16 m apart {100f * far / time:0} % of the time, {cells.Count} of 49 parts"));
+        Assert.True(stuck <= 8 && still < 12f, $"stuck {stuck}, {still} s in one place");
+        Assert.True(far < 0.15f * time && cells.Count >= 10, $"apart {far / time}, {cells.Count} parts");
     }
 
     [Fact]

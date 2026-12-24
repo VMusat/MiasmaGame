@@ -20,9 +20,9 @@ namespace MiasmaGame.Tests.Stalkers;
 [TestSuite]
 public class StalkerTests
 {
-    private static async Task<(ISceneRunner Runner, Forest Forest, StalkerPack Pack)> Clearing()
+    private static async Task<(ISceneRunner Runner, Forest Forest, StalkerPack Pack)> Clearing(string level = "clearing")
     {
-        Forest.Chosen = "clearing";
+        Forest.Chosen = level;
         try
         {
             var runner = ISceneRunner.Load("res://scenes/world/Forest.tscn", true);
@@ -68,12 +68,13 @@ public class StalkerTests
         CheckExtra.Below(all * 0.02f, differ, "lines on which the two disagree");
     }
 
-    [TestCase, RequireGodotRuntime]
-    public async Task ItDoesItsRounds_OnItsFeet_AndGetsStuckNowhere()
+    [TestCase("clearing"), TestCase("river"), RequireGodotRuntime]
+    public async Task ItDoesItsRounds_OnItsFeet_AndGetsStuckNowhere(string level)
     {
-        var (runner, forest, pack) = await Clearing();
+        var (runner, forest, pack) = await Clearing(level);
+        if (level == "river") pack.Bring(new NVector2(44.5f, 68f), 0f); // two of them there
         using var _ = runner;
-        Check.Equal(1, pack.Dogs.Count);
+        Check.Equal(level == "river" ? 2 : 1, pack.Dogs.Count);
         StalkerBody dog = pack.Dogs[0];
         // Nobody to distract it.
         foreach (CompanionBrain member in forest.GetNode<CompanionGroup>("Companions").Members) (member.Active, member.Gone) = (false, true);
@@ -90,7 +91,7 @@ public class StalkerTests
         }
         CheckExtra.Above(40f, walked, "metres walked in 40 s");
         CheckExtra.Below(1f, highest, "metres off the ground");
-        Check.Equal(0, dog.Self.Walk.StuckCount);
+        foreach (StalkerBody each in pack.Dogs) Check.Equal(0, each.Self.Walk.StuckCount);
     }
 
     [TestCase, RequireGodotRuntime]

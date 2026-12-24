@@ -15,7 +15,8 @@ public static class PreyChoice
     /// <param name="known">Who it could go for now.</param>
     /// <param name="raised">Who is up on something.</param>
     /// <param name="current">Whom it is after, or -1.</param>
-    public static int Pick(Vector2 from, IReadOnlyList<StalkerPrey> people, ReadOnlySpan<bool> known, ReadOnlySpan<bool> raised, int current, StalkerTuning tuning)
+    /// <param name="shared">Whom the other one of a pair is after, or -1.</param>
+    public static int Pick(Vector2 from, IReadOnlyList<StalkerPrey> people, ReadOnlySpan<bool> known, ReadOnlySpan<bool> raised, int current, StalkerTuning tuning, int shared = -1)
     {
         ArgumentNullException.ThrowIfNull(people);
         ArgumentNullException.ThrowIfNull(tuning);
@@ -23,7 +24,7 @@ public static class PreyChoice
         for (int k = 0; k < people.Count && k < known.Length; k++)
         {
             if (!known[k] || !people[k].There) continue;
-            float score = Score(from, people, k, tuning) + (k == current ? tuning.Keeps : 0f) - (raised[k] ? 2f : 0f);
+            float score = Score(from, people, k, tuning) + (k == current ? tuning.Keeps : 0f) + (k == shared ? tuning.Keeps : 0f) - (raised[k] ? 2f : 0f);
             if (score > most) (best, most) = (k, score);
         }
         return best;

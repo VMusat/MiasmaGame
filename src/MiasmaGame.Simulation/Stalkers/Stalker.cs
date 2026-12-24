@@ -37,6 +37,8 @@ public sealed class Stalker
     public StalkerMind Mind { get; }
     public StalkerWalk Walk { get; }
     public Vector3 Feet { get; private set; }
+    /// <summary>Sideways out of the other one's way (m/s).</summary>
+    public Vector2 Nudge { get; set; }
 
     public Vector3 Eye
     {
@@ -64,7 +66,7 @@ public sealed class Stalker
         StalkerWish wish = Mind.Update(dt, feet, Eye, Walk.Yaw, Walk.Arrived, people, Walk.FallsShort, Walk.Speed);
         if (wish.Leap is { } leap) return Walk.Fly(leap);
         if (wish.Landed) Walk.Land();
-        return Walk.Update(dt, feet, wish.Goal, wish.Speed, wish.Face, wish.Direct);
+        return Walk.Update(dt, feet, wish.Goal, wish.Speed, wish.Face, wish.Direct) + Nudge;
     }
 
     /// <summary>What a head looks at (world), a few metres off.</summary>
@@ -86,10 +88,10 @@ public sealed class Stalker
         StalkerHunt hunt = Mind.Hunt;
         float growl = hunt.Act switch
         {
-            StalkerAct.None => 0f, StalkerAct.Announce or StalkerAct.Gather => 1f, StalkerAct.Below => 0.7f, StalkerAct.Chase => 0.4f, _ => 0f,
+            StalkerAct.None => 0f, StalkerAct.Announce or StalkerAct.Gather or StalkerAct.Rush or StalkerAct.Round or StalkerAct.Strike => 1f, StalkerAct.Below or StalkerAct.Circle => 0.7f, StalkerAct.Chase => 0.4f, _ => 0f,
         };
-        bool both = hunt.Act is StalkerAct.Gather or StalkerAct.Announce;
+        bool both = hunt.Act is StalkerAct.Gather or StalkerAct.Announce or StalkerAct.Rush or StalkerAct.Strike;
         BeastHead Head(int k) => new() { Gaze = Gaze(k), Growl = growl * (both || k == Mind.Lead ? 1f : 0.6f), Bite = hunt.Bite(second: k != Mind.Lead), Sniff = Mind.Focus < 0 && Mind.Heard is null && k != Mind.Lead ? Mind.Sniffs : 0f };
-        return new BeastInput { Root = root, Yaw = Walk.Yaw, Velocity = velocity, Crouch = hunt.Act == StalkerAct.Gather ? 1f : 0f, Airborne = hunt.Act == StalkerAct.Leap, Left = Head(0), Right = Head(1) };
+        return new BeastInput { Root = root, Yaw = Walk.Yaw, Velocity = velocity, Crouch = hunt.Act switch { StalkerAct.Gather => 1f, StalkerAct.Strike => 0.45f, StalkerAct.Circle => 0.3f, _ => 0f }, Airborne = hunt.Act == StalkerAct.Leap, Left = Head(0), Right = Head(1) };
     }
 }

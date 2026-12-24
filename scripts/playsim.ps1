@@ -71,7 +71,7 @@ Write-Host ""
 foreach ($s in $Styles) {
     $mine = @($results | Where-Object { $_ -match "style=$s " })
     if ($mine.Count -eq 0) { continue }
-    $means = foreach ($key in 'time', 'log', 'waited', 'falls', 'stumbles', 'winded', 'with', 'hung', 'rescued', 'tongues', 'noticed', 'near', 'down', 'gone', 'stuck', 'crossed', 'cuts', 'empty', 'aspect', 'dissolved', 'ends') {
+    $means = foreach ($key in 'time', 'log', 'waited', 'falls', 'stumbles', 'winded', 'with', 'hung', 'rescued', 'tongues', 'noticed', 'near', 'down', 'gone', 'stuck', 'crossed', 'cuts', 'empty', 'aspect', 'dissolved', 'ends', 'bitten', 'others', 'hunted') {
         if ($mine[0] -notmatch " $key=") { continue }
         $sum = ($mine | ForEach-Object { if ($_ -match " $key=([\d.]+)") { [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) } } | Measure-Object -Average).Average
         "$key $([Math]::Round($sum, 1).ToString([Globalization.CultureInfo]::InvariantCulture))"

@@ -59,7 +59,7 @@ public sealed class StalkerMind
         ArgumentNullException.ThrowIfNull(senses);
         ArgumentNullException.ThrowIfNull(patrol);
         (_senses, _patrol, _t) = (senses, patrol, senses.Tuning);
-        Hunt = new StalkerHunt(senses, patrol.Finder);
+        Hunt = new StalkerHunt(senses, patrol.Finder, patrol.Chance);
     }
 
     public StalkerMood Mood { get; private set; }
@@ -202,7 +202,7 @@ public sealed class StalkerMind
             return;
         }
         for (int k = 0; k < People; k++) _candidates[k] = _suspicion[k] >= _t.Knows && _unseen[k] < _t.LosesAfter;
-        int best = PreyChoice.Pick(Flat(eye), people, _candidates, _raised, current, _t);
+        int best = PreyChoice.Pick(Flat(eye), people, _candidates, _raised, current, _t, Shares);
         if (best < 0) return;
         if (best != current) _sinceChose = 0f;
         Focus = best;
@@ -302,8 +302,30 @@ public sealed class StalkerMind
 
     private float _rests;
 
+    /// <summary>Where the other one of its pair is, to keep near it on its rounds.</summary>
+    public Vector3? Near { get; set; }
+    /// <summary>Whom the other one is after, or -1.</summary>
+    public int Shares { get; set; } = -1;
+
+    private float _hurries;
+
+    /// <summary>The other one has found somebody there: it goes, at a run. False: it does not mind.</summary>
+    public bool Called(Vector3 feet, Vector3 at)
+    {
+        if (Mood == StalkerMood.Sure) return true;
+        if (_hurries <= 0f || Vector3.Distance(at, _searchAt) > 5f || Mood != StalkerMood.Search) GoSearch(Reachable(feet, at));
+        _hurries = 0.5f;
+        return true;
+    }
+
     private StalkerWish Patrol(float dt, Vector3 feet, bool arrived)
     {
+        if (Near is { } other && Vector3.Distance(feet, other) > _t.KeepsWithin)
+        {
+            if (_goal is not { } to || Vector3.Distance(to, other) > 0.7f * _t.KeepsWithin) _goal = Reachable(feet, other + new Vector3(_patrol.Chance(), 0f, _patrol.Chance()) * 3f);
+            (_rests, _stays) = (0f, _patrol.Stays());
+            return new StalkerWish { Goal = _goal, Speed = 1.4f * _t.PatrolSpeed };
+        }
         if ((_rests -= dt) > 0f) return default;
         if (_goal is null || arrived && _moodFor > 0.5f)
         {
@@ -322,6 +344,7 @@ public sealed class StalkerMind
 
     private StalkerWish Search(float dt, Vector3 feet, bool arrived)
     {
+        _hurries -= dt;
         // Once there it counts the time, also between one try and the next.
         if (arrived && _moodFor > 0.5f) _atPlace = true;
         if (_atPlace) _searchLeft -= dt;
@@ -343,7 +366,7 @@ public sealed class StalkerMind
         }
         // Something new to go on is worth more than an old place.
         if (Alarm >= _t.GoesToSee && Heard is { } heard && _moodFor > 1f && Vector3.Distance(heard.Guess, _searchAt) > _t.SearchRadius) GoSearch(Reachable(feet, heard.Guess));
-        return new StalkerWish { Goal = _goal, Speed = _t.SearchSpeed };
+        return new StalkerWish { Goal = _goal, Speed = _hurries > 0f ? _t.ChaseSpeed : _t.SearchSpeed };
     }
 
     /// <summary>Seconds it will still look about, once it is there.</summary>

@@ -35,8 +35,11 @@ public partial class StalkerPack : Node3D
     private SightLines? _lines;
     private WalkSurfaces? _surfaces;
     private ulong _seed = 1;
+    private StalkerPair? _pair;
 
     public IReadOnlyList<StalkerBody> Dogs => _dogs;
+    /// <summary>The first two hunt together, if there are two.</summary>
+    public StalkerPair? Pair => _pair;
 
     /// <summary>Who is about, as they see it: the player first, then the companions.</summary>
     public IReadOnlyList<StalkerPrey> People => _people;
@@ -53,7 +56,13 @@ public partial class StalkerPack : Node3D
     {
         ArgumentNullException.ThrowIfNull(level);
         _level = level;
-        foreach (StalkerStart start in level.Stalkers) Bring(start.At, Mathf.DegToRad(start.Yaw));
+        // To compare: STALKERS=0, a level without them; 2, each with another by its side.
+        string many = OS.GetEnvironment("STALKERS");
+        foreach (StalkerStart start in many == "0" ? [] : level.Stalkers)
+        {
+            Bring(start.At, Mathf.DegToRad(start.Yaw));
+            if (many == "2") Bring(start.At + new NVector2(2.5f, 0f), Mathf.DegToRad(start.Yaw));
+        }
         if (Miasma is not null) Miasma.CutStarted += OnCut;
         if (Companions is not null) Companions.Said += OnSaid;
         if (Health?.Meter is { } meter) meter.CameBack += GoBack;
@@ -103,6 +112,7 @@ public partial class StalkerPack : Node3D
         mind.Turned += who => Companions?.OnHunted(who, first: false);
         dog.Bit += who => OnBit(dog, who);
         _dogs.Add(dog);
+        if (_dogs.Count == 2) _pair = new StalkerPair(_dogs[0].Self, dog.Self);
         AddChild(dog, true);
         return dog;
     }
@@ -176,6 +186,7 @@ public partial class StalkerPack : Node3D
     {
         if (_dogs.Count == 0) return;
         Gather((float)delta);
+        _pair?.Update((float)delta);
         foreach (StalkerBody dog in _dogs)
         {
             dog.Tick((float)delta, _people);
