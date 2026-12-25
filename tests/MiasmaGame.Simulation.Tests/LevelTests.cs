@@ -18,6 +18,14 @@ public class LevelTests
 
     private static readonly MiasmaSettings Still = MiasmaSettings.Default with { AmbientWind = 0f };
 
+    [Fact]
+    public void ALandAsLargeAsARegion_HasItsWood()
+    {
+        // At 384 m the number of attempts overflowed and not a tree grew.
+        float PerHectare(int size) => new LevelLand { Size = size }.Build(new(size / 2f)).Trees.Count / (size * size / 10000f);
+        Assert.InRange(PerHectare(384) / PerHectare(128), 0.8f, 1.25f);
+    }
+
     /// <summary>
     /// The forest of Milestones 1 to 4, taken before levels became data (2026-12-22): the same land and, after 20 s,
     /// bit for bit the same miasma. If a change of the rules is meant to change it, take the new values and say so in the commit.

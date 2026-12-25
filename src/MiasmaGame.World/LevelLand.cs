@@ -109,7 +109,7 @@ public sealed record LevelLand
                 log.Radius, terrain.SampleHeight(middle.X, middle.Y)));
         }
         List<TreeTrunk> trees = WorldGenerator.PlaceTrees(layout, terrain, new DeterministicRandom(Seed), obstacles, p => DensityAt(terrain, p, start),
-            attempts: 20000 * Size * Size / (128 * 128));
+            attempts: (int)(20000L * Size * Size / (128 * 128))); // long: at 384 m an int overflows and no tree grows
         return new WorldData(layout, terrain, trees, obstacles);
     }
 

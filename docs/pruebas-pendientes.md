@@ -8,6 +8,11 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 - **Dónde se ajusta:** el archivo o nodo con los números.
 - Al probar algo, se marca con ✔ y se anota el resultado.
 
+## Hito 8 · La región, el campamento y la expedición
+| ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
+|---|---|---|---|---|
+| **La miasma vista de lejos** (por ahora solo en vídeo) | 2026-12-25 · «Milestone 8 step 0» | ¿Se entiende el paso desde arriba? ¿Se nota el cambio al acercarse? | Sin salto entre fotogramas; mismo coste | `far_body` y `fog_length` en `miasma_veils.gdshader` |
+
 ## Hito 7 · Lenguas, vida y el perro de dos cabezas
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|

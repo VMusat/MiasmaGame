@@ -38,6 +38,8 @@ public partial class PerfRun : Node
     private Concentration _concentration = null!;
     private MemoryWatch? _memory;
     private bool _collected;
+    // Told at the end: printing takes some 14 ms and would make the next frame slow too.
+    private readonly List<string> _said = [];
 
     public override void _Ready()
     {
@@ -123,7 +125,7 @@ public partial class PerfRun : Node
         }
 
         _frameMs.Add(frameMs);
-        if (frameMs > 8.0 && _hitches++ < (_memory is null ? 5 : 40)) GD.Print($"PERF hitch {frameMs:0.0} ms at {_elapsed:0.00} s, after {_cuts} cuts, {(!_cutting ? "on the route" : _concentration.Active ? _drawing ? "drawing" : "reading" : "free")} {_phase:0.00} s, focused {DisplayServer.WindowIsFocused()}: logic {(_drawFrom - _logicFrom) / 1000.0:0.0}, draw {(_drawTo - _drawFrom) / 1000.0:0.0}, gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()):0.0}, rest {(now - _drawTo) / 1000.0:0.0}, gc {(GC.GetTotalPauseDuration() - _gcBefore).TotalMilliseconds:0.0} ({GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)})");
+        if (frameMs > 8.0 && _hitches++ < (_memory is null ? 5 : 40)) _said.Add($"PERF hitch {frameMs:0.0} ms at {_elapsed:0.00} s, after {_cuts} cuts, {(!_cutting ? "on the route" : _concentration.Active ? _drawing ? "drawing" : "reading" : "free")} {_phase:0.00} s, focused {DisplayServer.WindowIsFocused()}: logic {(_drawFrom - _logicFrom) / 1000.0:0.0}, draw {(_drawTo - _drawFrom) / 1000.0:0.0}, gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()):0.0}, rest {(now - _drawTo) / 1000.0:0.0}, gc {(GC.GetTotalPauseDuration() - _gcBefore).TotalMilliseconds:0.0} ({GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)})");
         // Once .NET rarely collects on its own, the pause of a collection has to be asked for to be seen.
         if (_memory is not null && !_collected && _elapsed > WarmupSeconds + MeasureSeconds * 0.6f)
         {
@@ -142,6 +144,7 @@ public partial class PerfRun : Node
 
     private void Finish()
     {
+        _said.ForEach(line => GD.Print(line));
         var sorted = _frameMs.OrderBy(x => x).ToArray();
         double P(double q) => sorted[Math.Min(sorted.Length - 1, (int)(q * sorted.Length))];
         Vector2I size = DisplayServer.WindowGetSize();

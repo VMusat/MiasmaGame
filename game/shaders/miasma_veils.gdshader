@@ -18,6 +18,10 @@ uniform float veil_glow = 0.12;
 uniform float veil_iridescence = 0.35;
 uniform vec3 walker = vec3(0.0);
 uniform float focus = 0.0;
+// The volumetric fog ends at fog_length metres from the camera. From a little before, the innermost sheet closes and
+// becomes the body of the miasma, so that it is seen from afar (Milestone 8: a pass is read from a height).
+uniform float fog_length = 64.0;
+uniform float far_body = 1.0;
 // The tongues that go for people (HarmfulTongueView): from (xy) and to (zw) on the map, and how lit each is.
 uniform vec4 claw[2];
 uniform float claw_glow[2];
@@ -120,7 +124,11 @@ void fragment() {
 	vec2 border = min(world.xz, vec2(grid_size) - world.xz);
 	a *= smoothstep(0.5, 4.0, min(border.x, border.y));
 
-	a *= (1.0 - on_stone) * mix(1.0, 0.55, upright);
+	float afar = far_body * smoothstep(fog_length * 0.6, fog_length * 0.95, -VERTEX.z);
+	float solid = afar * (1.0 - smoothstep(0.0, 0.34, sheet)) * smoothstep(0.05, 0.6, t);
+	a = max(a, solid * smoothstep(0.0, 0.7, gap) * smoothstep(0.5, 4.0, min(border.x, border.y)));
+
+	a *= (1.0 - on_stone) * mix(1.0, 0.55, upright * (1.0 - afar));
 	if (a < 0.008) {
 		discard;
 	}
