@@ -138,7 +138,7 @@ public sealed record LevelData
 
     // ------------------------------------------------------------------------------------------- Files
 
-    private static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         IgnoreReadOnlyProperties = true,

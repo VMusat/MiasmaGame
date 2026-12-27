@@ -3,17 +3,18 @@ using System.IO;
 using System.Linq;
 using Godot;
 using MiasmaGame.Levels;
+using MiasmaGame.Regions;
 using MiasmaGame.Simulation;
 
 namespace MiasmaGame.DebugTools;
 
 /// <summary>
 /// Between the levels' scenes and their data (scripts/levels.ps1): LEVELS_DO=export writes levels/*.json from
-/// scenes/levels/*.tscn; import makes the scene from the file (keeping its words, light and marks). LEVELS_ONLY: names, with commas.
+/// scenes/levels/*.tscn (and levels/regions/*.json from scenes/regions/*.tscn); import makes the scene from the file (keeping its words, light and marks). LEVELS_ONLY: names, with commas.
 /// </summary>
 public partial class LevelFiles : Node
 {
-    public static string DataFolder => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "levels"));
+    public static string DataFolder => RegionScene.DataFolder;
 
     public override void _Ready()
     {
@@ -30,6 +31,16 @@ public partial class LevelFiles : Node
                 if (import) Import(id, file);
                 else File.WriteAllText(Path.Combine(DataFolder, id + ".json"), Read(id).ToJson().Replace("\r", "") + "\n");
                 GD.Print($"LEVEL {id} {(import ? "imported" : "exported")}");
+            }
+            // The regions after the levels: they are made of them.
+            string regions = Path.Combine(DataFolder, "regions");
+            foreach (string file in Directory.GetFiles(import ? regions : ProjectSettings.GlobalizePath("res://scenes/regions"), import ? "*.json" : "*.tscn"))
+            {
+                string id = Path.GetFileNameWithoutExtension(file);
+                if (only.Length > 0 && !only.Contains(id)) continue;
+                if (import) Save(RegionScene.FromData(RegionData.FromJson(File.ReadAllText(file))), $"res://scenes/regions/{id}.tscn");
+                else File.WriteAllText(Path.Combine(regions, id + ".json"), ReadRegion(id).ToJson().Replace("\r", "") + "\n");
+                GD.Print($"LEVEL region {id} {(import ? "imported" : "exported")}");
             }
         }
         catch (Exception wrong)
@@ -48,6 +59,14 @@ public partial class LevelFiles : Node
         return level;
     }
 
+    public static RegionData ReadRegion(string id)
+    {
+        var scene = GD.Load<PackedScene>($"res://scenes/regions/{id}.tscn").Instantiate<RegionScene>();
+        RegionData region = scene.ToData();
+        scene.Free();
+        return region;
+    }
+
     private static void Import(string id, string file)
     {
         LevelScene scene = LevelScene.FromData(LevelData.FromJson(File.ReadAllText(file)));
@@ -58,10 +77,15 @@ public partial class LevelFiles : Node
             scene.LooksLike(before);
             before.Free();
         }
+        Save(scene, path);
+    }
+
+    private static void Save(Node scene, string path)
+    {
         using var packed = new PackedScene();
         Error error = packed.Pack(scene);
         if (error == Error.Ok) error = ResourceSaver.Save(packed, path);
         scene.Free();
-        if (error != Error.Ok) throw new IOException($"{id}: {error}");
+        if (error != Error.Ok) throw new IOException($"{path}: {error}");
     }
 }

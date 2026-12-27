@@ -1,0 +1,340 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/region/RegionScene.cs" id="1_68fxr"]
+[ext_resource type="Script" path="res://scripts/region/RegionPlacePiece.cs" id="2_tmfco"]
+[ext_resource type="Script" path="res://scripts/region/PassPiece.cs" id="3_8npay"]
+[ext_resource type="Script" path="res://scripts/region/CliffPiece.cs" id="4_wihym"]
+[ext_resource type="Script" path="res://scripts/levels/LandFormPiece.cs" id="5_nfhol"]
+[ext_resource type="Script" path="res://scripts/levels/TreeStandPiece.cs" id="6_y2lcv"]
+[ext_resource type="Script" path="res://scripts/levels/RockPiece.cs" id="7_v515t"]
+[ext_resource type="Script" path="res://scripts/levels/LogPiece.cs" id="8_y7aaq"]
+[ext_resource type="Script" path="res://scripts/levels/RuinWallPiece.cs" id="9_5sspq"]
+
+[node name="TheTwistedWood" type="Node3D" unique_id=1225943352]
+script = ExtResource("1_68fxr")
+Title = "The Twisted Wood"
+Seed = 81
+
+[node name="Places" type="Node3D" parent="." unique_id=1289007716]
+
+[node name="Camp" type="Node3D" parent="Places" unique_id=2126484452]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 6, 192)
+script = ExtResource("2_tmfco")
+Radius = 12.0
+
+[node name="Crossroads" type="Node3D" parent="Places" unique_id=2018756771]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 6, 192)
+script = ExtResource("2_tmfco")
+Is = 1
+
+[node name="North outpost" type="Node3D" parent="Places" unique_id=1991517213]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 6, 80)
+script = ExtResource("2_tmfco")
+Is = 3
+Radius = 8.0
+
+[node name="East outpost" type="Node3D" parent="Places" unique_id=226961683]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 292, 6, 192)
+script = ExtResource("2_tmfco")
+Is = 3
+Radius = 8.0
+
+[node name="South outpost" type="Node3D" parent="Places" unique_id=449283349]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 6, 302)
+script = ExtResource("2_tmfco")
+Is = 3
+Radius = 8.0
+
+[node name="Passes" type="Node3D" parent="." unique_id=1192951620]
+
+[node name="The Lung" type="Node3D" parent="Passes" unique_id=1676399652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 152, 6, 34)
+script = ExtResource("3_8npay")
+Level = "lung"
+Title = "The Lung"
+
+[node name="The River" type="Node3D" parent="Passes" unique_id=1367539986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 156, 6, 150)
+script = ExtResource("3_8npay")
+Level = "river"
+Title = "The River"
+
+[node name="The Eye" type="Node3D" parent="Passes" unique_id=973134614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 154, 6, 258)
+script = ExtResource("3_8npay")
+Level = "eye"
+Title = "The Eye"
+
+[node name="Cliffs" type="Node3D" parent="." unique_id=134852037]
+
+[node name="west rim" type="Node3D" parent="Cliffs" unique_id=675928496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+script = ExtResource("4_wihym")
+Reach = Vector2(0, 384)
+HalfWidth = 14.0
+Slope = 6.0
+Height = 10.0
+
+[node name="east rim" type="Node3D" parent="Cliffs" unique_id=1624933746]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 384, 6, 0)
+script = ExtResource("4_wihym")
+Reach = Vector2(0, 384)
+HalfWidth = 40.0
+Slope = 6.0
+Height = 10.0
+
+[node name="north rim" type="Node3D" parent="Cliffs" unique_id=1167614994]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+script = ExtResource("4_wihym")
+Reach = Vector2(384, 0)
+HalfWidth = 34.0
+Height = 10.0
+
+[node name="south rim" type="Node3D" parent="Cliffs" unique_id=1255928996]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 384)
+script = ExtResource("4_wihym")
+Reach = Vector2(384, 0)
+HalfWidth = 38.0
+Height = 10.0
+
+[node name="north spur" type="Node3D" parent="Cliffs" unique_id=2084526812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 168, 6, 138)
+script = ExtResource("4_wihym")
+Reach = Vector2(62, 0)
+
+[node name="south spur" type="Node3D" parent="Cliffs" unique_id=1864940742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 168, 6, 246)
+script = ExtResource("4_wihym")
+Reach = Vector2(62, 0)
+
+[node name="Land" type="Node3D" parent="." unique_id=1980825350]
+
+[node name="camp shelf" type="Node3D" parent="Land" unique_id=1591454876]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 6, 192)
+script = ExtResource("5_nfhol")
+HalfWidth = 14.0
+Slope = 14.0
+Height = 1.0
+
+[node name="north fold" type="Node3D" parent="Land" unique_id=1803160175]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 6, 110)
+script = ExtResource("5_nfhol")
+Reach = Vector2(26, -26)
+HalfWidth = 6.0
+Slope = 18.0
+Height = 3.0
+
+[node name="south fold" type="Node3D" parent="Land" unique_id=2055272112]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, 6, 272)
+script = ExtResource("5_nfhol")
+Reach = Vector2(34, 34)
+HalfWidth = 6.0
+Slope = 18.0
+Height = 3.5
+
+[node name="dell" type="Node3D" parent="Land" unique_id=1178741085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74, 6, 236)
+script = ExtResource("5_nfhol")
+HalfWidth = 5.0
+Slope = 14.0
+Height = -2.5
+
+[node name="east fold" type="Node3D" parent="Land" unique_id=464765878]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 316, 6, 128)
+script = ExtResource("5_nfhol")
+Reach = Vector2(4, 22)
+HalfWidth = 6.0
+Slope = 16.0
+Height = 3.0
+
+[node name="east dell" type="Node3D" parent="Land" unique_id=900970011]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 314, 6, 246)
+script = ExtResource("5_nfhol")
+HalfWidth = 6.0
+Slope = 14.0
+Height = -2.5
+
+[node name="Trees" type="Node3D" parent="." unique_id=1184557750]
+
+[node name="deep north" type="Node3D" parent="Trees" unique_id=964612470]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 6, 90)
+script = ExtResource("6_y2lcv")
+HalfWidth = 26.0
+Fade = 16.0
+Density = 0.95
+
+[node name="deep south" type="Node3D" parent="Trees" unique_id=1452015075]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 6, 300)
+script = ExtResource("6_y2lcv")
+HalfWidth = 26.0
+Fade = 16.0
+Density = 0.95
+
+[node name="camp clearing" type="Node3D" parent="Trees" unique_id=603117008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 6, 192)
+script = ExtResource("6_y2lcv")
+HalfWidth = 14.0
+Fade = 8.0
+
+[node name="crossroads clearing" type="Node3D" parent="Trees" unique_id=1439583037]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 6, 192)
+script = ExtResource("6_y2lcv")
+HalfWidth = 6.0
+Fade = 5.0
+
+[node name="trail to the crossroads" type="Node3D" parent="Trees" unique_id=2145313568]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(46, 0)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="north trail" type="Node3D" parent="Trees" unique_id=664448441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(18, -82)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="north trail end" type="Node3D" parent="Trees" unique_id=1896570565]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116, 6, 110)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(44, -30)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="middle trail" type="Node3D" parent="Trees" unique_id=625186034]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(66, 0)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="south trail" type="Node3D" parent="Trees" unique_id=1622239369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(18, 82)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="south trail end" type="Node3D" parent="Trees" unique_id=71337005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 116, 6, 274)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(46, 28)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="north way out" type="Node3D" parent="Trees" unique_id=658112735]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 235, 6, 80)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(53, 0)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="east way out" type="Node3D" parent="Trees" unique_id=1148258050]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 231, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(61, 0)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="south way out" type="Node3D" parent="Trees" unique_id=434213582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 234, 6, 302)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(54, 0)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="back trail north" type="Node3D" parent="Trees" unique_id=1181110467]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 6, 80)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(4, 112)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="back trail south" type="Node3D" parent="Trees" unique_id=853135142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 292, 6, 192)
+script = ExtResource("6_y2lcv")
+Reach = Vector2(-4, 110)
+HalfWidth = 2.5
+Fade = 3.0
+
+[node name="north outpost clearing" type="Node3D" parent="Trees" unique_id=21599242]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 6, 80)
+script = ExtResource("6_y2lcv")
+HalfWidth = 8.0
+Fade = 6.0
+
+[node name="east outpost clearing" type="Node3D" parent="Trees" unique_id=1390597067]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 292, 6, 192)
+script = ExtResource("6_y2lcv")
+HalfWidth = 8.0
+Fade = 6.0
+
+[node name="south outpost clearing" type="Node3D" parent="Trees" unique_id=840686657]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 6, 302)
+script = ExtResource("6_y2lcv")
+HalfWidth = 8.0
+Fade = 6.0
+
+[node name="Rocks" type="Node3D" parent="." unique_id=632283737]
+
+[node name="crossroads stone" type="Node3D" parent="Rocks" unique_id=2089651064]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102, 6, 187)
+script = ExtResource("7_v515t")
+Size = Vector3(1.4, 2.8, 1)
+Yaw = 20.0
+
+[node name="north boulder" type="Node3D" parent="Rocks" unique_id=710343669]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 84, 6, 128)
+script = ExtResource("7_v515t")
+Size = Vector3(4, 1.7, 3.2)
+Yaw = 35.0
+
+[node name="dell boulder" type="Node3D" parent="Rocks" unique_id=1247075909]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 68, 6, 232)
+script = ExtResource("7_v515t")
+Size = Vector3(3, 1.5, 3.6)
+Yaw = -15.0
+
+[node name="east boulder" type="Node3D" parent="Rocks" unique_id=2084815691]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 310, 6, 226)
+script = ExtResource("7_v515t")
+Size = Vector3(3.6, 1.7, 3)
+Yaw = 50.0
+
+[node name="Logs" type="Node3D" parent="." unique_id=483441817]
+
+[node name="north log" type="Node3D" parent="Logs" unique_id=509480721]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 104, 6, 134)
+script = ExtResource("8_y7aaq")
+Reach = Vector2(-8, -6)
+
+[node name="south log" type="Node3D" parent="Logs" unique_id=783545092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 6, 250)
+script = ExtResource("8_y7aaq")
+Reach = Vector2(-8, 4)
+
+[node name="Ruins" type="Node3D" parent="." unique_id=827214534]
+
+[node name="old farm north wall" type="Node3D" parent="Ruins" unique_id=1579890984]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 6, 146)
+script = ExtResource("9_5sspq")
+Reach = Vector2(16, -2)
+Height = 2.6
+Decay = 0.7
+Thickness = 0.9
+
+[node name="old farm west wall" type="Node3D" parent="Ruins" unique_id=214461213]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 6, 148)
+script = ExtResource("9_5sspq")
+Reach = Vector2(1, 12)
+Height = 2.6
+Decay = 0.7
+Thickness = 0.9
+
+[node name="east ruin" type="Node3D" parent="Ruins" unique_id=1181333065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 306, 6, 148)
+script = ExtResource("9_5sspq")
+Reach = Vector2(14, 8)
+Decay = 0.6

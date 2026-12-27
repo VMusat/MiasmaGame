@@ -1,0 +1,364 @@
+{
+  "Name": "The Twisted Wood",
+  "Wood": {
+    "Seed": 81,
+    "Size": 384,
+    "BaseHeight": 6,
+    "Roughness": 0.5,
+    "Wood": 0.6,
+    "Forms": [
+      {
+        "Name": "camp shelf",
+        "From": [52, 192],
+        "HalfWidth": 14,
+        "Slope": 14,
+        "Height": 1
+      },
+      {
+        "Name": "north fold",
+        "From": [70, 110],
+        "HalfWidth": 6,
+        "Slope": 18,
+        "Height": 3,
+        "To": [96, 84]
+      },
+      {
+        "Name": "south fold",
+        "From": [64, 272],
+        "HalfWidth": 6,
+        "Slope": 18,
+        "Height": 3.5,
+        "To": [98, 306]
+      },
+      {
+        "Name": "dell",
+        "From": [74, 236],
+        "HalfWidth": 5,
+        "Slope": 14,
+        "Height": -2.5
+      },
+      {
+        "Name": "east fold",
+        "From": [316, 128],
+        "HalfWidth": 6,
+        "Slope": 16,
+        "Height": 3,
+        "To": [320, 150]
+      },
+      {
+        "Name": "east dell",
+        "From": [314, 246],
+        "HalfWidth": 6,
+        "Slope": 14,
+        "Height": -2.5
+      }
+    ],
+    "Stands": [
+      {
+        "Name": "deep north",
+        "From": [60, 90],
+        "HalfWidth": 26,
+        "Fade": 16,
+        "Density": 0.95
+      },
+      {
+        "Name": "deep south",
+        "From": [60, 300],
+        "HalfWidth": 26,
+        "Fade": 16,
+        "Density": 0.95
+      },
+      {
+        "Name": "camp clearing",
+        "From": [52, 192],
+        "HalfWidth": 14,
+        "Fade": 8,
+        "Density": 0
+      },
+      {
+        "Name": "crossroads clearing",
+        "From": [98, 192],
+        "HalfWidth": 6,
+        "Fade": 5,
+        "Density": 0
+      },
+      {
+        "Name": "trail to the crossroads",
+        "From": [52, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [98, 192]
+      },
+      {
+        "Name": "north trail",
+        "From": [98, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [116, 110]
+      },
+      {
+        "Name": "north trail end",
+        "From": [116, 110],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [160, 80]
+      },
+      {
+        "Name": "middle trail",
+        "From": [98, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [164, 192]
+      },
+      {
+        "Name": "south trail",
+        "From": [98, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [116, 274]
+      },
+      {
+        "Name": "south trail end",
+        "From": [116, 274],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [162, 302]
+      },
+      {
+        "Name": "north way out",
+        "From": [235, 80],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [288, 80]
+      },
+      {
+        "Name": "east way out",
+        "From": [231, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [292, 192]
+      },
+      {
+        "Name": "south way out",
+        "From": [234, 302],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [288, 302]
+      },
+      {
+        "Name": "back trail north",
+        "From": [288, 80],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [292, 192]
+      },
+      {
+        "Name": "back trail south",
+        "From": [292, 192],
+        "HalfWidth": 2.5,
+        "Fade": 3,
+        "Density": 0,
+        "To": [288, 302]
+      },
+      {
+        "Name": "north outpost clearing",
+        "From": [288, 80],
+        "HalfWidth": 8,
+        "Fade": 6,
+        "Density": 0
+      },
+      {
+        "Name": "east outpost clearing",
+        "From": [292, 192],
+        "HalfWidth": 8,
+        "Fade": 6,
+        "Density": 0
+      },
+      {
+        "Name": "south outpost clearing",
+        "From": [288, 302],
+        "HalfWidth": 8,
+        "Fade": 6,
+        "Density": 0
+      }
+    ],
+    "Rocks": [
+      {
+        "Name": "crossroads stone",
+        "At": [102, 187],
+        "Size": [1.4, 2.8, 1],
+        "Yaw": 20
+      },
+      {
+        "Name": "north boulder",
+        "At": [84, 128],
+        "Size": [4, 1.7, 3.2],
+        "Yaw": 35
+      },
+      {
+        "Name": "dell boulder",
+        "At": [68, 232],
+        "Size": [3, 1.5, 3.6],
+        "Yaw": -15
+      },
+      {
+        "Name": "east boulder",
+        "At": [310, 226],
+        "Size": [3.6, 1.7, 3],
+        "Yaw": 50
+      }
+    ],
+    "Logs": [
+      {
+        "Name": "north log",
+        "From": [104, 134],
+        "To": [96, 128],
+        "Radius": 0.45,
+        "Lift": 0
+      },
+      {
+        "Name": "south log",
+        "From": [100, 250],
+        "To": [92, 254],
+        "Radius": 0.45,
+        "Lift": 0
+      }
+    ],
+    "Walls": [
+      {
+        "Name": "old farm north wall",
+        "From": [70, 146],
+        "To": [86, 144],
+        "Height": 2.6,
+        "Decay": 0.7,
+        "Thickness": 0.9
+      },
+      {
+        "Name": "old farm west wall",
+        "From": [70, 148],
+        "To": [71, 160],
+        "Height": 2.6,
+        "Decay": 0.7,
+        "Thickness": 0.9
+      },
+      {
+        "Name": "east ruin",
+        "From": [306, 148],
+        "To": [320, 156],
+        "Height": 3,
+        "Decay": 0.6,
+        "Thickness": 1.2
+      }
+    ],
+    "Steps": []
+  },
+  "Cliffs": [
+    {
+      "Name": "west rim",
+      "From": [0, 0],
+      "HalfWidth": 14,
+      "Slope": 6,
+      "Height": 10,
+      "To": [0, 384]
+    },
+    {
+      "Name": "east rim",
+      "From": [384, 0],
+      "HalfWidth": 40,
+      "Slope": 6,
+      "Height": 10,
+      "To": [384, 384]
+    },
+    {
+      "Name": "north rim",
+      "From": [0, 0],
+      "HalfWidth": 34,
+      "Slope": 5,
+      "Height": 10,
+      "To": [384, 0]
+    },
+    {
+      "Name": "south rim",
+      "From": [0, 384],
+      "HalfWidth": 38,
+      "Slope": 5,
+      "Height": 10,
+      "To": [384, 384]
+    },
+    {
+      "Name": "north spur",
+      "From": [168, 138],
+      "HalfWidth": 12,
+      "Slope": 5,
+      "Height": 9,
+      "To": [230, 138]
+    },
+    {
+      "Name": "south spur",
+      "From": [168, 246],
+      "HalfWidth": 12,
+      "Slope": 5,
+      "Height": 9,
+      "To": [230, 246]
+    }
+  ],
+  "Passes": [
+    {
+      "Name": "The Lung",
+      "Level": "lung",
+      "At": [152, 34]
+    },
+    {
+      "Name": "The River",
+      "Level": "river",
+      "At": [156, 150]
+    },
+    {
+      "Name": "The Eye",
+      "Level": "eye",
+      "At": [154, 258]
+    }
+  ],
+  "Places": [
+    {
+      "Name": "Camp",
+      "Kind": "Camp",
+      "At": [52, 192],
+      "Radius": 12
+    },
+    {
+      "Name": "Crossroads",
+      "Kind": "Crossroads",
+      "At": [98, 192],
+      "Radius": 6
+    },
+    {
+      "Name": "North outpost",
+      "Kind": "Outpost",
+      "At": [288, 80],
+      "Radius": 8
+    },
+    {
+      "Name": "East outpost",
+      "Kind": "Outpost",
+      "At": [292, 192],
+      "Radius": 8
+    },
+    {
+      "Name": "South outpost",
+      "Kind": "Outpost",
+      "At": [288, 302],
+      "Radius": 8
+    }
+  ]
+}

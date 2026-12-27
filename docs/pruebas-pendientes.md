@@ -12,6 +12,7 @@ Lo que solo puede juzgar una persona jugando. Está en español porque es para V
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |
 |---|---|---|---|---|
 | **La miasma vista de lejos** (por ahora solo en vídeo) | 2026-12-25 · «Milestone 8 step 0» | ¿Se entiende el paso desde arriba? ¿Se nota el cambio al acercarse? | Sin salto entre fotogramas; mismo coste | `far_body` y `fog_length` en `miasma_veils.gdshader` |
+| **El reparto de la región** (por ahora solo el mapa: `scripts/levels.ps1 -Region`) | 2026-12-27 · «Milestone 8 step 1» | ¿Te gusta el reparto y las distancias? Hay riscos entre los pasos para que no se puedan rodear | Unos 53 s del campamento a cualquier puesto sin esperar a la miasma; se llega a todo; ningún rodeo | `game/scenes/regions/twisted_wood.tscn` |
 
 ## Hito 7 · Lenguas, vida y el perro de dos cabezas
 | ¿Qué? | Cuándo | En qué fijarse | Simulado | Dónde se ajusta |

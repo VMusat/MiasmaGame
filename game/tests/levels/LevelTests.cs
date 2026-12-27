@@ -36,6 +36,13 @@ public class LevelTests
     }
 
     [TestCase, RequireGodotRuntime]
+    public void TheRegionScene_SaysTheSameAsItsFile()
+    {
+        string file = File.ReadAllText(Path.Combine(LevelFiles.DataFolder, "regions", "twisted_wood.json")).Replace("\r", "").Trim();
+        Check.True(LevelFiles.ReadRegion("twisted_wood").ToJson().Replace("\r", "").Trim() == file, "the scene and its file differ. Run .\\scripts\\levels.ps1 -Export");
+    }
+
+    [TestCase, RequireGodotRuntime]
     public void EveryLevelScene_SaysTheSameAsItsFile()
     {
         foreach (string id in LevelRun.Playable.Where(id => id.Length > 0))

@@ -64,3 +64,9 @@ Those who read: 23 of 24. Those who only see the present: 13 of 36. Before the c
 ## Limits
 - The five simulated players see at most 8 s ahead (Read) or know the cycle by heart; they never misjudge a jump. Marks compare levels with each other; they do not say whether one is fun.
 - Results depend on the random moment of arrival: with 8 trips, differences under about 0.4 points mean nothing.
+
+## Regions (Milestone 8)
+- A region is a wood with levels set in it. `game/scenes/regions/twisted_wood.tscn` is the original (`RegionScene`; pieces: `PassPiece`, `CliffPiece`, `RegionPlacePiece`, and those of the levels for the wood). `scripts/levels.ps1 -Export` writes `levels/regions/*.json`; `-Region` draws the map to `captures/levels/twisted_wood.png`.
+- `RegionLand` builds one world: each pass is copied cell by cell, in whole metres, and is never changed by the region. The wood's ground meets its edges over 12 m, outside. Passes need 12 m between them.
+- **Cliffs** (`CliffPiece`) are painted last and right up to the passes. Without them one could walk round every pass; `RegionTests.ThereIsNoWayRoundThePasses` watches over it. They also close the sides where the miasma reaches the edge of its grid.
+- The miasma of a pass runs on the level's own world, in its own coordinates: moved far from 0,0 floats lose decimals, so a grid cut out of the region is only nearly equal (0.04 mm after 400 steps).

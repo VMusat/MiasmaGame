@@ -9,6 +9,36 @@ namespace MiasmaGame.Workshop;
 /// <summary>Hands a level's fields to draw_levels.py: raw 32-bit floats, one value per metre, and a JSON with the rest.</summary>
 public static class MapFiles
 {
+    /// <summary>A region for draw_region.py.</summary>
+    public static void WriteRegion(string folder, Region region)
+    {
+        Directory.CreateDirectory(folder);
+        MiasmaGrid grid = MiasmaGrid.FromWorld(region.World, Recording.Settings, new DeterminationMap(region.World.Layout.Cells, []));
+        var density = new float[grid.Count];
+        foreach (PassInRegion pass in region.Passes)
+        {
+            MiasmaSimulation sim = pass.Level.NewSimulation(Recording.Settings);
+            for (int z = 0; z < sim.Grid.Size; z++)
+                Array.Copy(sim.Density, z * sim.Grid.Size, density, grid.Index(pass.Land.X, pass.Land.Z + z), sim.Grid.Size);
+        }
+        foreach ((string name, float[] values) in new[] { ("ground", grid.Ground), ("forest", grid.Forest), ("density", density) })
+            File.WriteAllBytes(Path.Combine(folder, name + ".f32"), MemoryMarshal.AsBytes(values.AsSpan()).ToArray());
+        static float[] V(Vector2 v) => [v.X, v.Y];
+        var walk = new WalkabilityMap(region.World);
+        Vector2 camp = region.Data.Place(RegionPlaceKind.Camp).At;
+        File.WriteAllText(Path.Combine(folder, "region.json"), JsonSerializer.Serialize(new
+        {
+            region.Data.Name,
+            size = grid.Size,
+            trees = region.World.Trees.Select(t => new[] { t.Base.X, t.Base.Z, t.Radius }),
+            obstacles = region.World.Obstacles.Select(o => o.Kind == ObstacleKind.Log
+                ? new[] { o.Start.X, o.Start.Z, o.End.X, o.End.Z, 2f * o.Radius, 0f }
+                : [o.Center.X, o.Center.Z, o.Size.X, o.Size.Z, o.YawDegrees, 1f]),
+            passes = region.Passes.Select(p => new { p.Land.Name, at = V(p.Land.Corner), size = p.Land.Size, entrance = V(p.Entrance), exit = V(p.Exit), refuges = p.Level.Refuges.Select(r => V(p.ToRegion(r.At))) }),
+            places = region.Data.Places.Select(p => new { p.Name, kind = p.Kind.ToString(), at = V(p.At), p.Radius, seconds = MathF.Round(walk.PathLength(camp, p.At) / 4.5f) }),
+        }));
+    }
+
     public static void Write(string folder, string id, LevelData level, Recording take, object? report = null)
     {
         Directory.CreateDirectory(folder);

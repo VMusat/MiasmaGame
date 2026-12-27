@@ -5,6 +5,18 @@ using MiasmaGame.Workshop;
 
 // LevelWorkshop <out folder> <trips per profile, 0 = only the map> <level files…>
 Console.OutputEncoding = Encoding.UTF8;
+if (args[0] == "region")
+{
+    // LevelWorkshop region <out folder> <region file>: its map, with the miasma of each pass at the start of its cycle.
+    var data = RegionData.FromJson(File.ReadAllText(args[2]));
+    string levelsAt = Path.Combine(Path.GetDirectoryName(args[2])!, "..");
+    var timer = Stopwatch.StartNew();
+    Region region = data.Build(id => LevelData.FromJson(File.ReadAllText(Path.Combine(levelsAt, id + ".json"))));
+    double ms = timer.Elapsed.TotalMilliseconds;
+    MapFiles.WriteRegion(args[1], region);
+    Console.WriteLine($"== {data.Name}: {region.World.Trees.Count} trees, {region.World.Obstacles.Count} obstacles, built in {ms:0} ms");
+    return 0;
+}
 string output = args[0];
 int trips = int.Parse(args[1]);
 int levels = args.Length - 2;

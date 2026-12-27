@@ -80,13 +80,21 @@ public sealed record LevelLand
     /// <param name="start">Where the player starts: the ground there is drawn as grass, and no tree grows on it.</param>
     public WorldData Build(Vector2 start)
     {
-        var layout = new WorldLayout
-        {
-            Seed = Seed, Cells = Size, BaseHeight = BaseHeight, ClearingCenter = start, ClearingRadius = 5f,
-            // Nothing of the test forest: its features are off the map.
-            CourseMin = new(-100f), CourseMax = new(-99f), ScatteredLogs = 0,
-        };
         Heightfield terrain = BuildTerrain();
+        List<Obstacle> obstacles = Solids(terrain);
+        return new WorldData(Layout(start), terrain, Grow(terrain, obstacles, start), obstacles);
+    }
+
+    internal WorldLayout Layout(Vector2 start) => new()
+    {
+        Seed = Seed, Cells = Size, BaseHeight = BaseHeight, ClearingCenter = start, ClearingRadius = 5f,
+        // Nothing of the test forest: its features are off the map.
+        CourseMin = new(-100f), CourseMax = new(-99f), ScatteredLogs = 0,
+    };
+
+    /// <summary>Its rocks, walls, steps and logs, seated on a terrain.</summary>
+    internal List<Obstacle> Solids(Heightfield terrain)
+    {
         var obstacles = new List<Obstacle>();
         foreach (RockBlock rock in Rocks.Concat(Walls.SelectMany(Pieces)))
         {
@@ -108,10 +116,15 @@ public sealed record LevelLand
             obstacles.Add(Obstacle.Log(log.Name, new Vector3(log.From.X, a + over, log.From.Y), new Vector3(log.To.X, b + over, log.To.Y),
                 log.Radius, terrain.SampleHeight(middle.X, middle.Y)));
         }
-        List<TreeTrunk> trees = WorldGenerator.PlaceTrees(layout, terrain, new DeterministicRandom(Seed), obstacles, p => DensityAt(terrain, p, start),
-            attempts: (int)(20000L * Size * Size / (128 * 128))); // long: at 384 m an int overflows and no tree grows
-        return new WorldData(layout, terrain, trees, obstacles);
+        return obstacles;
     }
+
+    /// <summary>Its trees.</summary>
+    /// <param name="bare">Places where none may grow, whatever the stands say.</param>
+    internal List<TreeTrunk> Grow(Heightfield terrain, List<Obstacle> obstacles, Vector2 start, Func<Vector2, bool>? bare = null) =>
+        WorldGenerator.PlaceTrees(Layout(start), terrain, new DeterministicRandom(Seed), obstacles,
+            p => bare?.Invoke(p) == true ? 0f : DensityAt(terrain, p, start),
+            attempts: (int)(20000L * Size * Size / (128 * 128))); // long: at 384 m an int overflows and no tree grows
 
     /// <summary>The blocks a ruined wall is made of. The same wall always falls the same way.</summary>
     public static IEnumerable<RockBlock> Pieces(RuinWall wall)
@@ -131,7 +144,7 @@ public sealed record LevelLand
         }
     }
 
-    private Heightfield BuildTerrain()
+    internal Heightfield BuildTerrain()
     {
         var field = new Heightfield(Size + 1, 1f);
         for (int z = 0; z <= Size; z++)
